@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>route_intent 意图识别路由深度拆解 · 决策漏斗与观察型 ReAct 路由</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --surface: #ffffff;
+    --ink: #1e2433;
+    --ink-2: #5a6478;
+    --ink-3: #8b93a7;
+    --accent: #5b5bd6;
+    --accent-soft: #eeeefc;
+    --green: #0e9f6e;
+    --green-soft: #e6f7f1;
+    --purple: #8b5cf6;
+    --purple-soft: #f3eefe;
+    --amber: #d97706;
+    --amber-soft: #fdf3e3;
+    --red: #dc2626;
+    --red-soft: #fdecec;
+    --blue: #2563eb;
+    --blue-soft: #e8f0fe;
+    --border: #e5e8f0;
+    --code-bg: #1e2433;
+    --radius: 12px;
+    --sidebar-w: 272px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.75;
+    font-size: 15px;
+  }
+
+  /* ---------- 侧边目录 ---------- */
+  nav.toc {
+    position: fixed; top: 0; left: 0; bottom: 0;
+    width: var(--sidebar-w);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 28px 18px 40px;
+    overflow-y: auto;
+    z-index: 10;
+  }
+  nav.toc .toc-title {
+    font-size: 13px; font-weight: 700; letter-spacing: .12em;
+    color: var(--ink-3); text-transform: uppercase;
+    margin: 0 10px 14px;
+  }
+  nav.toc a {
+    display: block; padding: 6px 10px; margin: 1px 0;
+    color: var(--ink-2); text-decoration: none;
+    font-size: 13.5px; border-radius: 8px;
+    border-left: 3px solid transparent;
+    transition: all .15s;
+  }
+  nav.toc a.lv2 { padding-left: 26px; font-size: 13px; color: var(--ink-3); }
+  nav.toc a:hover { background: var(--accent-soft); color: var(--accent); }
+  nav.toc a.active {
+    background: var(--accent-soft); color: var(--accent);
+    font-weight: 600; border-left-color: var(--accent);
+  }
+
+  /* ---------- 主内容 ---------- */
+  main {
+    margin-left: var(--sidebar-w);
+    max-width: 980px;
+    padding: 40px 48px 100px;
+  }
+  header.hero {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #9333ea 100%);
+    border-radius: 18px;
+    color: #fff;
+    padding: 44px 44px 38px;
+    margin-bottom: 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  header.hero::after {
+    content: "";
+    position: absolute; right: -60px; top: -60px;
+    width: 260px; height: 260px; border-radius: 50%;
+    background: rgba(255,255,255,.08);
+  }
+  header.hero::before {
+    content: "";
+    position: absolute; right: 60px; bottom: -90px;
+    width: 200px; height: 200px; border-radius: 50%;
+    background: rgba(255,255,255,.06);
+  }
+  header.hero h1 { font-size: 30px; font-weight: 800; letter-spacing: .01em; }
+  header.hero p.sub { margin-top: 10px; font-size: 15px; opacity: .92; max-width: 680px; }
+  header.hero .meta { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+  header.hero .meta span {
+    background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.25);
+    padding: 3px 12px; border-radius: 999px; font-size: 12.5px;
+  }
+
+  section { margin-bottom: 56px; }
+  h2 {
+    font-size: 23px; font-weight: 800; margin-bottom: 18px;
+    padding-bottom: 10px; border-bottom: 2px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+  }
+  h2 .num {
+    flex: none;
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--accent); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700;
+  }
+  h3 { font-size: 17.5px; font-weight: 700; margin: 30px 0 12px; color: var(--ink); }
+  h3 .h3-tag {
+    font-size: 11.5px; font-weight: 600; vertical-align: 2px;
+    padding: 2px 9px; border-radius: 999px; margin-left: 8px;
+  }
+  p { margin: 10px 0; color: var(--ink); }
+  p.dim, li.dim { color: var(--ink-2); }
+  ul, ol { margin: 10px 0 10px 22px; }
+  li { margin: 5px 0; }
+  strong { font-weight: 700; }
+  a { color: var(--accent); }
+
+  code {
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: .88em;
+    background: var(--accent-soft); color: #4338ca;
+    padding: 1.5px 6px; border-radius: 5px;
+  }
+  pre {
+    background: var(--code-bg); color: #dbe2f0;
+    border-radius: var(--radius);
+    padding: 18px 20px; overflow-x: auto;
+    margin: 14px 0; font-size: 13px; line-height: 1.7;
+  }
+  pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+  pre .c { color: #7d8aa5; }
+  pre .k { color: #c4b5fd; }
+  pre .s { color: #86efac; }
+  pre .f { color: #93c5fd; }
+
+  /* ---------- 卡片 / 提示框 ---------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 26px;
+    margin: 16px 0;
+    box-shadow: 0 1px 3px rgba(30,36,51,.04);
+  }
+  .callout {
+    border-radius: var(--radius);
+    padding: 14px 18px 14px 16px;
+    margin: 16px 0;
+    border-left: 4px solid;
+    font-size: 14px;
+  }
+  .callout.tip   { background: var(--green-soft);  border-color: var(--green); }
+  .callout.warn  { background: var(--amber-soft);  border-color: var(--amber); }
+  .callout.info  { background: var(--blue-soft);   border-color: var(--blue); }
+  .callout.danger{ background: var(--red-soft);    border-color: var(--red); }
+  .callout .co-title { font-weight: 700; margin-bottom: 4px; display: block; }
+
+  /* ---------- 表格 ---------- */
+  table {
+    width: 100%; border-collapse: collapse;
+    background: var(--surface);
+    border-radius: var(--radius); overflow: hidden;
+    margin: 16px 0; font-size: 13.8px;
+    box-shadow: 0 1px 3px rgba(30,36,51,.05);
+  }
+  th {
+    background: #f0f1f8; text-align: left;
+    padding: 11px 14px; font-weight: 700; color: var(--ink);
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+  }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafaff; }
+  td.k { font-weight: 700; white-space: nowrap; }
+
+  /* ---------- 徽章 ---------- */
+  .badge {
+    display: inline-block; font-size: 11.5px; font-weight: 700;
+    padding: 2px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .badge.green  { background: var(--green-soft);  color: var(--green); }
+  .badge.purple { background: var(--purple-soft); color: var(--purple); }
+  .badge.amber  { background: var(--amber-soft);  color: var(--amber); }
+  .badge.blue   { background: var(--blue-soft);   color: var(--blue); }
+  .badge.red    { background: var(--red-soft);    color: var(--red); }
+  .badge.gray   { background: #eef0f5;            color: var(--ink-2); }
+
+  /* ---------- 流程图（CSS 绘制） ---------- */
+  .diagram {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 30px 26px;
+    margin: 20px 0;
+    overflow-x: auto;
+    box-shadow: 0 1px 3px rgba(30,36,51,.04);
+  }
+  .diagram .dg-caption {
+    text-align: center; font-size: 12.5px; color: var(--ink-3);
+    margin-top: 18px; letter-spacing: .04em;
+  }
+  .flow { display: flex; flex-direction: column; align-items: center; min-width: 520px; }
+  .fnode {
+    border-radius: 10px; padding: 10px 22px;
+    text-align: center; font-size: 13.5px; font-weight: 600;
+    border: 1.5px solid; max-width: 620px; line-height: 1.5;
+  }
+  .fnode small { display: block; font-weight: 400; font-size: 12px; opacity: .8; margin-top: 2px; }
+  .fnode.start   { background: #eef0f5; border-color: #c3c9d9; color: var(--ink); border-radius: 999px; }
+  .fnode.rule    { background: var(--green-soft);  border-color: var(--green);  color: #065f46; }
+  .fnode.llm     { background: var(--purple-soft); border-color: var(--purple); color: #5b21b6; }
+  .fnode.route   { background: var(--blue-soft);   border-color: var(--blue);   color: #1e40af; }
+  .fnode.fall    { background: var(--amber-soft);  border-color: var(--amber);  color: #92400e; }
+  .fnode.end     { background: var(--accent-soft); border-color: var(--accent); color: #3730a3; border-radius: 999px; }
+  .fnode.decision{ background: #fff; border-color: var(--ink-3); color: var(--ink); border-style: dashed; }
+  .fnode.dead    { background: var(--red-soft); border-color: var(--red); color: #991b1b; }
+  .farrow {
+    display: flex; flex-direction: column; align-items: center;
+    color: var(--ink-3); font-size: 11.5px; padding: 2px 0;
+  }
+  .farrow .line { width: 2px; height: 16px; background: #c3c9d9; }
+  .farrow .head { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid #c3c9d9; }
+  .farrow .lbl { margin: 2px 0; font-weight: 600; }
+  .farrow .lbl.hit { color: var(--green); }
+  .farrow .lbl.miss { color: var(--amber); }
+  .fbranch { display: flex; gap: 18px; align-items: stretch; justify-content: center; flex-wrap: wrap; }
+  .fbranch .fcol { display: flex; flex-direction: column; align-items: center; }
+
+  /* 横向步骤条 */
+  .steps { display: flex; gap: 0; align-items: stretch; justify-content: center; flex-wrap: wrap; min-width: 640px; }
+  .step {
+    flex: 1; min-width: 150px; max-width: 210px;
+    border-radius: 12px; border: 1.5px solid; padding: 14px 14px;
+    text-align: center; position: relative;
+  }
+  .step .st-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    color: #fff; font-size: 13px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-bottom: 8px;
+  }
+  .step .st-title { font-weight: 700; font-size: 13.5px; }
+  .step .st-desc { font-size: 12px; margin-top: 5px; opacity: .85; line-height: 1.55; }
+  .step.s1 { background: #eef0f5; border-color: #c3c9d9; } .step.s1 .st-num { background: #64748b; }
+  .step.s2 { background: var(--blue-soft); border-color: var(--blue); } .step.s2 .st-num { background: var(--blue); }
+  .step.s3 { background: var(--green-soft); border-color: var(--green); } .step.s3 .st-num { background: var(--green); }
+  .step.s4 { background: var(--purple-soft); border-color: var(--purple); } .step.s4 .st-num { background: var(--purple); }
+  .step.s5 { background: var(--amber-soft); border-color: var(--amber); } .step.s5 .st-num { background: var(--amber); }
+  .step-arrow { display: flex; align-items: center; padding: 0 6px; color: #c3c9d9; font-size: 20px; font-weight: 700; }
+
+  /* 双栏对比 */
+  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 16px 0; }
+  @media (max-width: 900px) { .cols2 { grid-template-columns: 1fr; } }
+
+  /* 文件路径引用 */
+  .fileref {
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+    font-size: 12px; color: var(--ink-3);
+    background: #f0f1f8; padding: 2px 8px; border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  footer {
+    margin-left: var(--sidebar-w);
+    padding: 24px 48px 48px;
+    color: var(--ink-3); font-size: 12.5px;
+    border-top: 1px solid var(--border);
+    max-width: 980px;
+  }
+
+  @media (max-width: 1080px) {
+    nav.toc { display: none; }
+    main, footer { margin-left: 0; padding-left: 24px; padding-right: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== 目录 ==================== -->
+<nav class="toc" id="toc">
+  <div class="toc-title">目录</div>
+  <a href="#overview">1. 节点定位与产出</a>
+  <a href="#hygiene">2. 跨轮状态卫生</a>
+  <a href="#funnel">3. 四层决策漏斗</a>
+  <a href="#layer0" class="lv2">3.1 Layer 0 · preset 直通</a>
+  <a href="#layer1" class="lv2">3.2 Layer 1 · 确认回传</a>
+  <a href="#layer2" class="lv2">3.3 Layer 2 · 规则快通道</a>
+  <a href="#layer3" class="lv2">3.4 Layer 3 · ReAct 路由</a>
+  <a href="#react">4. ReAct 路由器内部</a>
+  <a href="#react-tool" class="lv2">4.1 只读观察工具</a>
+  <a href="#react-schema" class="lv2">4.2 结构化决策</a>
+  <a href="#react-guard" class="lv2">4.3 工程护栏</a>
+  <a href="#memory">5. 对话记忆构建</a>
+  <a href="#dest">6. dest_node 与条件边</a>
+  <a href="#funcs">7. 核心函数逐个讲</a>
+  <a href="#fn-node" class="lv2">7.1 route_intent_node</a>
+  <a href="#fn-memory" class="lv2">7.2 build_conversation_memory</a>
+  <a href="#fn-resolve" class="lv2">7.3 resolve_intent_and_plan</a>
+  <a href="#fn-rule" class="lv2">7.4 build_rule_agent_plan</a>
+  <a href="#fn-classify" class="lv2">7.5 classify_agent_intent</a>
+  <a href="#fn-plan" class="lv2">7.6 plan_agent_action</a>
+  <a href="#fn-router" class="lv2">7.7 run_router_agent</a>
+  <a href="#fn-search" class="lv2">7.8 search_resources</a>
+  <a href="#fn-post" class="lv2">7.9 决策后处理三件套</a>
+  <a href="#philosophy">8. 设计哲学与优化空间</a>
+  <a href="#files">9. 文件索引</a>
+</nav>
+
+<main>
+
+<!-- ==================== HERO ==================== -->
+<header class="hero">
+  <h1>route_intent 意图识别路由深度拆解</h1>
+  <p class="sub">主图唯一入口节点的四层决策漏斗：preset 直通 → 确认回传 → 规则快通道 → 观察型 ReAct 路由。逐层拆解决策来源、正则规则、LLM 工具循环与工程护栏，以及决策之后 intent 如何翻译成图节点。</p>
+  <div class="meta">
+    <span>📦 app/agent/nodes/routing.py</span>
+    <span>🧠 app/agent/reasoning.py</span>
+    <span>🔁 app/agent/routing_agent.py</span>
+    <span>📅 2026-12</span>
+  </div>
+</header>
+
+<!-- ==================== 1. 概览 ==================== -->
+<section id="overview">
+  <h2><span class="num">1</span>节点定位与产出</h2>
+  <p>
+    <code>route_intent</code> 是主图 <span class="fileref">app/agent/graph.py:125,143</span> 的唯一入口决策节点：
+    <code>START → route_intent →（条件边）→ 12 个意图子图/节点 → END</code>。
+    它的设计原则是<strong>"节点只算，条件边只读"</strong>——节点把目标节点名算好写进 <code>state["dest_node"]</code>，
+    条件边 <code>_route_destination</code>（<span class="fileref">graph.py:181-185</span>）不做任何逻辑判断，只读这个字段。
+    路由决策的全部复杂度收敛在节点内部，图结构保持纯静态。
+  </p>
+
+  <div class="diagram">
+    <div class="flow">
+      <div class="fnode start">START<small>bridge.run_stream() 注入 user_message / attachments / confirmed_requirements / preset_intent</small></div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="fnode route">route_intent_node<small>构建对话记忆 → 四层决策漏斗 → 算出 dest_node</small></div>
+      <div class="farrow"><span class="lbl">条件边 _route_destination 只读 state["dest_node"]</span><div class="line"></div><div class="head"></div></div>
+      <div class="fbranch">
+        <div class="fcol"><div class="fnode rule">chat<small>ReAct 工具循环</small></div></div>
+        <div class="fcol"><div class="fnode llm">jd_prepare → jd_confirm → jd_execute<small>interrupt 确认</small></div></div>
+        <div class="fcol"><div class="fnode llm">jd_edit / criteria_edit / resource_delete<small>顺序子图</small></div></div>
+        <div class="fcol"><div class="fnode llm">resume_screening / interview_plan / exam_generate<small>单步准备子图</small></div></div>
+        <div class="fcol"><div class="fnode fall">skill_draft → skill_send<small>邮件等 skill 两段式</small></div></div>
+        <div class="fcol"><div class="fnode route">resume_exec / interview_exec / exam_exec<small>文件流直通</small></div></div>
+      </div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="fnode end">END<small>终态组装 AgentChatResponse</small></div>
+    </div>
+    <div class="dg-caption">图 1 · 主图结构：route_intent 一次决策，条件边纯分发（graph.py:143-176）</div>
+  </div>
+
+  <p>节点返回 5 个字段（<span class="fileref">routing.py:65-71</span>），下游全部靠它们驱动：</p>
+  <table>
+    <thead><tr><th>字段</th><th>内容</th><th>消费方</th></tr></thead>
+    <tbody>
+      <tr><td class="k"><code>intent</code></td><td>最终意图标识（<code>jd / jd_edit / criteria_edit / resource_delete / resume_screening / interview_plan / exam_generate / email_notification / general …</code>）</td><td>业务子图、终态响应</td></tr>
+      <tr><td class="k"><code>agent_plan</code></td><td>完整决策记录：<code>mode</code>（chat/tool）、<code>reason</code>、<code>source</code>（决策来源审计）、<code>confidence</code>、<code>observation</code>、<code>reply</code></td><td>前端"思考过程"展示、条件边判 chat</td></tr>
+      <tr><td class="k"><code>route</code></td><td>前端页面路由（如 <code>/recruitment/jd-generator</code>），来自工具注册表 <code>tool.route</code></td><td>响应里的页面跳转链接</td></tr>
+      <tr><td class="k"><code>memory_context</code></td><td>拼好的对话记忆文本（一次查库，多处复用）</td><td>chat 节点、编辑/解析节点</td></tr>
+      <tr><td class="k"><code>dest_node</code></td><td>翻译后的图节点名（skill 意图折叠为 <code>skill_draft</code>，chat/general 折叠为 <code>chat</code>）</td><td>条件边 <code>_route_destination</code></td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout info">
+    <span class="co-title">💡 agent_plan.source 是决策审计的关键</span>
+    每条消息实际走了哪一层决策都记录在 <code>source</code> 里：
+    <code>preset</code> / <code>confirmed_skill_action</code> / <code>confirmed_requirements</code> /
+    <code>delete_rule</code> / <code>criteria_edit_rule</code> / <code>jd_edit_rule</code> / <code>rule_intent</code> /
+    <code>delete_followup_rule</code> / <code>react_router</code> / <code>fallback</code>。
+    排查"为什么这条消息进了错误链路"时，先看这个字段。
+  </div>
+</section>
+
+<!-- ==================== 2. 状态卫生 ==================== -->
+<section id="hygiene">
+  <h2><span class="num">2</span>跨轮状态卫生：route_intent 正确性的前置条件</h2>
+  <p>
+    LangGraph 的 checkpointer 会跨轮保留 channel 值。<code>bridge.run_stream()</code> 在每条新消息进图时
+    <strong>显式清零三个 channel</strong>（<span class="fileref">app/agent/bridge.py:139-153</span>）：
+  </p>
+<pre><code><span class="c"># bridge.py —— 新消息必须显式清零跨轮残留的 channel</span>
+invoke_input = {
+    <span class="s">"user_message"</span>: message <span class="k">or</span> <span class="s">""</span>,
+    <span class="s">"attachments"</span>: normalized_attachments,
+    <span class="s">"confirmed_requirements"</span>: confirmed_requirements,
+    <span class="s">"auto_execute"</span>: auto_execute,
+    <span class="s">"conversation_id"</span>: conversation_id,
+    <span class="s">"agent_plan"</span>: <span class="k">None</span>,        <span class="c"># ← 不清则复用上轮计划，整轮意图决策被跳过</span>
+    <span class="s">"preset_intent"</span>: preset_intent, <span class="c"># ← 不清则上轮的直通意图残留</span>
+    <span class="s">"final_response"</span>: <span class="k">None</span>,      <span class="c"># ← 不清则条件边误判本轮已完成</span>
+}</code></pre>
+  <p>
+    最隐蔽的是 <code>agent_plan</code>：<code>resolve_intent_and_plan</code> 里有一句
+    <code>agent_plan = agent_plan or build_rule_agent_plan(...)</code>（<span class="fileref">reasoning.py:81</span>）——
+    如果上一轮 <code>intent=jd</code> 的旧计划从 checkpoint 里漏进来，本轮决策会被整体短路。
+    这个 <code>or</code> 的本意是允许<strong>前端显式携带计划</strong>（评测/调试场景），所以清零责任落在入口处。
+  </p>
+
+  <p>另一处状态注入在节点开头（<span class="fileref">routing.py:36-39</span>）：</p>
+<pre><code><span class="c"># 把本 thread 累积产物注入 service：编辑/删除链路反查"刚才那个"优先用图状态</span>
+service._graph_artifacts = state.get(<span class="s">"artifacts"</span>) <span class="k">or</span> []</code></pre>
+  <p class="dim">
+    "刚才那个 JD"这类指代消解优先读 checkpoint 里的 artifacts，而不是只依赖前端落库的
+    <code>Message.context.agent_response</code>——无 checkpointer 的门面路径（评测 runner）里后者为空，自动回退 Message 反查。
+    这个字段同时会作为"当前线程已累积产物数"提示给 ReAct 路由器（见 4.2）。
+  </p>
+</section>
+
+<!-- ==================== 3. 决策漏斗 ==================== -->
+<section id="funnel">
+  <h2><span class="num">3</span>四层决策漏斗：从零成本到 LLM 兜底</h2>
+  <p>
+    <code>route_intent_node</code>（<span class="fileref">routing.py:16</span>）+
+    <code>reasoning.resolve_intent_and_plan</code>（<span class="fileref">reasoning.py:38-93</span>）
+    构成一个严格分层的漏斗，<strong>每层命中立即返回，不再往下走</strong>：
+  </p>
+
+  <div class="diagram">
+    <div class="flow">
+      <div class="fnode start">用户消息进入 route_intent</div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="fnode rule">Layer 0 · preset_intent 直通<small>文件流端点已指定意图 → 0 计算直接返回 · source=preset</small></div>
+      <div class="farrow"><span class="lbl miss">未命中 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode rule">Layer 1 · confirmed_requirements 确认回传<small>skill action 匹配 → skill intent；否则默认 jd · 跳过一切规划</small></div>
+      <div class="farrow"><span class="lbl miss">未命中 ↓（先构建 memory_context）</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode rule">Layer 2 · 规则快通道 build_rule_agent_plan<small>五段正则：删除 → 评分标准编辑 → JD 编辑 → 快速关键词 → 删除候选继承 · 0 LLM 调用</small></div>
+      <div class="farrow"><span class="lbl miss">返回 None ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode llm">Layer 3 · 观察型 ReAct 路由 plan_agent_action<small>create_agent + search_resources 只读工具循环 + RouterDecision 结构化输出</small></div>
+      <div class="farrow"><span class="lbl miss">mode=rule / LLM 不可用 / 超时 / 意图非法 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode fall">回退 classify_agent_intent 本地规则<small>source=fallback · 永不失败，最坏退化为纯正则</small></div>
+    </div>
+    <div class="dg-caption">图 2 · 决策漏斗：能用上下文就不用规则，能用规则就不用 LLM；LLM 挂了退回规则</div>
+  </div>
+
+  <h3 id="layer0">3.1 Layer 0 · preset_intent 直通 <span class="h3-tag badge blue">端点即意图</span></h3>
+  <p>
+    文件流端点（页面上传简历直接评分、生成面试计划、生成试卷）调用图时已带 <code>preset_intent</code>，
+    节点直接短路（<span class="fileref">routing.py:24-34</span>）：不建记忆、不做决策，
+    <code>dest_node = preset</code>。这是<strong>用调用方上下文替代意图识别</strong>——端点本身已经表达了意图，再识别一次是浪费。
+    详见 <a href="files-exec-nodes.html">files.py 三大 exec 节点详解</a> 第 2.1 节。
+  </p>
+
+  <h3 id="layer1">3.2 Layer 1 · confirmed_requirements 确认回传 <span class="h3-tag badge green">继承上轮意图</span></h3>
+  <p>
+    用户在确认表单/弹窗上点"确认"后，前端带着 <code>confirmed_requirements</code> 回来。
+    此时意图<strong>不该重新识别</strong>（用户可能只是点了按钮，消息文本为空或无意义），而是继承确认流程的意图
+    （<span class="fileref">reasoning.py:58-79</span>）：
+  </p>
+  <ul>
+    <li><code>confirmation_action</code>（如 <code>send_email</code>）能匹配到 skill bundle → 对应 skill intent，<code>source=confirmed_skill_action</code>；</li>
+    <li>否则默认 <code>jd</code>（历史上确认表单只有 JD 生成链路在用），<code>source=confirmed_requirements</code>。</li>
+  </ul>
+  <p class="dim">
+    这一层与第 6 节的条件边配合完成"两段式"：确认轮 dest_node 仍是 <code>skill_draft</code> / <code>jd_prepare</code>，
+    但节点检测到 confirmed_requirements 非空后放行到 send / execute。
+  </p>
+
+  <h3 id="layer2">3.3 Layer 2 · 规则快通道 build_rule_agent_plan <span class="h3-tag badge green">五段正则 · 顺序敏感</span></h3>
+  <p>五段规则任何一段命中立即返回，全程零 LLM 调用（<span class="fileref">reasoning.py:125-177</span>）：</p>
+  <table>
+    <thead><tr><th>#</th><th>规则</th><th>判定逻辑</th><th>产出 intent · source</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="k">1</td><td>删除请求</td>
+        <td><code>删除|删掉|移除|清理</code> <strong>且</strong> <code>jd|职位|岗位|简历|候选人|面试|试卷|考试</code>（reasoning.py:99）</td>
+        <td><code>resource_delete</code> · <code>delete_rule</code></td>
+      </tr>
+      <tr>
+        <td class="k">2</td><td>评分标准编辑</td>
+        <td><code>_is_criteria_edit_request</code>：目标词（<code>评分标准|打分标准|筛选标准…</code>）+ 动作词（<code>修改|调整|降低|提高…</code>）双命中（resources.py:1035）；<strong>或</strong> <code>_is_criteria_edit_followup</code>：记忆里有"想具体改哪些评分规则"追问 + 本轮回复含修改内容（resources.py:1048）</td>
+        <td><code>criteria_edit</code> · <code>criteria_edit_rule</code></td>
+      </tr>
+      <tr>
+        <td class="k">3</td><td>JD 编辑</td>
+        <td><code>_is_jd_edit_request</code>（resources.py:1022）：JD 目标词 + 编辑动作词 + （指代上下文 或 明确出现"jd/职位描述/岗位说明书"）。<strong>含反删除豁免</strong>：命中删除词但没有"把/将/内容/职责/要求…"等编辑上下文时返回 False，把"删除这个JD"让给规则 1；<strong>或</strong> followup 版本</td>
+        <td><code>jd_edit</code> · <code>jd_edit_rule</code></td>
+      </tr>
+      <tr>
+        <td class="k">4</td><td>快速关键词</td>
+        <td><code>classify_agent_intent</code>（见下方展开）命中 <code>{jd, resume_screening, interview_plan, exam_generate, email_notification}</code> 之一</td>
+        <td>对应 intent · <code>rule_intent</code></td>
+      </tr>
+      <tr>
+        <td class="k">5</td><td>删除候选继承<br><span class="badge amber">故意放最后</span></td>
+        <td><code>_inherit_delete_type_from_candidates</code>（resources.py:94）：上一轮 artifact 里有 <code>delete_resource_candidates</code> 清单，且本轮回复命中清单候选名称（归一化后双向包含匹配）或指代词（<code>这个|那个|第一个…</code>）→ 继承清单的资源类型继续删除确认流</td>
+        <td><code>resource_delete</code> · <code>delete_followup_rule</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <span class="co-title">⚠️ 为什么规则 5 必须放最后</span>
+    源码注释（reasoning.py:166-168）写明了原因：用户回复"生成一个JD〈某候选名〉"时，消息里含有上一轮删除清单中的候选名称。
+    如果继承规则先跑，这条<strong>明确的新任务</strong>会被抢先路由进删除确认流程。规则顺序即业务优先级。
+  </div>
+
+  <h3>classify_agent_intent：规则层内部的小漏斗 <span class="h3-tag badge gray">Layer 2/3 共用</span></h3>
+  <p>
+    <span class="fileref">reasoning.py:96-122</span>，同时被规则快通道（第 4 段）和 ReAct 失败回退复用，本身又是一个堆叠漏斗：
+  </p>
+  <ol>
+    <li>删除正则 → <code>resource_delete</code>；<code>_is_criteria_edit_request</code> → <code>criteria_edit</code>；<code>_is_jd_edit_request</code> → <code>jd_edit</code></li>
+    <li><code>intent_service.classify_intent_fast</code>：6 组业务关键词表纯子串匹配（<span class="fileref">intent_service.py:36-60</span>，如"简历筛选/写jd/发邮件/试卷/面试方案/知识库"），命中且在 <code>tool_registry</code> 里才生效</li>
+    <li><strong>附件组合规则</strong>：有 pdf/doc/docx/txt/md 附件 + "评分|筛选|匹配|简历" → <code>resume_screening</code>；+ "试卷|考试|出题|笔试" → <code>exam_generate</code></li>
+    <li><strong>跨轮 followup 正则</strong>：「高分/通过/60分以上 + 面试/候选人」→ <code>interview_plan</code>；「当前/刚才/面试方案 + 试卷/出题」→ <code>exam_generate</code>（<span class="fileref">chains/core.py:920-931</span>）</li>
+    <li>宽泛关键词：<code>招聘|岗位|职位|jd|job</code> → <code>jd</code>；<code>邮件|通知|邀约</code> → <code>email_notification</code>；其余 <code>面试|候选人</code> → <code>interview_plan</code></li>
+    <li>全部 miss → <code>general</code></li>
+  </ol>
+  <p class="dim">
+    注意它只取 <code>IntentService</code> 的纯关键词层，<strong>不</strong>走它的 LLM 分类（<code>classify_intent_with_llm</code>）——
+    那是工作台入口的旧路径；图里有更强的 ReAct 路由，不需要在规则层里嵌一次裸 LLM 分类调用。
+  </p>
+
+  <h3 id="layer3">3.4 Layer 3 · 观察型 ReAct 路由 plan_agent_action <span class="h3-tag badge purple">唯一 LLM 决策层</span></h3>
+  <p>前三层全 miss（典型场景："帮我看看最近那份东西改一下"这类模糊指代）才走到 LLM。准入条件三个同时满足（<span class="fileref">reasoning.py:213-217</span>）：</p>
+  <ul>
+    <li><code>AGENT_ROUTER_MODE == "react"</code>（默认值，<span class="fileref">config.py:107</span>；非法配置值静默降级为 rule 并只告警一次，reasoning.py:26-35）</li>
+    <li><code>user_id</code> 非空（search_resources 查"当前用户"的资源，没有 user_id 观察无意义）</li>
+    <li><code>chat_llm_available()</code>（配置了 <code>LLM_API_KEY</code>，llm.py:19-20）</li>
+  </ul>
+  <p>决策产出后还有一道<strong>白名单后置校验</strong>（reasoning.py:229-240）：<code>decision.intent</code> 必须 ∈ <code>_allowed_intents</code>（= <code>tool_registry.keys() ∪ {general}</code>），非法则丢弃 LLM 结果、回退本地规则。LLM 的任何输出都不被直接信任。</p>
+</section>
+
+<!-- ==================== 4. ReAct 路由器 ==================== -->
+<section id="react">
+  <h2><span class="num">4</span>ReAct 路由器内部（routing_agent.py）</h2>
+  <p>
+    这是本项目意图识别最有特色的部分：<strong>不是"一次分类调用"，而是一个带只读工具的迷你 agent 循环</strong>。
+    <span class="fileref">app/agent/routing_agent.py</span> 用 <code>create_agent</code> 构建，模块 docstring 明确了边界：
+    <em>"只做'选路'：模型可以先调用 search_resources 观察最近资源，再输出 RouterDecision。删除、发送、落库等写操作仍由主图的确定性子图执行，本模块不持有写工具。"</em>
+  </p>
+
+  <div class="diagram">
+    <div class="flow">
+      <div class="fnode start">run_router_agent()<small>messages = [SystemMessage(memory_context), HumanMessage(用户消息 + 附件清单 + 已累积产物数)]</small></div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="fnode llm">hr_router_agent（create_agent 工具循环）<small>get_router_model() · temperature=0 · recursion_limit=8</small></div>
+      <div class="farrow"><span class="lbl">可选 · 指代消解时</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode route">search_resources（只读工具）<small>查最近 jd / criteria / resume / interview / exam → 紧凑列表（id 前 8 位 + 名称 + 时间）</small></div>
+      <div class="farrow"><span class="lbl">ToolMessage 观察结果回填</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode llm">ToolStrategy(RouterDecision) 结构化上报<small>mode / action / intent / thought / observation / confidence / reply</small></div>
+      <div class="farrow"><span class="lbl">intent ∈ 白名单？</span><div class="line"></div><div class="head"></div></div>
+      <div class="fbranch">
+        <div class="fcol">
+          <div class="fnode rule">✔ 合法 → _decision_to_plan<small>source=react_router · 记录 tool_calls 与 latency</small></div>
+        </div>
+        <div class="fcol">
+          <div class="fnode fall">✘ 非法 / 异常 / 超时 → 回退<small>classify_agent_intent · source=fallback</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="dg-caption">图 3 · 观察型 ReAct 路由循环：先查再判，输出永远是结构化决策而非自由文本</div>
+  </div>
+
+  <h3 id="react-tool">4.1 工具面刻意做窄：只读，且只有一个 <span class="h3-tag badge red">LLM 无写权限</span></h3>
+  <p>
+    <code>ROUTER_TOOLS = [search_resources]</code>（<span class="fileref">router_tools.py:94</span>）。
+    用户说"把刚才那个删了"——纯分类器无从判断"刚才那个"是什么、存不存在。System prompt
+    （<span class="fileref">routing_agent.py:61-83</span>）要求：
+    <em>"当用户说'刚才、上次、这个、那个、前面的'等指代时，先调用工具观察，再决策"</em>、
+    <em>"删除类请求只有在工具观察到明确目标时才选择 resource_delete；不要臆造名称或 ID"</em>。
+  </p>
+<pre><code><span class="c"># router_tools.py:66-91 —— 唯一的观察工具</span>
+<span class="k">@tool</span>
+<span class="k">async def</span> <span class="f">search_resources</span>(
+    config: RunnableConfig,
+    resource_type: Literal[<span class="s">"jd"</span>, <span class="s">"criteria"</span>, <span class="s">"resume"</span>, <span class="s">"interview"</span>, <span class="s">"exam"</span>],
+    keyword: str = <span class="s">""</span>,
+) -> str:
+    <span class="s">"""查询当前用户/当前对话最近的资源，用于理解"刚才那个、上次那个、这个"等指代。
+    返回紧凑列表（id 前 8 位、名称、更新时间），不返回正文。"""</span>
+    service, user_id, conversation_id = _context(config)
+    <span class="k">async with</span> _tool_lock:   <span class="c"># 同一请求共享 AsyncSession，串行化查询</span>
+        items = <span class="k">await</span> _search(service, resource_type, user_id, conversation_id, keyword)
+    <span class="k">return</span> _dump({<span class="s">"items"</span>: [_compact(item) <span class="k">for item</span> <span class="k">in</span> (items <span class="k">or</span> [])[:5]]})</code></pre>
+  <ul>
+    <li><strong>查询策略分层</strong>（router_tools.py:45-63）：jd/criteria 走"最近候选解析"（本会话优先）；其余类型先查本会话最近生成记录，miss 再查用户全量可删资源，keyword 用于名称过滤；</li>
+    <li><strong>返回裁剪</strong>：最多 5 条、id 截前 8 位、名称截 80 字、整体 JSON 截 1200 字——观察够用即可，控制路由轮的 token 与延迟；</li>
+    <li><strong>全局 asyncio.Lock</strong>（router_tools.py:19）：同一请求共享一个 AsyncSession，并发查询会报错，工具内串行化。</li>
+  </ul>
+  <div class="callout tip">
+    <span class="co-title">✅ 隔离手法</span>
+    把"LLM 的不可靠性"限制在<strong>只读决策层</strong>：路由器就算幻觉，最多选错一条链路（还有白名单校验兜底），
+    不可能直接删库或发信。所有写操作都在路由之外的确定性子图里，由 interrupt/确认机制把关。
+  </div>
+
+  <h3 id="react-schema">4.2 动作空间收缩为三选一 <span class="h3-tag badge purple">RouterDecision</span></h3>
+<pre><code><span class="c"># routing_agent.py:29-47</span>
+<span class="k">class</span> <span class="f">RouterDecision</span>(BaseModel):
+    mode: Literal[<span class="s">"chat"</span>, <span class="s">"tool"</span>]          <span class="c"># chat=普通对话；tool=进入业务工具链</span>
+    action: Literal[<span class="s">"chat"</span>, <span class="s">"use_tool"</span>, <span class="s">"ask_user"</span>]
+    intent: str                              <span class="c"># 必须是系统提示中列出的 intent 之一</span>
+    thought: str                             <span class="c"># 一句简短推理摘要（prompt 明令不许展开）</span>
+    observation: str = <span class="s">""</span>                    <span class="c"># 工具观察到的现状</span>
+    confidence: Optional[float] = <span class="k">None</span>       <span class="c"># 0-1</span>
+    reply: Optional[str] = <span class="k">None</span>              <span class="c"># action=chat 时的自然回复</span>
+
+    <span class="k">@model_validator</span>(mode=<span class="s">"after"</span>)
+    <span class="k">def</span> <span class="f">_check_action_mode</span>(self):        <span class="c"># mode 与 action 一致性硬校验，不一致直接抛错</span>
+        expected = <span class="s">"chat"</span> <span class="k">if</span> self.action == <span class="s">"chat"</span> <span class="k">else</span> <span class="s">"tool"</span>
+        <span class="k">if</span> self.mode != expected:
+            <span class="k">raise</span> ValueError(...)</code></pre>
+  <ul>
+    <li><strong>三个动作</strong>：<code>chat</code>（普通对话/能力边界解释）、<code>use_tool</code>（明确要执行 HR 任务）、<code>ask_user</code>（目标明确但缺前置条件——选对应 intent，由业务链路生成表单/选择器追问）。决策规则第 1 条：<em>"不确定时优先 chat，避免误触发工具"</em>；</li>
+    <li><strong>intent 白名单动态生成</strong>：<code>_allowed_intents = tool_registry.keys() ∪ {general}</code>。工具注册表 = 5 个内置 <code>AgentToolSpec</code>（jd / jd_edit / criteria_edit / resume_screening / interview_plan / exam_generate / resource_delete）+ 扫描 <code>backend/skills/</code> 动态注册的 skill（目前为 <code>email_notification</code>）（<span class="fileref">chains/core.py:44-117</span>）。<strong>新装一个 skill，路由白名单自动扩展，无需改路由代码</strong>；</li>
+    <li><strong>System prompt 里的工具说明书</strong>：<code>_tool_text</code>（routing_agent.py:50-58）把每个 intent 的名称、描述、<code>prerequisites</code>（前置条件）渲染进提示词，模型据此判断 use_tool 还是 ask_user；</li>
+    <li><strong>结构化输出走 ToolStrategy</strong>：<code>response_format=ToolStrategy(RouterDecision)</code>——用一个"上报决策工具"收敛输出，比 JSON mode 对工具循环更友好；</li>
+    <li><strong>输入组装</strong>（routing_agent.py:132-145）：memory_context 作为 SystemMessage 垫底；HumanMessage 携带用户消息、附件清单（<code>名称(扩展名)</code>）、当前线程已累积产物数。</li>
+  </ul>
+
+  <h3 id="react-guard">4.3 工程护栏：延迟与稳定性设计 <span class="h3-tag badge amber">路由不许拖慢主链路</span></h3>
+  <table>
+    <thead><tr><th>护栏</th><th>值 / 机制</th><th>位置</th></tr></thead>
+    <tbody>
+      <tr><td class="k">路由专用模型</td><td><code>temperature=0</code>、<code>max_retries=0</code>（重试由外层控制）、<code>max_tokens=800</code>、<code>parallel_tool_calls=False</code>；模型可单独配置 <code>AGENT_ROUTER_MODEL</code>，为空复用 <code>LLM_MODEL</code></td><td>llm.py:40-57 · config.py:108</td></tr>
+      <tr><td class="k">单次硬超时</td><td><code>asyncio.wait_for(..., timeout=20s)</code>，超时即抛、走回退</td><td>config.py:109 · routing_agent.py:160-163</td></tr>
+      <tr><td class="k">工具循环深度</td><td><code>recursion_limit=8</code>，防观察循环失控</td><td>config.py:110 · routing_agent.py:153</td></tr>
+      <tr><td class="k">结构化输出重试</td><td><code>AGENT_ROUTER_MAX_ATTEMPTS=2</code>：整个 agent 循环重跑（非续写），仍无 <code>structured_response</code> 则抛 RuntimeError 由调用方兜底</td><td>config.py:113 · routing_agent.py:156-176</td></tr>
+      <tr><td class="k">agent 实例缓存</td><td>key = <code>(frozenset(allowed_intents), tool_text)</code>——skills 目录变化 → 工具说明书变化 → 自然换 key 重建，无需手动失效</td><td>routing_agent.py:26,86-106</td></tr>
+      <tr><td class="k">白名单后置校验</td><td>intent 非法 → 丢弃决策，回退本地规则（记 info 日志）</td><td>reasoning.py:229-240</td></tr>
+      <tr><td class="k">异常全兜底</td><td>任何 exception / 超时 → <code>classify_agent_intent</code>，<code>source=fallback</code>；路由失败永远不会让请求失败</td><td>reasoning.py:241-254</td></tr>
+      <tr><td class="k">可观测性</td><td>完成日志记录 intent / action / confidence / <code>tool_calls</code>（数 ToolMessage 条数）/ <code>latency_ms</code></td><td>routing_agent.py:180-191</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ==================== 5. 记忆 ==================== -->
+<section id="memory">
+  <h2><span class="num">5</span>对话记忆构建：路由的输入之一</h2>
+  <p>
+    <code>build_conversation_memory</code>（<span class="fileref">reasoning.py:257-310</span>）在决策<strong>之前</strong>执行
+    （routing.py:41），产出的文本同时喂给三处消费方——一次查库，多处复用：
+  </p>
+  <div class="diagram">
+    <div class="steps">
+      <div class="step s1"><span class="st-num">1</span><div class="st-title">查库</div><div class="st-desc">校验会话归属 → 取最近 12+3 条 Message，倒序取回再反转</div></div>
+      <div class="step-arrow">→</div>
+      <div class="step s2"><span class="st-num">2</span><div class="st-title">清洗</div><div class="st-desc">_normalize_memory_text 归一化；跳过与当前消息同前缀的 USER 消息（防本轮已落库导致自我重复）</div></div>
+      <div class="step-arrow">→</div>
+      <div class="step s3"><span class="st-num">3</span><div class="st-title">拼装</div><div class="st-desc">按 用户:/助手:/系统: 标注，单条截 900 字，总量截尾 6000 字（保最新）</div></div>
+      <div class="step-arrow">→</div>
+      <div class="step s4"><span class="st-num">4</span><div class="st-title">消费</div><div class="st-desc">① ReAct 路由 SystemMessage ② 编辑 followup 规则判"上轮是否在等修改说明" ③ 下游 chat/解析节点</div></div>
+    </div>
+    <div class="dg-caption">图 4 · memory_context 的构建与三个消费方</div>
+  </div>
+  <p class="dim">
+    容错取向明显：conversation_id 缺失/非法、会话不属于当前用户、查库异常——统统返回空串而不抛错。
+    记忆是路由的"增强输入"而非必要条件，没有记忆时规则层和 ReAct 依然工作（只是 followup 类规则失效）。
+  </p>
+</section>
+
+<!-- ==================== 6. dest_node ==================== -->
+<section id="dest">
+  <h2><span class="num">6</span>决策之后：intent → dest_node → 条件边</h2>
+  <p>拿到 intent 后还有最后一跳"意图 → 图节点名"的翻译（<span class="fileref">routing.py:54-62</span>）：</p>
+<pre><code><span class="c"># routing.py:54-62</span>
+route_result = service._route_for_intent(intent, message)  <span class="c"># 取前端页面路由写入 state["route"]</span>
+
+<span class="k">if</span> agent_plan.get(<span class="s">"mode"</span>) == <span class="s">"chat"</span> <span class="k">or</span> intent == <span class="s">"general"</span>:
+    dest_node = <span class="s">"chat"</span>                       <span class="c"># ReAct 工具循环节点</span>
+<span class="k">elif</span> intent <span class="k">in</span> service.skill_dispatcher.bundles:
+    dest_node = <span class="s">"skill_draft"</span>                <span class="c"># 所有 skill 共用 草稿→确认→发送 两节点</span>
+<span class="k">else</span>:
+    dest_node = intent                        <span class="c"># 其余意图名 == 节点/子图名</span></code></pre>
+  <table>
+    <thead><tr><th>intent</th><th>dest_node</th><th>图结构</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td class="k"><code>general</code> / mode=chat</td><td><code>chat</code></td><td>单节点</td><td>create_agent ReAct 工具循环，普通对话</td></tr>
+      <tr><td class="k"><code>jd</code></td><td><code>jd</code> → 条件边再映射 <code>jd_prepare</code></td><td>prepare → confirm(interrupt) → execute</td><td>graph.py:183-184 特判；confirm 靠 <code>confirmed_requirements</code> 判放行（不读 final_response，防 checkpoint 残留误判）</td></tr>
+      <tr><td class="k"><code>jd_edit</code> / <code>criteria_edit</code></td><td>同名子图</td><td>parse → locate → rewrite → save</td><td>locate/rewrite/save 写入 final_response 即终止本轮（等待用户下一步）</td></tr>
+      <tr><td class="k"><code>resource_delete</code></td><td>同名子图</td><td>parse → resolve → execute</td><td>resolve 列候选清单后结束本轮，等用户指认</td></tr>
+      <tr><td class="k"><code>resume_screening</code> / <code>interview_plan</code> / <code>exam_generate</code></td><td>同名子图</td><td>单步 prepare</td><td>准备参数/表单，执行走文件流 exec 节点</td></tr>
+      <tr><td class="k"><code>email_notification</code>（skill）</td><td><code>skill_draft</code></td><td>draft → send</td><td>草稿轮结束；确认回传轮（Layer 1）<code>_after_skill_draft</code> 放行 send（graph.py:197-202）</td></tr>
+      <tr><td class="k"><code>resume_exec</code> / <code>interview_exec</code> / <code>exam_exec</code></td><td>同名节点</td><td>单节点</td><td>只经 Layer 0 preset 到达，不会由 LLM 选出</td></tr>
+    </tbody>
+  </table>
+  <p class="dim">
+    <code>route</code> 字段来自 <code>_route_for_intent</code>（<span class="fileref">chains/core.py:123-129</span>）：
+    查工具注册表拿 <code>tool.route</code>（如 <code>/recruitment/jd-generator</code>），随终态响应回传，前端渲染"前往对应页面"跳转。
+    注意 <code>IntentService.intent_routes</code> 里的 <code>kb_qa</code> 路由属于工作台旧入口，不在图的分支表里。
+  </p>
+</section>
+
+<!-- ==================== 7. 核心函数逐个讲 ==================== -->
+<section id="funcs">
+  <h2><span class="num">7</span>核心函数逐个讲（对照执行路径）</h2>
+  <p>
+    前面按"层"拆了结构，这一章换个视角：<strong>跟着一条普通聊天消息走一遍完整路径</strong>，
+    把途经的每个核心函数单独拆开——职责、签名、输入输出、关键分支、上下游调用关系。
+    先看整棵调用树，路径上的每一步对应树上一个节点：
+  </p>
+
+<pre><code><span class="c"># 一条消息进入 route_intent 后的完整调用树（编号 = 本章小节号）</span>
+route_intent_node                              <span class="c"># 7.1 节点入口 · 纯编排</span>
+ ├─ <span class="f">build_conversation_memory</span>                 <span class="c"># 7.2 查库拼记忆（决策前置输入）</span>
+ ├─ <span class="f">resolve_intent_and_plan</span>                   <span class="c"># 7.3 决策总编排：Layer 1/2/3 分派</span>
+ │   ├─ <span class="f">build_rule_agent_plan</span>                 <span class="c"># 7.4 Layer 2 规则快通道（Optional，None=miss）</span>
+ │   │    ├─ <span class="f">classify_agent_intent</span>            <span class="c"># 7.5 本地分类器（也被 7.6 回退复用）</span>
+ │   │    │    └─ intent_service.classify_intent_fast   <span class="c"># 关键词表子串匹配</span>
+ │   │    ├─ _is_criteria_edit_request / _followup      <span class="c"># chains/resources.py 正则助手</span>
+ │   │    ├─ _is_jd_edit_request / _followup
+ │   │    └─ _inherit_delete_type_from_candidates       <span class="c"># 读 artifacts 反查删除清单</span>
+ │   └─ <span class="f">plan_agent_action</span>                     <span class="c"># 7.6 Layer 3 入口：准入检查 + 兜底</span>
+ │        ├─ <span class="f">run_router_agent</span>                 <span class="c"># 7.7 create_agent 工具循环执行器</span>
+ │        │    ├─ _get_router_agent             <span class="c"># agent 实例缓存（key=intents+tool_text）</span>
+ │        │    └─ <span class="f">search_resources</span>            <span class="c"># 7.8 唯一只读观察工具（模型按需调用）</span>
+ │        └─ _decision_to_plan                  <span class="c"># 7.9① RouterDecision → agent_plan dict</span>
+ ├─ _route_for_intent                           <span class="c"># 7.9② intent → 前端页面路由</span>
+ └─ dest_node 三分支计算                         <span class="c"># 7.9③ intent → 图节点名</span>
+      └─（条件边）_route_destination             <span class="c"># 只读 dest_node，jd → jd_prepare 特判</span></code></pre>
+
+  <div class="callout info">
+    <span class="co-title">💡 阅读约定</span>
+    每个函数给出 <span class="badge gray">路径位置</span>（对应第 3 节漏斗的哪一层）、
+    <span class="badge blue">输入 ← 谁调用</span>、<span class="badge green">输出 → 给谁</span>，
+    以及关键分支的逐段解读。所有行号以当前 main 分支源码为准。
+  </div>
+
+  <!-- ---------- 7.1 ---------- -->
+  <h3 id="fn-node">7.1 <code>route_intent_node</code> — 节点入口，纯编排零决策 <span class="h3-tag badge gray">路径起点</span></h3>
+  <p class="dim"><span class="fileref">app/agent/nodes/routing.py:16-71</span> · 被 LangGraph 主图在 START 后调用</p>
+<pre><code><span class="k">async def</span> <span class="f">route_intent_node</span>(state: AgentState, config: RunnableConfig) -> Dict[str, Any]:</code></pre>
+  <table>
+    <thead><tr><th>输入</th><th>来源</th><th>用途</th></tr></thead>
+    <tbody>
+      <tr><td class="k"><code>state["user_message"]</code> / <code>attachments</code></td><td>bridge.run_stream 注入</td><td>决策的主输入</td></tr>
+      <tr><td class="k"><code>state["preset_intent"]</code></td><td>文件流端点</td><td>Layer 0 短路</td></tr>
+      <tr><td class="k"><code>state["confirmed_requirements"]</code> / <code>agent_plan</code></td><td>前端确认回传 / 显式计划</td><td>Layer 1 / 跳过规则层</td></tr>
+      <tr><td class="k"><code>state["artifacts"]</code> / <code>conversation_id</code></td><td>checkpoint 累积 / 会话 id</td><td>删除候选继承 / 记忆查询</td></tr>
+      <tr><td class="k"><code>config["configurable"]</code></td><td>bridge 组装</td><td>取 <code>agent_service</code>（DB session 载体）与 <code>user_id</code></td></tr>
+    </tbody>
+  </table>
+  <p>函数体是一条<strong>直线</strong>，六步走完，自身不含任何 if/else 决策逻辑（唯一的分支是 Layer 0 短路）：</p>
+  <ol>
+    <li><strong>取依赖</strong>：从 configurable 拿 service / user_id，从 state 拿消息与附件；</li>
+    <li><strong>Layer 0 短路</strong>：preset 非空直接 return（routing.py:25-34）；</li>
+    <li><strong>注入产物</strong>：<code>service._graph_artifacts = state["artifacts"]</code>——全函数唯一的"副作用"，把图状态借给 service 的正则助手用（编辑/删除链路反查"刚才那个"）；</li>
+    <li><strong>建记忆</strong>：<code>await build_conversation_memory(...)</code> → 7.2；</li>
+    <li><strong>做决策</strong>：<code>await resolve_intent_and_plan(...)</code> → 7.3，拿回 <code>(intent, agent_plan)</code>；</li>
+    <li><strong>翻译目标</strong>：<code>_route_for_intent</code> 取前端路由 → 三分支算 <code>dest_node</code>（7.9）→ 打包返回 5 字段。</li>
+  </ol>
+  <div class="callout tip">
+    <span class="co-title">✅ 职责边界</span>
+    这个函数是"胶水"：状态进出、依赖取用、结果打包。所有智能都在它调用的两个函数里（7.2 / 7.3）。
+    读懂它的收益是——确认了<strong>节点没有隐藏逻辑</strong>，路由行为完全可由 reasoning 模块解释。
+  </div>
+
+  <!-- ---------- 7.2 ---------- -->
+  <h3 id="fn-memory">7.2 <code>build_conversation_memory</code> — 记忆构建，容错优先 <span class="h3-tag badge gray">决策前置</span></h3>
+  <p class="dim"><span class="fileref">app/agent/reasoning.py:257-310</span> · 被 7.1 调用；chat / 解析 / 指代消解节点复用同一产出</p>
+<pre><code><span class="k">async def</span> <span class="f">build_conversation_memory</span>(
+    service, conversation_id: Optional[str], user_id: UUID, current_message: str,
+    limit: int = <span class="s">12</span>, max_chars: int = <span class="s">6000</span>,
+) -> str:</code></pre>
+  <p><strong>逐段拆解</strong>（返回类型是 <code>str</code>，任何异常路径都返回空串，从不抛错）：</p>
+  <ol>
+    <li><strong>两道门卫</strong>：conversation_id 为空 → <code>""</code>；<code>UUID(str(...))</code> 转换失败 → <code>""</code>；</li>
+    <li><strong>归属校验</strong>：<code>select(Conversation).where(id==..., user_id==...)</code>——查不到就返回空。这一步防的是<strong>越权读记忆</strong>：拿别人的 conversation_id 换不到任何历史；</li>
+    <li><strong>取数</strong>：按 <code>created_at desc</code> 取 <code>limit + 3</code> 条再 <code>reversed()</code> 恢复时间正序。多取 3 条是冗余量——下一步会过滤掉空消息和"本轮自己"，不冗余就可能凑不够 12 条；</li>
+    <li><strong>过滤自我</strong>：<code>_normalize_memory_text</code> 归一化后，USER 消息若以当前消息为前缀则跳过。场景：本轮消息可能已先落库，不过滤会让模型看到"用户说了两遍同一句话"；</li>
+    <li><strong>拼装与截断</strong>：每条标注 <code>用户:/助手:/系统:</code>，单条截 900 字；总量超过 6000 时取<strong>尾部</strong>（<code>memory[-max_chars:]</code>）——丢弃的是最旧的历史，最近的上下文优先保留。</li>
+  </ol>
+  <p class="dim">
+    <strong>输出 → 给谁</strong>：返回的文本存进 <code>state["memory_context"]</code>，同时作为参数传给 7.3；
+    后续三类消费方见第 5 节（ReAct SystemMessage / followup 规则 / 下游节点）。
+  </p>
+
+  <!-- ---------- 7.3 ---------- -->
+  <h3 id="fn-resolve">7.3 <code>resolve_intent_and_plan</code> — 决策总编排，漏斗的分派器 <span class="h3-tag badge gray">Layer 1/2/3 入口</span></h3>
+  <p class="dim"><span class="fileref">app/agent/reasoning.py:38-93</span> · 被 7.1 调用 · 返回 <code>Tuple[str, Dict]</code> = (intent, agent_plan)</p>
+<pre><code><span class="k">async def</span> <span class="f">resolve_intent_and_plan</span>(
+    service, message, normalized_attachments, memory_context,
+    confirmed_requirements, agent_plan=<span class="k">None</span>, user_id=<span class="k">None</span>,
+    conversation_id=<span class="k">None</span>, artifacts=<span class="k">None</span>,
+) -> Tuple[str, Dict[str, Any]]:</code></pre>
+  <p>函数体只有三个分支，恰好对应漏斗的 Layer 1 → 2 → 3：</p>
+  <table>
+    <thead><tr><th>分支</th><th>条件</th><th>行为</th><th>source</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="k">① Layer 1</td>
+        <td><code>confirmed_requirements</code> 非空</td>
+        <td>取 <code>action</code> 字段 → <code>skill_dispatcher.match_confirmation_action()</code> 匹配 skill；命中 → skill intent，未命中 → 硬编码默认 <code>jd</code>。<strong>直接 return，后面全部跳过</strong></td>
+        <td><code>confirmed_skill_action</code> / <code>confirmed_requirements</code></td>
+      </tr>
+      <tr>
+        <td class="k">② Layer 2</td>
+        <td><code>agent_plan = agent_plan or build_rule_agent_plan(...)</code> 结果非 None</td>
+        <td>规则命中，返回规则 plan。注意这个 <code>or</code>：<strong>前端显式传入的 agent_plan 优先级高于规则层</strong>（评测/调试通道），也因此 bridge 必须在新消息时清零该 channel（第 2 节）</td>
+        <td>规则层的 5 种 source 之一</td>
+      </tr>
+      <tr>
+        <td class="k">③ Layer 3</td>
+        <td>② 返回 None</td>
+        <td><code>await plan_agent_action(...)</code> → 7.6，LLM 决策或规则兜底，<strong>保证有返回</strong></td>
+        <td><code>react_router</code> / <code>fallback</code></td>
+      </tr>
+    </tbody>
+  </table>
+  <p>最后一行 <code>return agent_plan["intent"], agent_plan</code>——intent 不是独立算出来的，<strong>永远从 plan 里取</strong>，保证二者不可能不一致。</p>
+
+  <!-- ---------- 7.4 ---------- -->
+  <h3 id="fn-rule">7.4 <code>build_rule_agent_plan</code> — 规则快通道，Optional 契约 <span class="h3-tag badge green">Layer 2</span></h3>
+  <p class="dim"><span class="fileref">app/agent/reasoning.py:125-177</span> · 被 7.3 调用 · 返回 <code>Optional[Dict]</code>，<strong>None = 规则全 miss，交给 Layer 3</strong></p>
+  <p>
+    函数契约的关键在返回类型：<code>Optional</code>。它和第 3.3 节的五段规则一一对应，这里补充两个函数视角的细节：
+  </p>
+  <ul>
+    <li><strong>返回结构完全同构</strong>：每个分支返回的 dict 都是 <code>{"mode": "tool", "intent": ..., "reason": ...(中文解释), "reply": None, "source": ...}</code>——规则命中必然是 tool 模式（规则层从不产出 chat 决策，"不认识"的表达方式是返回 None 而不是 chat）；</li>
+    <li><strong><code>classify_agent_intent</code> 被调用两次</strong>：第 133 行先单独调用一次只判 <code>resource_delete</code>（因为删除要抢在第 2、3 段的编辑正则之前——"删掉这个JD"同时满足编辑正则的许多词），第 157 行再完整调用一次取业务意图。两次调用之间夹着 criteria/jd 编辑判断，<strong>顺序就是优先级</strong>；纯函数无 IO，重复调用只有微小的正则开销（第 8 节列为可优化点）；</li>
+    <li><strong>followup 规则需要 memory_context</strong>：<code>_is_criteria_edit_followup(message, memory_context)</code> 把记忆文本当输入——正则直接搜"你想具体改哪些内容"这类<strong>上一轮助手追问的原话</strong>，等价于用字符串匹配实现了一个微型状态机（状态 = 上轮在等什么）；</li>
+    <li><strong>候选继承需要 artifacts</strong>：第 169 行 <code>_inherit_delete_type_from_candidates(artifacts or [], message)</code>，从图状态倒序找最近的 <code>delete_resource_candidates</code> artifact（resources.py:94-120）。</li>
+  </ul>
+
+  <!-- ---------- 7.5 ---------- -->
+  <h3 id="fn-classify">7.5 <code>classify_agent_intent</code> — 本地分类器，纯函数永不 None <span class="h3-tag badge green">Layer 2/3 共用</span></h3>
+  <p class="dim"><span class="fileref">app/agent/reasoning.py:96-122</span> · 被 7.4（第 4 段）和 7.6（回退）两处调用</p>
+<pre><code><span class="k">def</span> <span class="f">classify_agent_intent</span>(service, message: str, attachments: List[Dict]) -> str:
+    <span class="s">"""轻量意图分类：优先规则和附件上下文，不为路由单独调用大模型。"""</span>
+    lowered = message.lower()
+    <span class="k">if</span> re.search(r<span class="s">"删除|删掉|移除|清理"</span>, message) <span class="k">and</span> re.search(r<span class="s">"jd|职位|..."</span>, lowered):
+        <span class="k">return</span> <span class="s">"resource_delete"</span>
+    ...
+    fast_intent = service.intent_service.classify_intent_fast(message)
+    <span class="k">if</span> fast_intent <span class="k">in</span> service.tool_registry:   <span class="c"># ← 关键词表命中还要过注册表白名单</span>
+        <span class="k">return</span> fast_intent
+    ...
+    <span class="k">return</span> <span class="s">"general"</span>                          <span class="c"># 永不返回 None</span></code></pre>
+  <p><strong>函数视角的三个要点</strong>（分支顺序细节见 3.3）：</p>
+  <ul>
+    <li><strong>同步纯函数</strong>：签名没有 <code>async</code>，无 IO、无 LLM、无状态；<code>service</code> 参数只用来取正则助手方法和 <code>intent_service</code> 关键词表。这决定了它可以被任何层安全复用（包括 LLM 超时后的回退路径——那时再引入异步依赖就本末倒置了）；</li>
+    <li><strong>注册表白名单过滤</strong>：<code>classify_intent_fast</code> 可能返回 <code>kb_qa</code>（工作台旧意图，图里没有这个节点），所以命中后还要 <code>in service.tool_registry</code> 校验，不通过就继续往下走——关键词表和图能力解耦；</li>
+    <li><strong>兜底 general</strong>：与 7.4 的 Optional 契约互补。7.4 用 None 表达"交给 LLM"，7.5 用 <code>general</code> 表达"实在不认识"；general 在 7.1 里被翻译成 <code>dest_node="chat"</code>，最终落到聊天节点——<strong>整条链路没有"无法处理"这个状态</strong>。</li>
+  </ul>
+
+  <!-- ---------- 7.6 ---------- -->
+  <h3 id="fn-plan">7.6 <code>plan_agent_action</code> — Layer 3 入口：准入检查 + 全量兜底 <span class="h3-tag badge purple">Layer 3</span></h3>
+  <p class="dim"><span class="fileref">app/agent/reasoning.py:197-254</span> · 被 7.3 调用 · 返回 <code>Dict</code>，<strong>永不抛错、永不 None</strong></p>
+  <p>这个函数是"LLM 决策"与"规则兜底"的汇合点，三段结构：</p>
+  <ol>
+    <li><strong>准入检查</strong>（213-217 行）：<code>router_mode() == "react"</code> 且 <code>user_id is not None</code> 且 <code>chat_llm_available()</code>——三者任一不满足直接跳到第 3 段。<code>router_mode()</code>（26-35 行）自身也有防御：配置值非法时告警一次并按 <code>rule</code> 处理，防止配置笔误触发额外 LLM 调用；</li>
+    <li><strong>LLM 决策 + 双重校验</strong>（218-242 行）：<code>await run_router_agent(...)</code> → 7.7；返回后先查 <code>decision.intent in _allowed_intents(service)</code>（白名单 = <code>tool_registry.keys() ∪ {"general"}</code>，180-181 行），合法则经 <code>_decision_to_plan</code> 包装、<code>source</code> 覆写为 <code>react_router</code> 后返回；非法记 info 日志<strong>不抛错</strong>，落到第 3 段。整个 try 块捕获所有 Exception——LLM 超时、网络错误、pydantic 校验失败，统统走兜底；</li>
+    <li><strong>规则兜底</strong>（244-254 行）：<code>classify_agent_intent</code> → 7.5 拿 intent，再手工组装一个 <code>ReActDecision</code>：<code>mode</code>/<code>action</code> 按"intent 是否在注册表里"推导（在 → tool/use_tool，不在 → chat/chat），thought/observation 是写死的解释文案，<code>source="fallback"</code>。</li>
+  </ol>
+  <div class="callout warn">
+    <span class="co-title">⚠️ 兜底路径的语义细节</span>
+    fallback 时 <code>mode</code> 由注册表反推而非 LLM 判断，所以规则层给出 <code>general</code> 时 mode=chat、
+    给出 <code>jd</code> 时 mode=tool——与 ReAct 正常路径的行为对齐，下游（7.1 的 dest_node 计算）无需区分决策来源。
+    区分只体现在 <code>source</code> 字段上，供日志与前端"思考过程"展示。
+  </div>
+
+  <!-- ---------- 7.7 ---------- -->
+  <h3 id="fn-router">7.7 <code>run_router_agent</code> — 工具循环执行器 <span class="h3-tag badge purple">Layer 3 · LLM</span></h3>
+  <p class="dim"><span class="fileref">app/agent/routing_agent.py:118-192</span> · 被 7.6 调用 · keyword-only 签名 · 返回 <code>RouterDecision</code>，失败抛 RuntimeError（由 7.6 捕获）</p>
+  <p>六个阶段顺序执行：</p>
+  <table>
+    <thead><tr><th>阶段</th><th>做什么</th><th>关键点</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="k">① 取/建 agent</td>
+        <td><code>_tool_text()</code> 把注册表渲染成工具说明书 → <code>_get_router_agent(allowed_intents, tool_text)</code></td>
+        <td>模块级缓存 <code>_router_agents</code>，key = <code>(frozenset(intents), tool_text)</code>（86-106 行）；skills 目录变化 → 说明书文本变化 → 自动换 key 重建，无需手动失效。构建用 <code>create_agent(model=get_router_model(), tools=ROUTER_TOOLS, response_format=ToolStrategy(RouterDecision))</code></td>
+      </tr>
+      <tr>
+        <td class="k">② 组装 messages</td>
+        <td>memory_context 非空 → 垫一条 SystemMessage；再拼 HumanMessage</td>
+        <td>HumanMessage 三要素（132-145 行）：用户消息原文、附件清单 <code>名称(扩展名)</code>、<code>service._graph_artifacts</code> 的数量（7.1 第 3 步注入的就是这里消费的）</td>
+      </tr>
+      <tr>
+        <td class="k">③ 组装 config</td>
+        <td>configurable 携带 <code>agent_service / user_id / conversation_id</code>；<code>recursion_limit=8</code></td>
+        <td>工具不通过闭包拿依赖，而是从 config 取（见 7.8 的 <code>_context()</code>）——agent 实例可跨请求缓存的前提</td>
+      </tr>
+      <tr>
+        <td class="k">④ attempt 循环</td>
+        <td><code>asyncio.wait_for(agent.ainvoke(...), timeout=20s)</code>，最多 <code>AGENT_ROUTER_MAX_ATTEMPTS=2</code> 次</td>
+        <td>每次检查 <code>result["structured_response"]</code>；为 None（模型没走上报工具）就<strong>整循环重跑</strong>而非续写，并记 warning。重跑成本可接受：路由输入很短</td>
+      </tr>
+      <tr>
+        <td class="k">⑤ 决策校验</td>
+        <td>仍无决策 → <code>raise RuntimeError</code>；拿到 dict → <code>RouterDecision.model_validate()</code> 再验一次</td>
+        <td>抛错是刻意设计：本函数不负责兜底，兜底权在调用方 7.6（单一职责——执行器只管执行）</td>
+      </tr>
+      <tr>
+        <td class="k">⑥ 观测日志</td>
+        <td>数 result.messages 里 ToolMessage 条数 = 工具调用次数；记录 intent/action/confidence/tool_calls/latency_ms</td>
+        <td>latency 用 <code>time.perf_counter()</code> 包住全部 attempt；这行日志是评估路由成本与"模型是否滥用观察工具"的主要数据源</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ---------- 7.8 ---------- -->
+  <h3 id="fn-search">7.8 <code>search_resources</code> — 唯一的只读观察工具 <span class="h3-tag badge blue">模型按需调用</span></h3>
+  <p class="dim"><span class="fileref">app/agent/tools/router_tools.py:66-91</span> · 由 create_agent 循环中的<strong>模型</strong>决定是否调用（不是代码主动调）· 返回 JSON 字符串</p>
+<pre><code><span class="k">@tool</span>
+<span class="k">async def</span> <span class="f">search_resources</span>(
+    config: RunnableConfig,          <span class="c"># LangChain 注入：从 configurable 取 service/user_id/conversation_id</span>
+    resource_type: Literal[<span class="s">"jd"</span>, <span class="s">"criteria"</span>, <span class="s">"resume"</span>, <span class="s">"interview"</span>, <span class="s">"exam"</span>],
+    keyword: str = <span class="s">""</span>,
+) -> str:</code></pre>
+  <ul>
+    <li><strong>docstring 即提示词</strong>：<code>@tool</code> 把 docstring 原样发给模型作为工具说明，所以里面写的"返回紧凑列表（id 前 8 位、名称、更新时间），不返回正文""先调用本工具确认目标，不要臆造名称或 ID"既是文档也是对模型的行为约束；</li>
+    <li><strong>参数即约束</strong>：<code>Literal[...]</code> 把资源类型收缩为 5 个枚举值，模型传其它值会在工具调用层直接报错，不会打到数据库；</li>
+    <li><strong>依赖注入走 config</strong>：<code>_context(config)</code>（28-34 行）从 <code>configurable</code> 取 <code>agent_service / user_id / conversation_id</code>——工具函数本身无状态、无闭包依赖，这是 7.7 能缓存 agent 实例的原因；</li>
+    <li><strong>查询分派 <code>_search</code></strong>（45-63 行）：<code>jd/criteria</code> 走"最近候选解析"（本会话产物优先）；<code>resume/interview/exam</code> 先查本会话最近生成记录（limit=5），miss 再查用户全量可删资源；keyword 非空时用 <code>_match_delete_resources</code> 按名称过滤，过滤为空则退回全量（宁多勿漏——观察工具的取向是召回优先）；</li>
+    <li><strong>输出三重裁剪</strong>：条数 ≤5（<code>[:5]</code>）、单条字段截断（<code>_compact</code>：id 8 位 / 名称 80 字 / 时间 19 字）、整体 JSON 截 1200 字（<code>_dump</code>）——控制观察结果对路由轮 token 与延迟的冲击；</li>
+    <li><strong>串行锁</strong>：模块级 <code>_tool_lock = asyncio.Lock()</code>（19 行）。同一请求内所有工具调用共享一个 AsyncSession，SQLAlchemy 异步 session 不允许并发操作，锁把查询串行化。</li>
+  </ul>
+
+  <!-- ---------- 7.9 ---------- -->
+  <h3 id="fn-post">7.9 决策后处理三件套 — plan 包装 / 路由查询 / 节点翻译 <span class="h3-tag badge gray">路径终点</span></h3>
+
+  <p><strong>① <code>_decision_to_plan</code></strong>（<span class="fileref">reasoning.py:184-194</span>）：把 pydantic 的 <code>ReActDecision</code> 摊平成普通 dict，字段映射一处改名——<code>thought → reason</code>（对前端展示更友好），其余 mode/intent/action/confidence/observation/reply/source 原样透传。ReAct 正常路径与 fallback 路径都经过它，保证 <code>agent_plan</code> 结构在两种来源下完全一致。</p>
+
+  <p><strong>② <code>_route_for_intent</code></strong>（<span class="fileref">chains/core.py:123-129</span>）：</p>
+<pre><code><span class="k">def</span> <span class="f">_route_for_intent</span>(self, intent: str, message: str) -> Dict[str, Any]:
+    tool = self.tool_registry.get(intent)
+    <span class="k">return</span> {<span class="s">"intent"</span>: intent,
+            <span class="s">"route"</span>: tool.route <span class="k">if</span> tool <span class="k">else</span> <span class="k">None</span>,   <span class="c"># 前端页面路由，查不到就 None</span>
+            <span class="s">"query"</span>: message, <span class="s">"kb_id"</span>: <span class="k">None</span>}          <span class="c"># 后两个是工作台旧契约的历史字段</span></code></pre>
+  <p class="dim">纯查表，无逻辑。7.1 只取其中的 <code>route</code> 写入 state，供终态响应渲染"前往 JD 生成页"这类跳转链接；<code>general/chat</code> 查不到 tool，route=None。</p>
+
+  <p><strong>③ dest_node 三分支 + 条件边</strong>（<span class="fileref">routing.py:57-62</span> + <span class="fileref">graph.py:181-185</span>）：</p>
+<pre><code><span class="c"># routing.py —— 意图名 ≠ 节点名时的两处折叠</span>
+<span class="k">if</span> agent_plan.get(<span class="s">"mode"</span>) == <span class="s">"chat"</span> <span class="k">or</span> intent == <span class="s">"general"</span>:
+    dest_node = <span class="s">"chat"</span>            <span class="c"># 折叠 1：所有对话类 → chat 节点（双保险：mode 或 intent 任一命中）</span>
+<span class="k">elif</span> intent <span class="k">in</span> service.skill_dispatcher.bundles:
+    dest_node = <span class="s">"skill_draft"</span>     <span class="c"># 折叠 2：所有 skill 意图 → 共用的草稿节点</span>
+<span class="k">else</span>:
+    dest_node = intent             <span class="c"># 其余：意图名 == 子图名（注册表与图节点一一对应的约定）</span>
+
+<span class="c"># graph.py —— 条件边只做最后一次特判</span>
+<span class="k">def</span> <span class="f">_route_destination</span>(state) -> str:
+    dest = state.get(<span class="s">"dest_node"</span>) <span class="k">or</span> <span class="s">"chat"</span>   <span class="c"># 再兜一层：字段缺失也去 chat</span>
+    <span class="k">return</span> <span class="s">"jd_prepare"</span> <span class="k">if</span> dest == <span class="s">"jd"</span> <span class="k">else</span> dest</code></pre>
+  <p class="dim">
+    到这一步，路径结束：state 里躺着 intent / agent_plan / route / memory_context / dest_node 五个字段，
+    LangGraph 读 <code>dest_node</code> 把消息送进对应子图。第 6 节的映射表列出了全部 12 个落点。
+  </p>
+
+  <div class="callout info">
+    <span class="co-title">💡 全路径小结（一条"帮我改改刚才那个JD"的消息）</span>
+    7.1 取状态（preset 空、confirmed 空）→ 7.2 拼出含上一轮 JD 生成记录的记忆 →
+    7.3 分派到 7.4 → 规则第 3 段 <code>_is_jd_edit_request</code> 命中（JD 目标词 + "改改" + "刚才"）→
+    立即返回 <code>{intent: jd_edit, source: jd_edit_rule}</code>，<strong>全程零 LLM 调用</strong> →
+    7.9② 查到 route=<code>/recruitment/jd-generator</code> → 7.9③ dest_node=<code>jd_edit</code> →
+    条件边送进 parse→locate→rewrite→save 子图。若消息再模糊一点（"帮我改改刚才那个"，没有 JD 字样），
+    规则全 miss，7.6 准入通过 → 7.7 起 LLM 循环 → 模型调 7.8 查到最近的 jd 资源 →
+    输出 <code>{action: use_tool, intent: jd_edit, observation: "找到 JD《后端工程师》"}</code> → 白名单校验通过 → 同一条后处理路径。
+  </div>
+</section>
+
+<!-- ==================== 8. 设计哲学 ==================== -->
+<section id="philosophy">
+  <h2><span class="num">8</span>设计哲学与优化空间</h2>
+  <div class="card">
+    <p style="margin-top:0"><strong>一句话总结：</strong></p>
+    <p style="font-size:15.5px">
+      能用上下文就不用规则，能用规则就不用 LLM；用 LLM 时只给它<strong>读权限</strong>和<strong>三选一的动作空间</strong>；
+      LLM 挂了退回规则，规则挂了退回 chat。每个决策都留 <code>source</code> 审计，所有写操作都在路由之外的确定性子图里。
+    </p>
+  </div>
+  <div class="cols2">
+    <div class="callout tip" style="margin:0">
+      <span class="co-title">✅ 值得借鉴的手法</span>
+      <ul style="margin-bottom:0">
+        <li>决策与执行分离：路由器无写工具，副作用全部关进确定性子图 + interrupt 确认</li>
+        <li>白名单动态来源于工具注册表，skill 即插即用</li>
+        <li>结构化输出 + pydantic 校验器（mode/action 一致性）+ 后置白名单校验，三重防幻觉</li>
+        <li>降级链路完整：react → rule → chat，任何一层故障都不影响可用性</li>
+        <li>规则顺序即业务优先级（删除豁免、候选继承放最后），且都有注释说明"为什么"</li>
+      </ul>
+    </div>
+    <div class="callout warn" style="margin:0">
+      <span class="co-title">🔧 已知优化空间</span>
+      <ul style="margin-bottom:0">
+        <li><code>build_rule_agent_plan</code> 里 <code>classify_agent_intent</code> 被调用两次（reasoning.py:133 与 :157），纯正则开销小但可合并为一次</li>
+        <li>Layer 1 的"非 skill 确认一律回 <code>jd</code>"是硬编码假设；将来面试计划等链路增加确认表单时需扩展为按 action 分派</li>
+        <li>关键词规则为中文正则硬编码，多语言场景需要另行抽象</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 9. 文件索引 ==================== -->
+<section id="files">
+  <h2><span class="num">9</span>文件索引</h2>
+  <table>
+    <thead><tr><th>层</th><th>文件 : 行号</th><th>内容</th></tr></thead>
+    <tbody>
+      <tr><td class="k"><span class="badge purple">节点</span></td><td><code>backend/app/agent/nodes/routing.py:16-71</code></td><td><code>route_intent_node</code>：preset 直通 / artifacts 注入 / 记忆 + 决策 / dest_node 翻译</td></tr>
+      <tr><td class="k"><span class="badge purple">图结构</span></td><td><code>backend/app/agent/graph.py:123-202</code></td><td><code>build_graph</code> · 条件边映射表 · <code>_route_destination / _after_jd_confirm / _after_skill_draft</code></td></tr>
+      <tr><td class="k"><span class="badge green">决策大脑</span></td><td><code>backend/app/agent/reasoning.py:26-310</code></td><td><code>router_mode / resolve_intent_and_plan / classify_agent_intent / build_rule_agent_plan / plan_agent_action / build_conversation_memory</code></td></tr>
+      <tr><td class="k"><span class="badge blue">ReAct 路由</span></td><td><code>backend/app/agent/routing_agent.py:29-192</code></td><td><code>RouterDecision / _tool_text / _system_prompt / _get_router_agent / run_router_agent</code></td></tr>
+      <tr><td class="k"><span class="badge blue">观察工具</span></td><td><code>backend/app/agent/tools/router_tools.py:19-94</code></td><td><code>search_resources</code> 只读查询 + 紧凑裁剪 + 串行锁</td></tr>
+      <tr><td class="k"><span class="badge amber">模型与配置</span></td><td><code>backend/app/agent/llm.py:40-62</code> · <code>backend/app/core/config.py:107-113</code></td><td><code>get_router_model</code>（temperature=0 / 超时 / token 上限）· <code>AGENT_ROUTER_*</code> 六项配置</td></tr>
+      <tr><td class="k"><span class="badge gray">规则实现</span></td><td><code>backend/app/agent/chains/resources.py:94-120,1022-1058</code></td><td><code>_inherit_delete_type_from_candidates / _is_jd_edit_request / _is_criteria_edit_request / *_followup</code></td></tr>
+      <tr><td class="k"><span class="badge gray">工具注册表</span></td><td><code>backend/app/agent/chains/core.py:44-129,920-931</code></td><td><code>_build_tool_registry</code>（内置 5 工具 + skill 扫描）· <code>_route_for_intent</code> · followup 正则</td></tr>
+      <tr><td class="k"><span class="badge gray">关键词表</span></td><td><code>backend/app/services/intent_service.py:26-60</code></td><td><code>intent_routes</code> 前端路由映射 · <code>classify_intent_fast</code> 6 组关键词</td></tr>
+      <tr><td class="k"><span class="badge red">状态入口</span></td><td><code>backend/app/agent/bridge.py:109-165</code></td><td><code>run_stream</code>：channel 清零 · resume/preset 分支 · SSE 事件契约</td></tr>
+    </tbody>
+  </table>
+  <p class="dim">关联文档：<a href="intent-recognition.html">HR Agent 意图识别机制详解</a>（两套识别机制总览，本文是其中图路由一侧的深入拆解）· <a href="agent-skills.html">Skill 机制详解</a>（skill_draft/send 两段式）· <a href="files-exec-nodes.html">files.py 三大 exec 节点</a>（Layer 0 直通的下游）。</p>
+</section>
+
+</main>
+
+<footer>
+  route_intent 意图识别路由深度拆解 · 基于 backend 源码整理 · 2026-12
+</footer>
+
+<script>
+  // 目录滚动高亮（scrollspy）
+  (function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+    var targets = links
+      .map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); })
+      .filter(Boolean);
+    function onScroll() {
+      var pos = window.scrollY + 90;
+      var current = targets[0];
+      for (var i = 0; i < targets.length; i++) {
+        if (targets[i].offsetTop <= pos) current = targets[i];
+      }
+      links.forEach(function (a) {
+        a.classList.toggle('active', a.getAttribute('href') === '#' + current.id);
+      });
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+</script>
+</body>
+</html>
