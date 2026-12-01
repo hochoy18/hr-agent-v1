@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="QwEDuWBRfSBbpU0JDy4tF8">
+<head data-page-node-id="ig4RHg2ETPFj8bFtkVTsvS">
+<meta charset="utf-8" data-page-node-id="Y8vvvLYhLweZgwzQcWlmeK">
+<meta name="viewport" content="width=device-width,initial-scale=1" data-page-node-id="QrH5SJbRQlc6F8yVfIlEvX">
+<title>HR Agent · 面试计划全链路</title>
+<style>
+:root{
+  --ink:#1F2937; --body:#374151; --muted:#6B7280; --faint:#8A94A6;
+  --line:#E4E9F2; --line-2:#D6DEE9; --bg:#FFFFFF; --soft:#F7F9FC;
+  --blue:#1D4ED8; --teal:#0E7490; --purple:#5B21B6; --amber:#B45309; --green:#047857;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{display:flex;max-width:1560px;margin:0 auto;padding:0 28px;gap:36px}
+nav{position:sticky;top:0;align-self:flex-start;width:206px;flex:0 0 206px;max-height:100vh;overflow:auto;padding:34px 0 40px}
+nav .brand{font-size:11px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase;margin-bottom:14px}
+nav a{display:block;padding:5px 10px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;font-size:12.8px;line-height:1.5;border-radius:0 5px 5px 0}
+nav a:hover{color:var(--ink);background:var(--soft)}
+nav a.on{color:var(--blue);border-left-color:var(--blue);background:#F2F6FF;font-weight:600}
+main{flex:1;min-width:0;padding:36px 0 80px}
+h1{font-size:26px;line-height:1.35;margin:0 0 8px;color:#0F172A;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13.2px;margin:0 0 26px}
+h2{font-size:17px;color:#0F172A;margin:44px 0 12px;padding-top:14px;border-top:1px solid var(--line);scroll-margin-top:20px}
+h2 .n{color:var(--faint);font-size:12.5px;font-weight:600;margin-right:9px;font-family:ui-monospace,Menlo}
+p{margin:8px 0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.2px;background:#F3F6FA;padding:1px 5px;border-radius:4px;color:#0F3D6E}
+table{border-collapse:collapse;width:100%;margin:12px 0 6px;font-size:12.8px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#F7F9FC;color:var(--ink);font-weight:600;font-size:12.2px;white-space:nowrap}
+td.mono,th.mono{font-family:ui-monospace,Menlo,monospace;font-size:11.8px}
+.viewport{border:1px solid var(--line-2);border-radius:10px;background:#fff;overflow:auto}
+.viewport svg{display:block;width:100%;height:auto;min-width:0}
+.tools{display:flex;gap:8px;align-items:center;margin:12px 0 14px;flex-wrap:wrap}
+.tools button,.tools a{font:inherit;font-size:12.5px;padding:4px 12px;border-radius:7px;border:1px solid var(--line-2);background:#fff;color:#334155;cursor:pointer;text-decoration:none}
+.tools button:hover,.tools a:hover{background:var(--soft)}
+.tools .hint{color:var(--faint);font-size:12px;margin-left:4px}
+.callchain{background:#0F172A;color:#D7E2F0;border-radius:10px;padding:16px 18px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.85;white-space:pre}
+.callchain .c{color:#7C8DA6}
+.callchain .k{color:#93C5FD}
+.callchain .g{color:#86EFAC}
+.callchain .o{color:#FCD34D}
+.note{border:1px solid var(--line);border-left:3px solid var(--amber);background:#FFFCF6;padding:11px 14px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px}
+.note b{color:#92400E}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.card{border:1px solid var(--line);border-radius:9px;padding:13px 15px;background:#FCFDFF}
+.card h4{margin:0 0 6px;font-size:13.2px;color:var(--ink)}
+.card p{margin:0;font-size:12.6px;color:var(--body)}
+footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--line);color:var(--faint);font-size:12px}
+@media(max-width:1080px){nav{display:none}.wrap{padding:0 18px}}
+</style>
+</head>
+<body data-page-node-id="KU0DEQwUHqzcYxK0NKa1Mk">
+<div class="wrap" data-page-node-id="24rcU0bzdlwRwQIlT4oVaN">
+<nav data-page-node-id="isfECi4lkBjZ9lveFQI7Mk">
+  <div class="brand" data-page-node-id="BbKYzzVcOIsSGY7Njn2DQq">面试计划链路</div>
+  <a href="#s0" class="on" data-page-node-id="pcRt80sJ3MTxFlT9rjBe4N">全景流程图</a>
+  <a href="#s1" data-page-node-id="W1nLcYWx2AlX8gM9mZC9RO">两段式与自动执行</a>
+  <a href="#s2" data-page-node-id="l1wHrBuNJHo5YS6047E7ur">第一轮：匹配候选人</a>
+  <a href="#s3" data-page-node-id="Dr6t2zYTwhCx3knaLD39kd">四种 status 与 artifact</a>
+  <a href="#s4" data-page-node-id="VZYrxdXMiGDGNFMlO1TNik">第二轮：生成与落库</a>
+  <a href="#s5" data-page-node-id="6gNcHiLp0hC8FRGrX8QE5D">数据落点</a>
+  <a href="#s6" data-page-node-id="oVJCVPjV7SRvWxT4ETx8w6">四条链路对照</a>
+  <a href="#s7" data-page-node-id="10IGXanlKHgTSfeNNd2wrA">排障对照</a>
+</nav>
+<main data-page-node-id="ISyuPBGkI66dlwnEuzlH3i">
+  <h1 data-page-node-id="1NyH0UE6JHGOliExwRoQOn">HR Agent · 面试计划全链路</h1>
+  <p class="sub" data-page-node-id="WUg0qhZXkWOS4i2NrBNyVd">输入「给张三生成面试计划」→ 从已评分简历里匹配候选人 → 专用端点直通 → Dify 生成方案 → 写远程服务并推进候选人状态。</p>
+
+  <h2 id="s0" data-page-node-id="4LwfMMANCTMPq7rXzRmxPC"><span class="n" data-page-node-id="Dl3fDJXjZkTle83QUS5rDQ">01</span>全景流程图</h2>
+  <div class="tools" data-page-node-id="Fcnq7Al9ED0BNSlVkinjl6">
+    <button onclick="fit()" data-page-node-id="IN7ewFqDAXBlv4GTIV9zVM">适应宽度</button>
+    <button onclick="actual()" data-page-node-id="2QzO63rxNIJvYBTp8FmrxJ">1:1</button>
+    <a href="interview-plan-full-flow.png" download data-page-node-id="i0ZLkFjMqzF7QRDfwHahY6">下载 PNG</a>
+    <span class="hint" data-page-node-id="cgrhsxp0UjF1LYiTZ90puE">图较长，建议先「适应宽度」看结构，再放大读函数名</span>
+  </div>
+  <div class="viewport" id="vp" data-page-node-id="PY8KCHYjidrDtT0tkyEB4b"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1620 2487" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" data-page-node-id="q5O2JU2hBOcUctS0ybkPKG">
+<defs data-page-node-id="vjcKAJaZOFog9ljRyx8SsH"><marker id="arw-fe" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="VaiMVZwqvCngIk5V5uY0Mk"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1D4ED8" opacity=".8" data-page-node-id="73xBrzhWyONnoBcoDyXckB"/></marker>
+<marker id="arw-api" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="GP8X7v8US1JAD9I5uYlGju"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0E7490" opacity=".8" data-page-node-id="x8BSinngdtjsagiJw7rIya"/></marker>
+<marker id="arw-graph" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="ufcx60aifEtahlZ4JXmuTc"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5B21B6" opacity=".8" data-page-node-id="bzwWIdECXFtajri6TVKnhL"/></marker>
+<marker id="arw-svc" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="X2CAYJOBmfylD6isDuCI80"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B45309" opacity=".8" data-page-node-id="FM8hRRpfOOCK8Yty1Ex4dp"/></marker>
+<marker id="arw-store" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="AFSNwAvk3NqsV0x8k9hVz0"><path d="M 0 0 L 10 5 L 0 10 z" fill="#047857" opacity=".8" data-page-node-id="72ucXpYhIqjHisUV778bYn"/></marker>
+<marker id="arw-note" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="hOcSw59oPdQBOFECpccCox"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" opacity=".8" data-page-node-id="0owFBahhuBc7RSxUul5HBG"/></marker></defs>
+<rect width="1620" height="2487" fill="#FFFFFF" data-page-node-id="Llk2GlXoL44QWm69MFCHNi"/>
+<text x="40" y="46" font-size="21" fill="#0F172A" font-weight="700" data-page-node-id="WSaEB6pkFlE2R1IJQ2VTQH">HR Agent · 面试计划全链路（先查人 → 直通生成 → 远程落库）</text>
+<text x="40" y="70" font-size="11.4" fill="#6B7280" data-page-node-id="xnTYCE7cQFNefNjWTC91jC">输入「给张三生成面试计划」→ 从已评分简历里匹配候选人 → 专用端点直通生成 → Dify 出方案 → 写远程服务并推进候选人状态</text>
+<rect x="40" y="86" width="13" height="11" rx="3" fill="#EFF6FF" stroke="#8FB6F2" data-page-node-id="KtTstiYlw7p8mA7CXvmKZN"/>
+<text x="59" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="quZejlj2Lab1AksMcNHPNH">前端 Vue</text>
+<rect x="149.4" y="86" width="13" height="11" rx="3" fill="#ECF7FB" stroke="#89C6DD" data-page-node-id="5E2uGMiMTRmQEMvmqP0zPv"/>
+<text x="168.4" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="ZP9M1pxvltttNTcAdGQNe5">接入层 / SSE</text>
+<rect x="296.0" y="86" width="13" height="11" rx="3" fill="#F4F0FF" stroke="#B5A2EC" data-page-node-id="WokSCv0TWUIEzdsFZnx5k9"/>
+<text x="315.0" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="DI0rZ87CqDcpNyeDGCggzT">LangGraph 图</text>
+<rect x="467.4" y="86" width="13" height="11" rx="3" fill="#FFF6EA" stroke="#EFB87E" data-page-node-id="Cippwer0nLtFj1V9awNf17"/>
+<text x="486.4" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="zqyA9kYKkW5a6tSTK5xY4j">服务 / 外部</text>
+<rect x="589.1999999999999" y="86" width="13" height="11" rx="3" fill="#EAF7F0" stroke="#8CCBA6" data-page-node-id="gCsqUty3cPEDAmu7iAWYNI"/>
+<text x="608.1999999999999" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="2o9AeCOuapiTEvkqyaJFlv">数据存储</text>
+<rect x="24" y="126" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="nEWwUKWyouIppQ8H5GfDs0"/>
+<circle cx="43" cy="139.5" r="9" fill="#334155" data-page-node-id="8Cl0JrUHPNea6yiV1Frkew"/>
+<text x="43" y="143" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="YRF25PUsZMW4icBTVWWAfF">1</text>
+<text x="60" y="144" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="0MTugRMSqavE0HXLm6hnum">输入「面试计划」：命中意图，目标仍是单节点子图</text>
+<text x="352" y="144" font-size="10.2" fill="#6B7280" data-page-node-id="hlY6JjACz7h2498QxLgbxJ">prepare 只做匹配与引导，不生成方案</text>
+<rect x="40" y="163" width="336" height="76.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="RMhCod6XtXH75wf4yNYbjY"/>
+<rect x="40" y="163" width="3.4" height="76.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="Gr4RTmoOExVVNi27r2EtE0"/>
+<text x="55" y="184" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="JNDv15pCsdiKzc9HFTB5LH">HRAgent.vue</text>
+<text x="55" y="201" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="yBur1iW9O65GDGrd0jfjLr">发送消息</text>
+<text x="55" y="217" font-size="10.6" fill="#374151" data-page-node-id="WFCSigEzNSIEdqv4652RGp">「给张三生成面试计划」或「面试方案」</text>
+<text x="55" y="232.5" font-size="10.6" fill="#374151" data-page-node-id="eLarDU0m0JEv6apoi1p00w">→ runAgent → graphChat</text>
+<rect x="424" y="163" width="336" height="76.5" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="L4T7TvSfaUAaQG2jaF2H5o"/>
+<rect x="424" y="163" width="3.4" height="76.5" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="S6GnaxRNWjNb22XVog3MZ2"/>
+<text x="439" y="184" font-size="9.4" fill="#0E7490" font-weight="600" letter-spacing=".3" data-page-node-id="AR06zxV7k2cPAuTuQ047Xb">endpoints/agent_graph.py</text>
+<text x="439" y="201" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="aAcVlxNYzSu1EwZAQVWFnp">chat_via_graph()</text>
+<text x="439" y="217" font-size="10.6" fill="#374151" data-page-node-id="QOaAzA83YrjJSuhbbWwzzO">thread_id = conversation_id or uuid4()</text>
+<text x="439" y="232.5" font-size="10.6" fill="#374151" data-page-node-id="wTEGtygjsyIQALOeC1IK5W">AgentService + AgentGraphService</text>
+<rect x="808" y="163" width="386" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="GSoEJI3CcJ1BW4J7V8KR4P"/>
+<rect x="808" y="163" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="T6CeMz52ZywjaAUrai6LHq"/>
+<text x="823" y="184" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="lTT7OSbSa6EtLhszcFPLDo">agent/reasoning.py</text>
+<text x="823" y="201" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="BBCDBXsI0WbTsBCUo6cuba">route_intent → 规则命中</text>
+<text x="823" y="217" font-size="10.6" fill="#374151" data-page-node-id="sIv65ye5A1aBz6ExjP0d17">classify_intent_fast 命中「面试方案 / 面试计划」</text>
+<text x="823" y="232.5" font-size="10.6" fill="#374151" data-page-node-id="1ksxFFdxag9ebeddLHxcxy">→ intent = interview_plan，source='rule_intent'</text>
+<text x="823" y="248.0" font-size="10.6" fill="#374151" data-page-node-id="IEnECOSrOnEkuA3yPnu9de">dest_node = 'interview_plan'（单节点子图）</text>
+<path d="M 376 197 L 424 197" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="fX8apCZ7vfx1TBQ266keBs"/>
+<path d="M 458 239.5 L 458 251.5" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="ORfUsb3OrqgQ8oi8mUberW"/>
+<path d="M 760 193 L 808 193" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="CUDQtcwjFpydFEHQz5mAG4"/>
+<line x1="40" y1="271.0" x2="1540" y2="271.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="ALOuHyM89IoF4zLrjPOKIP"/>
+<rect x="24" y="287.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="0ugDBiCYuCbAwPhCXykpE1"/>
+<circle cx="43" cy="300.5" r="9" fill="#334155" data-page-node-id="bxEfEdfcr4FQQhgOajbA5c"/>
+<text x="43" y="304.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="6qrudXUibDAAAUeadjR0pq">2</text>
+<text x="60" y="305.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="mXVJ3VSjQBC68eM2NY9YEH">prepare：先查「这个人是谁」</text>
+<text x="352" y="305.0" font-size="10.2" fill="#6B7280" data-page-node-id="EghAQDhcamKiKW5vLlIheb">从最近 50 条已评分简历里做候选匹配，模型判断 + 规则兜底</text>
+<rect x="808" y="324.0" width="386" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="FoFpAWwKvr4VEcL5rgQCB2"/>
+<rect x="808" y="324.0" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="9BaZJzNnfzWB1F124Hi4Ed"/>
+<text x="823" y="345.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="Eu1xoHqCGxEIcmlQCuRUHh">nodes/planning.py</text>
+<text x="823" y="362.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="gujEM5TKWDDFUl5TCwOkzM">interview_plan_prepare()</text>
+<text x="823" y="378.0" font-size="10.6" fill="#374151" data-page-node-id="wEU5VXPiqOQo0NVDXupvIG">service._handle_interview_plan_chat(...)</text>
+<text x="823" y="393.5" font-size="10.6" fill="#374151" data-page-node-id="07eNF4k7DFUAYKQPttE9xB">第一步：_resolve_resume_screening_followup_action</text>
+<text x="823" y="409.0" font-size="10.6" fill="#374151" data-page-node-id="V4vXhtITPYqKjqMD1rDz3Z">  → 上一轮筛完简历后说「给高分的生成面试」走跟进分支</text>
+<rect x="808" y="428.0" width="386" height="123.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="n4ArsqBSRlNXMoBDeXjmEU"/>
+<rect x="808" y="428.0" width="3.4" height="123.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="vQxakF2pByQgTz5beP48o5"/>
+<text x="823" y="449.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="R7dedHxfxNMnEOX95LTHfr">chains/core.py:802</text>
+<text x="823" y="466.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="aWNV0WKCRwp6MpS7F3iKLb">_resolve_interview_candidate()</text>
+<text x="823" y="482.0" font-size="10.6" fill="#374151" data-page-node-id="t9lyB1cZ7IDQixC191LP2R">1. _recent_resume_candidates(limit=50)</text>
+<text x="823" y="497.5" font-size="10.6" fill="#374151" data-page-node-id="h8uWQVH7ClB9CzSd28Dtjd">     查本地 resume_evaluations（含姓名/岗位/分数）</text>
+<text x="823" y="513.0" font-size="10.6" fill="#374151" data-page-node-id="gz9chE0TNRRHS6fVJ5Wtsd">2. 拼候选人清单进 prompt，要模型返回 JSON</text>
+<text x="823" y="528.5" font-size="10.6" fill="#374151" data-page-node-id="lkNTZTRy1nEkp68evVcUjv">3. _normalize_candidate_resolution 归一化</text>
+<text x="823" y="544.0" font-size="10.6" fill="#374151" data-page-node-id="kEDkrQHiaAqEWQaIVm3bKE">异常 → _fallback_candidate_resolution 规则兜底</text>
+<rect x="1242" y="428.0" width="338" height="74.0" rx="9" fill="#EAF7F0" stroke="#8CCBA6" stroke-width="1.1" data-page-node-id="6sXtU0lhlM3VgrhVDCbIRR"/>
+<rect x="1242" y="428.0" width="3.4" height="74.0" rx="1.7" fill="#047857" opacity=".9" data-page-node-id="gCZJwMQiZcvaUClHEeeIEH"/>
+<text x="1257" y="449.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="C5AIRBIMPewu15mbM6zooR">resume_evaluations（本地 PG）</text>
+<text x="1257" y="465.0" font-size="10.6" fill="#374151" data-page-node-id="HviKtNgrt8ak8SEdF0IQBT">按 user_id 取最近 50 条</text>
+<text x="1257" y="480.5" font-size="10.6" fill="#374151" data-page-node-id="NcLsEcDGZV2vxQmwuJRNh2">字段：姓名、岗位、分数、文件、JD id</text>
+<text x="1257" y="496.0" font-size="10.6" fill="#374151" data-page-node-id="APC2TXuOGVb0EKU6zKH8cw">没有评分记录 → 只能引导上传</text>
+<rect x="1242" y="512.0" width="338" height="58.5" rx="9" fill="#FFF6EA" stroke="#EFB87E" stroke-width="1.1" data-page-node-id="1fx1z1qCoKDaIKp4jGahFw"/>
+<rect x="1242" y="512.0" width="3.4" height="58.5" rx="1.7" fill="#B45309" opacity=".9" data-page-node-id="8YpsBXHBvUlIuhIt1IYKaf"/>
+<text x="1257" y="533.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="8FEXNs5YLGiT3Nli0IhYvI">LLM（候选人解析）</text>
+<text x="1257" y="549.0" font-size="10.6" fill="#374151" data-page-node-id="gmQq9GUW5RsKhgSRriTFK3">输出 status：no_specific / matched /</text>
+<text x="1257" y="564.5" font-size="10.6" fill="#374151" data-page-node-id="829MYXFHnaX7XQlvWTzibw">  no_match / ambiguous + candidate_id</text>
+<path d="M 858 416.0 L 858 428.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="4l1KntH5LXPISlYy34k8uW"/>
+<path d="M 1194 458.0 L 1242 458.0" fill="none" stroke="#047857" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-store)" stroke-dasharray="3 3" data-page-node-id="FW85HenTom1N3XDWpj5vT2"/>
+<text x="1218.0" y="451.0" font-size="9.4" fill="#047857" text-anchor="middle" font-weight="500" data-page-node-id="DujNLnuUXPr3xcZNVRdhDG">查候选</text>
+<path d="M 1194 512.0 L 1242 542.0" fill="none" stroke="#B45309" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-svc)" stroke-dasharray="3 3" data-page-node-id="GfEtrtIol0DwHlCByLXlVq"/>
+<text x="1203" y="530.0" font-size="9.4" fill="#B45309" text-anchor="start" font-weight="500" data-page-node-id="gQBEP1UnTNaSzvSBrE8GQb">判断</text>
+<line x1="40" y1="586.5" x2="1540" y2="586.5" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="GkRXXg5iu3NSUNjMjFsS5x"/>
+<rect x="24" y="602.5" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="vqOYJzdXRgpjZUcunJSVAQ"/>
+<circle cx="43" cy="616.0" r="9" fill="#334155" data-page-node-id="bLda2xuvmZFhwCfHevzzu8"/>
+<text x="43" y="619.5" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="wLhBvtKH4f4AeYcdIcYCRl">3</text>
+<text x="60" y="620.5" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="0YJMIEPaYlt5XoUWPooPG0">按 status 分四种响应，产出不同 artifact</text>
+<text x="352" y="620.5" font-size="10.2" fill="#6B7280" data-page-node-id="xYkTfsWnqVyv9HCzqBKc45">只有 matched 会带可执行的 resume_evaluation_id</text>
+<rect x="808" y="639.5" width="187.0" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="8kSJeV2SVP0anqD5ClWxsH"/>
+<rect x="808" y="639.5" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="5r85IyhtoIEIQrULdh4VJT"/>
+<text x="823" y="660.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="z7qhymvBLBevSt7idnPKZO">可直接执行</text>
+<text x="823" y="677.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="0DEc2RaVIxj18R0cSNOPp7">matched</text>
+<text x="823" y="693.5" font-size="10.6" fill="#374151" data-page-node-id="kZCHBiQCeiHTA0JYz0yPtL">唯一匹配到候选人</text>
+<text x="823" y="709.0" font-size="10.6" fill="#374151" data-page-node-id="1UKznZ0bOFGju53oLVBGUC">artifact:</text>
+<text x="823" y="724.5" font-size="10.6" fill="#374151" data-page-node-id="3T7XbjuWEMdfbneOgr9zaG">interview_plan_execute</text>
+<rect x="1007.0" y="639.5" width="187.0" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="QVEeIpBwfXvH3RMftGDyYr"/>
+<rect x="1007.0" y="639.5" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="PvDBw2ucRmnj1gGVvCKJjm"/>
+<text x="1022.0" y="660.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="8gVTphoJLGChw20MokG0AG">让用户选</text>
+<text x="1022.0" y="677.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="bIV4jaCnhpqbvMlDFK2Dbb">ambiguous</text>
+<text x="1022.0" y="693.5" font-size="10.6" fill="#374151" data-page-node-id="FjYu34B4fPAlYEyXg2b3BT">匹配到多个</text>
+<text x="1022.0" y="709.0" font-size="10.6" fill="#374151" data-page-node-id="yYdSbbvQ6z7yELCmGBmveM">artifact:</text>
+<text x="1022.0" y="724.5" font-size="10.6" fill="#374151" data-page-node-id="NVYEO8um7KdONQLnyaGCio">interview_plan_request</text>
+<rect x="808" y="743.5" width="187.0" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="IqBlJdEiAyxGvwr9EE9knj"/>
+<rect x="808" y="743.5" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="swKzEy5Y7qtfTH39GEJ4KP"/>
+<text x="823" y="764.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="GH3LIfmrHJdL1dBzSSsrZ4">先传简历</text>
+<text x="823" y="781.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="DlBAXaDEssRpF8cGbRydD0">no_match</text>
+<text x="823" y="797.5" font-size="10.6" fill="#374151" data-page-node-id="6OG9efYCe9m5G8gBTg2G6V">库里没有这个人</text>
+<text x="823" y="813.0" font-size="10.6" fill="#374151" data-page-node-id="3ykom0J1yvbBguScPmrB7X">artifact:</text>
+<text x="823" y="828.5" font-size="10.6" fill="#374151" data-page-node-id="E6THuRGvy77oEuAuvz1cez">resume_upload_request</text>
+<rect x="1007.0" y="743.5" width="187.0" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="BAjubto6HTiXRM1vFTRIPj"/>
+<rect x="1007.0" y="743.5" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="BmmnCUr9bzw03qq6mBOeEY"/>
+<text x="1022.0" y="764.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="HxMcaADab1YJCuXFb2Jx40">先选人</text>
+<text x="1022.0" y="781.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="AgXWcgZ3ZBlEHsKyrxlxZb">no_specific</text>
+<text x="1022.0" y="797.5" font-size="10.6" fill="#374151" data-page-node-id="3SbPTVMWBzGXHPGUJPGisb">没说具体是谁</text>
+<text x="1022.0" y="813.0" font-size="10.6" fill="#374151" data-page-node-id="Q5AXixqPCiOYYO4ZyA8Izd">artifact:</text>
+<text x="1022.0" y="828.5" font-size="10.6" fill="#374151" data-page-node-id="nrswGCZzRi2kO1pdDovkyG">interview_plan_request</text>
+<rect x="424" y="651.5" width="336" height="58.5" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="vlhwPqsu4aEOkUOuVkRYSF"/>
+<rect x="424" y="651.5" width="3.4" height="58.5" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="BpNXZVhxMBC1LVHxcKUpGL"/>
+<text x="439" y="672.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="8N20KNdgCpZF88GP4BGwXq">_respond → final → SSE</text>
+<text x="439" y="688.5" font-size="10.6" fill="#374151" data-page-node-id="gKGCyGTWkbQgbnblHSK8ir">四种响应都走同一条回流</text>
+<text x="439" y="704.0" font-size="10.6" fill="#374151" data-page-node-id="qCp9Xok2hkBzKSm5yyMSEL">artifacts 决定前端渲染哪种卡片</text>
+<path d="M 1001.0 731.5 L 1001.0 743.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="TgRDyfG2Cd937q1FuuGsGg"/>
+<path d="M 808 679.5 L 760 679.5" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="C5EOSBmBzXYDh1T8HgMONs"/>
+<text x="784.0" y="672.5" font-size="9.4" fill="#0E7490" text-anchor="middle" font-weight="500" data-page-node-id="wV3w0jgDbpcaD9OoTA9lLK">final</text>
+<line x1="40" y1="863.5" x2="1540" y2="863.5" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="yomtKQ0f1b3HAeZjk67v6Q"/>
+<rect x="24" y="879.5" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="PmJobENwbF44oZJgX8WBlg"/>
+<circle cx="43" cy="893.0" r="9" fill="#334155" data-page-node-id="ygqqkUizMtvnvnroj54PNW"/>
+<text x="43" y="896.5" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="7mSzVYLWmmrCDWOKBNvBEG">4</text>
+<text x="60" y="897.5" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="EL5w1MWB5EtSFLi1NWBIbF">前端：两种入口，一种不需要点</text>
+<text x="352" y="897.5" font-size="10.2" fill="#6B7280" data-page-node-id="Q7wA5Ku20HFBmVRM3iDYkd">matched 时 runAgent 直接自动执行，人工确认最弱</text>
+<rect x="40" y="916.5" width="336" height="92.0" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="tBJviNFOJj397WswCGIDpG"/>
+<rect x="40" y="916.5" width="3.4" height="92.0" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="Iks9eJsN0ILGsDRumRuyGF"/>
+<text x="55" y="937.5" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="oteaGO1UcgG8AmvpeUuPsG">HRAgent.vue:1065</text>
+<text x="55" y="954.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="R0ICnFN3bXPgrQITxQZsDs">runAgent 的自动分支</text>
+<text x="55" y="970.5" font-size="10.6" fill="#374151" data-page-node-id="XP8583Tc5l7bDF3p3dmQWh">getInterviewExecuteResumeId(response)</text>
+<text x="55" y="986.0" font-size="10.6" fill="#374151" data-page-node-id="5OQAGVD75utHFdAK7PxO5D">  → 有 id 且 intent=interview_plan</text>
+<text x="55" y="1001.5" font-size="10.6" fill="#374151" data-page-node-id="8tOqgOA8EOCch6ULDm4McO">  → 直接 startInterviewPlan（不弹窗）</text>
+<rect x="40" y="1020.5" width="336" height="74.0" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="38VV4P5uYJoMEM2MAEdf6y"/>
+<rect x="40" y="1020.5" width="3.4" height="74.0" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="9HW88OE6v6Eo9AEO2WMZ2p"/>
+<text x="55" y="1041.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="FBhFAzTzVh68EHiyK6ZCsz">候选选择卡片</text>
+<text x="55" y="1057.5" font-size="10.6" fill="#374151" data-page-node-id="Vubt0P6FADRTRpmLBhdzR2">kind='interview_plan'</text>
+<text x="55" y="1073.0" font-size="10.6" fill="#374151" data-page-node-id="bDDkgRFuD8ZFKSa4LAmrq8">列出候选人与分数 → 用户点选</text>
+<text x="55" y="1088.5" font-size="10.6" fill="#374151" data-page-node-id="upzERT3JjLit8MLkKrXhR8">→ startInterviewPlan(resumeEvaluationId)</text>
+<rect x="1242" y="922.5" width="338" height="92.0" rx="9" fill="#FBFCFE" stroke="#D5DEEA" stroke-width="1.1" data-page-node-id="zBTtXiwXDV6omM7TEiNzhh"/>
+<rect x="1242" y="922.5" width="3.4" height="92.0" rx="1.7" fill="#475569" opacity=".9" data-page-node-id="aTdCAZN7dj1x4a8FNRz7nu"/>
+<text x="1257" y="943.5" font-size="9.4" fill="#475569" font-weight="600" letter-spacing=".3" data-page-node-id="Qp2TlSMYfC8oCzYXr87Ed8">对照</text>
+<text x="1257" y="960.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="EXZJK4WBRRQAcTzC4mqg3Q">这是四条链路里最弱的人工确认</text>
+<text x="1257" y="976.5" font-size="10.6" fill="#374151" data-page-node-id="wldNPS7CvQMhYzwDNYj3uE">JD：interrupt 挂起，必须点确认</text>
+<text x="1257" y="992.0" font-size="10.6" fill="#374151" data-page-node-id="dVPI5EFZa83j1sCBi0Tba1">简历：表单 + 提交</text>
+<text x="1257" y="1007.5" font-size="10.6" fill="#374151" data-page-node-id="hqnl9IjrDMF9lE8OJnpMxB">面试：唯一匹配时直接开跑，只需前端自动调用</text>
+<path d="M 90 1008.5 L 90 1020.5" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" stroke-dasharray="5 4" data-page-node-id="1fO6MvliCUmzLE7IxtPwZd"/>
+<line x1="40" y1="1110.5" x2="1540" y2="1110.5" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="Ze3w1ueUydMvcYd7qEPcaG"/>
+<rect x="24" y="1126.5" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="OnkAvi6TVUEoXjaYaipLtB"/>
+<circle cx="43" cy="1140.0" r="9" fill="#334155" data-page-node-id="YLnVNh3IGKxUJdxAMU98fN"/>
+<text x="43" y="1143.5" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="YP4m0yqC1A7Tuk5RYVduUr">5</text>
+<text x="60" y="1144.5" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="xt4qoxEbxcgxTobiE7hY9r">提交执行：专用端点 + preset 直通</text>
+<text x="352" y="1144.5" font-size="10.2" fill="#6B7280" data-page-node-id="EvkZpvvpcUyZC87zUQ8b9t">复用会话，只传 resume_evaluation_id</text>
+<rect x="40" y="1163.5" width="336" height="92.0" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="hFdbrs7FyJLGTSS42GngZI"/>
+<rect x="40" y="1163.5" width="3.4" height="92.0" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="79BNWq0O1Py9fgqx7dBn8V"/>
+<text x="55" y="1184.5" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="6tk20UEzceB5px2EqBdCmz">HRAgent.vue:1616</text>
+<text x="55" y="1201.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="thhosAtRbVqFeu2H4E9qXo">startInterviewPlan()</text>
+<text x="55" y="1217.5" font-size="10.6" fill="#374151" data-page-node-id="DRxOjOqgJzQ89HCEADwuHb">校验 resumeEvaluationId 非空</text>
+<text x="55" y="1233.0" font-size="10.6" fill="#374151" data-page-node-id="zzRsW0GN1vtGeoJbNLq8dy">ensureAgentConversation()</text>
+<text x="55" y="1248.5" font-size="10.6" fill="#374151" data-page-node-id="oDCAcvCEAzs7NJUfjXyxQq">persistConversationMessage('请求生成面试计划')</text>
+<rect x="40" y="1267.5" width="336" height="77.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="28PFXmB88lHmap4AgahxXv"/>
+<rect x="40" y="1267.5" width="3.4" height="77.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="eUeVXeMh6wnc6eoHY0sdR1"/>
+<text x="55" y="1288.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="Zg0iizXBDVbNFqLe4sEANR">agentApi.streamInterviewPlan()</text>
+<text x="55" y="1304.5" font-size="10.6" fill="#374151" data-page-node-id="ByghyrKjfyNPJNJRTRX75b">FormData: resume_evaluation_id,</text>
+<text x="55" y="1320.0" font-size="10.6" fill="#374151" data-page-node-id="eSwZU2BPAvWAbIMamn88OY">  conversation_id</text>
+<rect x="55" y="1325.5" width="210.70000000000002" height="16" rx="8" fill="#FFFFFF" stroke="#8FB6F2" data-page-node-id="HG4YCktv2M810aRaEbcMdX"/>
+<text x="160.35000000000002" y="1336.5" font-size="9.2" fill="#1D4ED8" text-anchor="middle" font-family="ui-monospace,Menlo" data-page-node-id="fIzNYY4wBLyuOqpWIB1tyS">POST /agent/interview-plan/stream</text>
+<rect x="424" y="1175.5" width="336" height="92.0" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="58VmtsPmMneTLzq6nN5FHA"/>
+<rect x="424" y="1175.5" width="3.4" height="92.0" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="ZByIXAvSlfdB6cRKlrLkf2"/>
+<text x="439" y="1196.5" font-size="9.4" fill="#0E7490" font-weight="600" letter-spacing=".3" data-page-node-id="9RxFU49OYhzquJEsLSM1hV">endpoints/agent.py:134</text>
+<text x="439" y="1213.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="1o4o3OgqFttsVDmvETHsGv">stream_interview_plan()</text>
+<text x="439" y="1229.5" font-size="10.6" fill="#374151" data-page-node-id="ALChVe2AEUyWGx37FoFGUK">run_stream(preset_intent='interview_exec',</text>
+<text x="439" y="1245.0" font-size="10.6" fill="#374151" data-page-node-id="1Tt12d8k1e4UOAoPnBMai2">  extra_config={preset_params:{</text>
+<text x="439" y="1260.5" font-size="10.6" fill="#374151" data-page-node-id="IDeTiiOES4pJv9ahlbIEwT">    resume_evaluation_id}})</text>
+<path d="M 90 1255.5 L 90 1267.5" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="29NSOkSStihejB2jx5I2wd"/>
+<path d="M 376 1285.5 L 424 1285.5" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="kxB9fnNb5AEpjY5v30YVax"/>
+<text x="400.0" y="1278.5" font-size="9.4" fill="#1D4ED8" text-anchor="middle" font-weight="500" data-page-node-id="1zzAtuqCPeDVqnADSIpDxF">FormData</text>
+<line x1="40" y1="1361.0" x2="1540" y2="1361.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="8W8cOCBRVqFNZqDGrdsNXN"/>
+<rect x="24" y="1377.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="E9wRjVtm7nwMUZTvtPWkoc"/>
+<circle cx="43" cy="1390.5" r="9" fill="#334155" data-page-node-id="Q0KmXqxEQrXElE5M9QauX2"/>
+<text x="43" y="1394.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="6PN2t0lpLIesH1t7ipIidg">6</text>
+<text x="60" y="1395.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="cRbhdaFNk4NrFDqevInSBf">图内：preset 短路 → interview_exec</text>
+<text x="352" y="1395.0" font-size="10.2" fill="#6B7280" data-page-node-id="9VC45x44BfUrcpcVo67EnK">跳过记忆与意图决策</text>
+<rect x="808" y="1414.0" width="386" height="58.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="xjDmQnEb3Z519PFXfqBQ3m"/>
+<rect x="808" y="1414.0" width="3.4" height="58.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="3qGg47W4RnfllSbOcwG7BL"/>
+<text x="823" y="1435.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="H9CzxDaal6PbsAhXBaTd71">route_intent 的 preset 分支</text>
+<text x="823" y="1451.0" font-size="10.6" fill="#374151" data-page-node-id="67qRWYv3vVIahnhwppohTf">preset_intent 非空 → 立即 return</text>
+<text x="823" y="1466.5" font-size="10.6" fill="#374151" data-page-node-id="NW6Mlei0fF7UtJZmbwrjq2">dest_node = 'interview_exec'，不读记忆</text>
+<rect x="808" y="1484.5" width="386" height="76.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="juyaIrIXxDTPduKZKyl7bb"/>
+<rect x="808" y="1484.5" width="3.4" height="76.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="nLElKbHHWQGxT1XVYZQCTT"/>
+<text x="823" y="1505.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="onCdOqwcdrpmpodx0kEoKG">nodes/files.py:43</text>
+<text x="823" y="1522.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="yepSv4RFB98UpOjHPTYPE1">interview_exec_node()</text>
+<text x="823" y="1538.5" font-size="10.6" fill="#374151" data-page-node-id="619BpLhvaKQqDvOYOLOnf3">_exec_params(config) → resume_evaluation_id</text>
+<text x="823" y="1554.0" font-size="10.6" fill="#374151" data-page-node-id="tBfQqWiCnbUVU2DMwCtoew">→ stream_interview_plan(user_id, id, conv_id)</text>
+<path d="M 858 1472.5 L 858 1484.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="oAeTUbUAKXSR1FEB8KWANF"/>
+<line x1="40" y1="1577.0" x2="1540" y2="1577.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="BF4zfUH54CD2Ut6CHeR0rA"/>
+<rect x="24" y="1593.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="6EWhe6NVvZqZHUznNiCJSk"/>
+<circle cx="43" cy="1606.5" r="9" fill="#334155" data-page-node-id="GLYNEolXdDSoGS0kb2Eo40"/>
+<text x="43" y="1610.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="RmlhVGQJkucoTyPWjyHrxf">7</text>
+<text x="60" y="1611.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="hZndS7LBe9KnfuAfExNoyL">生成链：读资料 → Dify 出方案 → 双写</text>
+<text x="352" y="1611.0" font-size="10.2" fill="#6B7280" data-page-node-id="TaBeV0BK16xsTUw0yfZC3A">计划存远程，候选人状态改本地</text>
+<rect x="808" y="1630.0" width="386" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="o1sCZBqIZwGGnbm3R4gCsg"/>
+<rect x="808" y="1630.0" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="UrOgqDsHhUsBXYJhMC0iLL"/>
+<text x="823" y="1651.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="tLbl61ImvDr6l3uyV53fsH">agent_service.py:786</text>
+<text x="823" y="1668.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="UZJ7h9DTFYyZZFHJ7bDhqW">stream_interview_plan()</text>
+<text x="823" y="1684.0" font-size="10.6" fill="#374151" data-page-node-id="D3LgAZlBkSuJy4BtgTdXTq">1. _get_resume_evaluation(user_id, id)</text>
+<text x="823" y="1699.5" font-size="10.6" fill="#374151" data-page-node-id="NZn5JZzsKpMqUc8MXX4taE">2. JobDescriptionService.get_job_description</text>
+<text x="823" y="1715.0" font-size="10.6" fill="#374151" data-page-node-id="iWWLqxehLkoUIUsjUvpHsd">     （JD 在远程服务，按 id 取）</text>
+<rect x="808" y="1734.0" width="386" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="j4IntHHaQId517tAM0nF3N"/>
+<rect x="808" y="1734.0" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="FLF8KHmw6oD5XJQiQIJOrG"/>
+<text x="823" y="1755.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="AoQDHieL9eZBFWW4cgBh8l">chains/resources.py:590</text>
+<text x="823" y="1772.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="WK438nEMMVPeaCGR2BLZpY">_generate_interview_plan_stream()</text>
+<text x="823" y="1788.0" font-size="10.6" fill="#374151" data-page-node-id="uPZVSMdL91pCzPX3hcI2FF">dify.call_workflow_sync(workflow_type=4)</text>
+<text x="823" y="1803.5" font-size="10.6" fill="#374151" data-page-node-id="sao3A84umAAyLDnm9e6lfq">逐段 yield delta（section='interview_plan'）</text>
+<text x="823" y="1819.0" font-size="10.6" fill="#374151" data-page-node-id="E3m7IndEsNKMuCxoZBV6Gs">失败回退同步生成</text>
+<rect x="1242" y="1734.0" width="338" height="76.5" rx="9" fill="#FFF6EA" stroke="#EFB87E" stroke-width="1.1" data-page-node-id="i1C1PWi685H6nge8AGzhLC"/>
+<rect x="1242" y="1734.0" width="3.4" height="76.5" rx="1.7" fill="#B45309" opacity=".9" data-page-node-id="tnfDx0xB19tlIhh2En64YX"/>
+<text x="1257" y="1755.0" font-size="9.4" fill="#B45309" font-weight="600" letter-spacing=".3" data-page-node-id="UwOHFdSir8Y3p5pynIBglc">DifyService</text>
+<text x="1257" y="1772.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="V24S3HcAloqKm4SvDkfhTn">Dify 工作流 type=4</text>
+<text x="1257" y="1788.0" font-size="10.6" fill="#374151" data-page-node-id="20oRDBNo5Zd87VpqIMEq1w">面试方案生成</text>
+<text x="1257" y="1803.5" font-size="10.6" fill="#374151" data-page-node-id="otml7zxkl3HcIOLuCvuUty">输入：简历评分 + JD 内容</text>
+<rect x="808" y="1838.0" width="386" height="89.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="MKaVCaIS1T6fcd19YcXPLu"/>
+<rect x="808" y="1838.0" width="3.4" height="89.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="BmnQoXCol79i1Fg4aNIWPW"/>
+<text x="823" y="1859.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="NpONEQhNlcb4SN8mXHQ3Le">两处写入</text>
+<text x="823" y="1875.0" font-size="10.6" fill="#374151" data-page-node-id="OLdeuaCSAVfDnD2dHepDaf">InterviewPlanService.create_interview_plan</text>
+<text x="823" y="1890.5" font-size="10.6" fill="#374151" data-page-node-id="k4OBNudlI2BSLCEBgzNJGJ">  → remote_service_client.post(</text>
+<text x="823" y="1906.0" font-size="10.6" fill="#374151" data-page-node-id="HYJPaonQwEILhkoVXP3BVm">      '/interview-plans/save-generated')</text>
+<text x="823" y="1921.5" font-size="10.6" fill="#374151" data-page-node-id="LLfEtzxuygazWxnDYPgdvj">resume.status = INTERVIEW + db.commit()</text>
+<rect x="1242" y="1838.0" width="338" height="76.5" rx="9" fill="#FFF6EA" stroke="#EFB87E" stroke-width="1.1" data-page-node-id="59FRcgn6CSVRK55nGYD6qb"/>
+<rect x="1242" y="1838.0" width="3.4" height="76.5" rx="1.7" fill="#B45309" opacity=".9" data-page-node-id="ySHi7K2Q2Z4ND3A9Q1ieul"/>
+<text x="1257" y="1859.0" font-size="9.4" fill="#B45309" font-weight="600" letter-spacing=".3" data-page-node-id="uwpTrA4wTEA96qfmJAEJzT">remote_service_client</text>
+<text x="1257" y="1876.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="B2w7r7xLxt8Gw9yFNfGftN">远程 HR 服务</text>
+<text x="1257" y="1892.0" font-size="10.6" fill="#374151" data-page-node-id="pu7V4qnPiEMw5Pl9zbGI0K">/interview-plans/save-generated</text>
+<text x="1257" y="1907.5" font-size="10.6" fill="#374151" data-page-node-id="VIEn4P3P7Lj80YhZl59YqG">面试方案真正的落点（本地无此表）</text>
+<rect x="808" y="1939.5" width="386" height="58.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="Qe6DobMhy8QkPadNCNfTp3"/>
+<rect x="808" y="1939.5" width="3.4" height="58.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="0HEOh7C0Jp0M7oI0TXaBiR"/>
+<text x="823" y="1960.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="HAWiFJ9aUavCnEvUT0Zv66">终态</text>
+<text x="823" y="1976.5" font-size="10.6" fill="#374151" data-page-node-id="fn9JqYWAHzb9T9idLhdCg0">artifact interview_plan（含 saved_plan_id）</text>
+<text x="823" y="1992.0" font-size="10.6" fill="#374151" data-page-node-id="nLdcly9BmQbW6cLMCdp3uS">message + 3 条后续建议（出试卷 / 写邀约 / 看列表）</text>
+<path d="M 858 1722.0 L 858 1734.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="fppPN6Rof7i3ObYV70Xvze"/>
+<path d="M 1194 1766.0 L 1242 1760.0" fill="none" stroke="#B45309" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-svc)" stroke-dasharray="3 3" data-page-node-id="ozWUiiiwfTCV5fz6ckqbB4"/>
+<text x="1203" y="1766.0" font-size="9.4" fill="#B45309" text-anchor="start" font-weight="500" data-page-node-id="9aKqQxo7DNnGeX2b2hnWDP">调模型</text>
+<path d="M 858 1826.0 L 858 1838.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="1r9TC58A3LRThXU8lZA7bk"/>
+<path d="M 1194 1864.0 L 1242 1864.0" fill="none" stroke="#047857" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-store)" stroke-dasharray="3 3" data-page-node-id="YtdrjyufxitL3cT5t7bLTg"/>
+<text x="1218.0" y="1857.0" font-size="9.4" fill="#047857" text-anchor="middle" font-weight="500" data-page-node-id="UIZw2WyRXxyboGbCzskaz6">写方案</text>
+<path d="M 858 1915.5 L 858 1939.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="J5y9PI3GkwGmcUxo34x4Ha"/>
+<line x1="40" y1="2014.0" x2="1540" y2="2014.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="1XTJcRvE3XLdLtbvsItpjA"/>
+<rect x="24" y="2030.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="rFMZUVSmQj67HcSclPh0eM"/>
+<circle cx="43" cy="2043.5" r="9" fill="#334155" data-page-node-id="14FjcvS15PhWGijfHyiIms"/>
+<text x="43" y="2047.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="kbpZjh5XSUiASxRFZ9N9rF">8</text>
+<text x="60" y="2048.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="rxMnfenGioMH3DNaVPOALi">结果回渲</text>
+<text x="352" y="2048.0" font-size="10.2" fill="#6B7280" data-page-node-id="tFzxNuiHEUsHNhENwTDWV7">方案正文 + 保存 id + 下一步建议</text>
+<rect x="424" y="2067.0" width="336" height="43.0" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="RG36Aw6io1R9J0chZW73RK"/>
+<rect x="424" y="2067.0" width="3.4" height="43.0" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="4a75OSoDjyl1hJkCsv28Aw"/>
+<text x="439" y="2088.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="dIuhwJ4GzAEY3cbsBsFKDS">bridge → _sse_stream</text>
+<text x="439" y="2104.0" font-size="10.6" fill="#374151" data-page-node-id="KDTzjMa47BVsOW1oBlXeSO">delta 累积 + 唯一 final</text>
+<rect x="40" y="2067.0" width="336" height="92.0" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="WWDtke0vFm20vL3ejsgtB9"/>
+<rect x="40" y="2067.0" width="3.4" height="92.0" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="PRAiqkWgPG5XtYUs3rAOgK"/>
+<text x="55" y="2088.0" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="w3BjdADdOwLvJRg7izjLCe">HRAgent.vue</text>
+<text x="55" y="2105.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="a4Rr56sHWpgxVc3ks2EHAf">consumeAgentStream()</text>
+<text x="55" y="2121.0" font-size="10.6" fill="#374151" data-page-node-id="uA4AtiNcrG2EvUVyImRglm">渲染面试方案正文</text>
+<text x="55" y="2136.5" font-size="10.6" fill="#374151" data-page-node-id="QA2I16vhFE8ikWAz8zWwGr">显示「已保存到面试计划列表」</text>
+<text x="55" y="2152.0" font-size="10.6" fill="#374151" data-page-node-id="5qEiA9jEHMrCZLaimCDV7b">快捷建议：出试卷 / 写邀约 / 看列表</text>
+<path d="M 808 2101.0 L 760 2101.0" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="et9T5dTIexOJwFVJXHPnmA"/>
+<path d="M 424 2101.0 L 376 2101.0" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="bwQyAXrYYC47cZmfazA9jl"/>
+<text x="400.0" y="2094.0" font-size="9.4" fill="#0E7490" text-anchor="middle" font-weight="500" data-page-node-id="tv77W4cmey4vlw3XHN1G95">SSE</text>
+<line x1="24" y1="2195.0" x2="1580" y2="2195.0" stroke="#DCE4EF" stroke-width="1" data-page-node-id="BgfkpAfl1FB8DDivBlAKDs"/>
+<text x="24" y="2221.0" font-size="13" fill="#0F172A" font-weight="700" data-page-node-id="PigxonDs4djA8aHXSSwBYE">四个关键点</text>
+<rect x="24.0" y="2233.0" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="Qk1EISRMGjGqiQ1Qq81pql"/>
+<rect x="24.0" y="2233.0" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="bczkfGLasbwp5Whe9tSpF1"/>
+<text x="40.0" y="2257.0" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="DFqAjoLVUUuVfvKwL8UfxK">为什么先查人再生成</text>
+<text x="40.0" y="2279.0" font-size="10.2" fill="#374151" data-page-node-id="G2GEDpoaRoHUIP6sDYVg5g">面试方案必须绑定一条简历评分（resume_evaluation_id），否则生成的题目没有依据。</text>
+<text x="40.0" y="2296.0" font-size="10.2" fill="#374151" data-page-node-id="uzj9KQmWE8QWmCqdAqAej5">所以 prepare 的第一件事不是写方案，而是确认「这个人是谁、评分记录是哪条」。</text>
+<rect x="811.0" y="2233.0" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="c7z9ybLQfHrumvntgDAA5B"/>
+<rect x="811.0" y="2233.0" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="BwO1Ou1WfMiY5SnneMaE8F"/>
+<text x="827.0" y="2257.0" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="D3FAiEGIZboLn6s6C38DGJ">匹配靠模型，兜底靠规则</text>
+<text x="827.0" y="2279.0" font-size="10.2" fill="#374151" data-page-node-id="qhkq6vhxmFoKNyNO41yWvA">最近 50 条候选人的姓名/岗位/分数拼进 prompt，模型判断 matched / ambiguous / no_match。</text>
+<text x="827.0" y="2296.0" font-size="10.2" fill="#374151" data-page-node-id="jt5hnT85Pf4j2vSYVirVuS">异常时回退 _fallback_candidate_resolution，用姓名子串匹配——准确率低但不至于中断。</text>
+<rect x="24.0" y="2333.0" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="9qUjguGnY3F8mO1yIHSRgb"/>
+<rect x="24.0" y="2333.0" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="GzsjlHYtqt1BeGArHDCQAj"/>
+<text x="40.0" y="2357.0" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="7z14UciOSPTjGuwx8rGeGA">一半本地一半远程</text>
+<text x="40.0" y="2379.0" font-size="10.2" fill="#374151" data-page-node-id="54AtpyrFzqwBlDVH9Xufjv">方案正文写远程 /interview-plans/save-generated（本地没有 interview_plans 表），</text>
+<text x="40.0" y="2396.0" font-size="10.2" fill="#374151" data-page-node-id="tmFEaiBvG7Z7wEfu4JmZhR">但候选人状态 resume.status = INTERVIEW 改的是本地库。两处都可能单独失败。</text>
+<rect x="811.0" y="2333.0" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="Qedz0VQqBNF2vhIDAW1FMY"/>
+<rect x="811.0" y="2333.0" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="bxcLOQgrg3CHBU4Pyj2c5k"/>
+<text x="827.0" y="2357.0" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="mPt2Q0A7H00VLEaTJsJmq2">自动执行是双刃剑</text>
+<text x="827.0" y="2379.0" font-size="10.2" fill="#374151" data-page-node-id="EYp0IWqSjXkpUuSAdiERmd">唯一匹配时前端直接 startInterviewPlan，不弹确认——体验顺滑，但用户没有最后一道闸。</text>
+<text x="827.0" y="2396.0" font-size="10.2" fill="#374151" data-page-node-id="ouvgUZsFQvo0WOfeVS2LGv">若匹配错人（同名、相似简历），会直接给错误候选人生成方案并推进状态。</text>
+<text x="24" y="2447" font-size="9.8" fill="#8A94A6" data-page-node-id="tdxkQBG5ztdk2Ur5Q3xA5u">代码位置：frontend/src/views/agent/HRAgent.vue · app/api/v1/endpoints/agent.py · app/agent/nodes/{planning,files}.py · app/agent/chains/core.py · app/services/{agent_service,interview_plan_service}.py</text>
+</svg></div>
+
+  <h2 id="s1" data-page-node-id="1LhtqRZhWTBEFvpqF10QIJ"><span class="n" data-page-node-id="2Nu35hDACJ7gGNvEk8bLlq">02</span>两段式，但中间那道人工确认最弱</h2>
+  <table data-page-node-id="HXOdwZalPGhN0dX1ya0ei3">
+    <tr data-page-node-id="Fivdj889MLNDTNciRYYYph"><th data-page-node-id="RsPnA2mdYEwhbYZj6wremu">轮次</th><th data-page-node-id="6eTzDV8Ib3qVfPv2bMDkhJ">触发</th><th data-page-node-id="Hxg5QqUZf0B5CL4g4iOBEp">端点</th><th data-page-node-id="RBeOHYT7rFmacFoOpKvwAI">图内走到</th><th data-page-node-id="1s6i6CVxxi6pb51tBwQL3X">返回</th></tr>
+    <tr data-page-node-id="BzloPpANGnbl7vEAgPx3Bd">
+      <td data-page-node-id="Zjky2qmVYQnoxZ3ZuJ7Y5M">第一轮</td><td data-page-node-id="PkQcxQP8qjLLm0BRhNQwsj">说「给张三生成面试计划」</td><td class="mono" data-page-node-id="eH1ynmUdpDIvEGNzDUlLBr">POST /agent/graph/chat</td>
+      <td class="mono" data-page-node-id="5Mj66aWNSVMRbzTE54Ch44">route_intent → interview_plan（prepare）</td>
+      <td data-page-node-id="jGzLmimtW7dp7QAtGoVmn1"><code data-page-node-id="G6Ir2CzGoiqRZBYZWg78Ww">final</code> + 四种 artifact 之一</td>
+    </tr>
+    <tr data-page-node-id="t0WAGUZ8G8CXlfiKktUBXT">
+      <td data-page-node-id="FNoSCcHz0C2bI0BCZqs3bX">第二轮</td><td data-page-node-id="gBnBwyGgu1xyGMgHvBxgmF">选中候选人后</td><td class="mono" data-page-node-id="p9aa9VKeWl1CSdO4hRw7NM">POST /agent/interview-plan/stream</td>
+      <td class="mono" data-page-node-id="jHl1RL1j5BuTtsfRoZSgQ7">route_intent(preset) → interview_exec</td>
+      <td data-page-node-id="muHjbW1u9zJt84kgMbmSTi"><code data-page-node-id="DJf8IZXEvrMPoIH62qNjFh">delta</code> + 一个 <code data-page-node-id="4U2NnePnG1eBKDOrHABX89">final</code></td>
+    </tr>
+  </table>
+  <div class="note" data-page-node-id="bXR3LBkKCTMWlcaUE1Qjfg">
+    <b data-page-node-id="5h0t1tZexi6447LkoG5J53">与前三条链路最大的不同：</b>如果模型唯一匹配到候选人，前端 <code data-page-node-id="nxDNFpYyKm6C8frpr0aVGh">runAgent</code> 会<strong data-page-node-id="e5MSQyxa6582A5vCnIhcHz">直接调用</strong> <code data-page-node-id="Im004lx6WmxKFYqT60RmCi">startInterviewPlan</code>，不弹任何确认框。也就是说这条路在"唯一匹配"时是<strong data-page-node-id="sWPIhrumNAnvekvDEoXCzM">自动执行</strong>的，用户没有最后一道闸。
+  </div>
+  <p data-page-node-id="fKDzPh44QBIhRuanwFsjWg">对照一下四条链路的确认强度：JD 必须点确认（interrupt）；简历要选 JD 并上传；邮件要改三项再点发送；面试计划在唯一匹配时连点击都省了。</p>
+
+  <h2 id="s2" data-page-node-id="9AH3eb9BsP0nI4i3D0Isvx"><span class="n" data-page-node-id="l2HJYVH7uIgS7B0Sm0txlw">03</span>第一轮：先搞清楚「这个人是谁」</h2>
+  <div class="callchain" data-page-node-id="BXl1GZJivfhV90FxxLvdQK"><span class="k" data-page-node-id="WLfEiPlczhEuyG6G5KHqJi">runAgent</span>(payload)                          <span class="c" data-page-node-id="4eYjp2572mnOIHHGSVSBg2">// HRAgent.vue</span>
+ └─ <span class="k" data-page-node-id="0fGDEAGrImEYEebuFZlmpx">agentApi.graphChat</span>({message, thread_id})
+     └─ <span class="o" data-page-node-id="uVpT6YBjASxWT8w0FcHnuH">POST /agent/graph/chat</span>
+         └─ <span class="k" data-page-node-id="iMLmJ4x3LvW9PzpKKIJ39K">graph.astream</span>(...)
+             ├─ <span class="g" data-page-node-id="vHwwLFBx27KtZs3FRzf5gA">route_intent</span>() → intent=interview_plan
+             └─ <span class="g" data-page-node-id="fACrIZIAoEDiVwFUCY38l5">interview_plan_prepare</span>()          <span class="c" data-page-node-id="WXHc0zLKFzPnlfsAi9fDGh">// nodes/planning.py:16</span>
+                 └─ <span class="k" data-page-node-id="QeJtOLnwFNWmFvkGa1o5UR">_handle_interview_plan_chat</span>(...)
+                     ├─ <span class="k" data-page-node-id="NKGtZYYZkR8EltMiT3Ctbx">_resolve_resume_screening_followup_action</span>()
+                     │   <span class="c" data-page-node-id="Ph9VrymJnewody9MWU6ffd">// 上一轮筛完简历后说「给高分的生成面试」→ 跟进分支</span>
+                     └─ <span class="k" data-page-node-id="FFcaxKl6duwyX6XeBxtTSS">_resolve_interview_candidate</span>(message, user_id, memory)
+                         ├─ <span class="k" data-page-node-id="oId5GYEnL7FfqJ5fJeE8Xd">_recent_resume_candidates</span>(limit=50)   <span class="c" data-page-node-id="Nkp62GpBuPNswxMDIbBGTS">// 本地 PG</span>
+                         ├─ 拼候选人清单 → LLM 返回 JSON
+                         └─ <span class="k" data-page-node-id="Zew84V0Mjg6qOIYZmR7S41">_normalize_candidate_resolution</span>()
+                             （异常 → <span class="k" data-page-node-id="mof0DYIuyZ6lIKxL9BKo8U">_fallback_candidate_resolution</span> 姓名子串兜底）
+</div>
+  <p data-page-node-id="bBg3v3QhCZsIxoLI48r1Wc">候选人清单长这样，喂给模型判断：</p>
+  <div class="callchain" data-page-node-id="dROkIfXbmtZYkMusG9ZFdo"><span class="c" data-page-node-id="HFjTgHpqwniORyaeZECwGH">- id=…；姓名=张三；文件=zhangsan.pdf；岗位=Java 后端；分数=82</span>
+<span class="c" data-page-node-id="rUmAHW84BlZhpLlMFGtGKi">- id=…；姓名=（未提取）；文件=李四-简历.docx；岗位=前端；分数=64</span>
+</div>
+  <p data-page-node-id="9JNjPQNEJq5nbuYBDuBj9Y">模型返回 <code data-page-node-id="FhzP0t5vLcxPFD6RiBsq20">status</code> 与 <code data-page-node-id="HcPb6a1e7wwyJqqkCZethY">candidate_id</code>，四种取值决定下一步。</p>
+
+  <h2 id="s3" data-page-node-id="ajLRMefvQbrIejsSBlXCaS"><span class="n" data-page-node-id="dcM88rGWIopVvp1UTyGgqx">04</span>四种 status 对应四种响应</h2>
+  <table data-page-node-id="BlMBIQNaTur7R0Rt1BWfFM">
+    <tr data-page-node-id="gjNqnVjpoFP46ULgcRK8O5"><th data-page-node-id="WVU6bj6LRK2j5cjQbupCkg">status</th><th data-page-node-id="JMO0MTxVlEdnHDq6jpwfr4">含义</th><th data-page-node-id="HXPIkwyRKmD3xCEaB3azqS">artifact</th><th data-page-node-id="JCmr8XnXDwjU0RDhlz2O4a">前端行为</th></tr>
+    <tr data-page-node-id="7REbhJWVYOYfvnM6mISS9p"><td class="mono" data-page-node-id="719m8l8kdHfnA9BAocB68O">matched</td><td data-page-node-id="k8GYGJkCMoreqgZzvXKqyt">唯一匹配到候选人</td><td class="mono" data-page-node-id="MxgkGKanCBRHmjEOtQk4pL">interview_plan_execute</td><td data-page-node-id="utxKMeJAiDby6Ujz6CpzNs"><b data-page-node-id="aN8Tm0jP28efLG0HpxitXn">自动</b>调用执行端点</td></tr>
+    <tr data-page-node-id="kHa32B1p9WHw991PrtMmKl"><td class="mono" data-page-node-id="GZ9SXacCoIeF42hptwXEY0">ambiguous</td><td data-page-node-id="kFJ8Tlv7G3cM4DxXM5zHLm">匹配到多个</td><td class="mono" data-page-node-id="QEpEVoEBnyA09xyC3FkzJd">interview_plan_request</td><td data-page-node-id="hg3nCWsOYPD2wGbTBeZIai">渲染候选列表，用户选一个</td></tr>
+    <tr data-page-node-id="DuBHwV9OuSbLl4WvC3QJvg"><td class="mono" data-page-node-id="FDQBxQwSMsWIzC5xG8c3WQ">no_match</td><td data-page-node-id="kMYh7McNa2qMJAp5EzFdcr">库里没有这个人</td><td class="mono" data-page-node-id="2Nh3q5oiB7dMkLGPs0hiGz">resume_upload_request</td><td data-page-node-id="ucsWMWIK6VRW1PPLD7Hr3o">引导上传简历并先评分</td></tr>
+    <tr data-page-node-id="vfJ7QH8cm7QXBHry5BhpA4"><td class="mono" data-page-node-id="VX8iAi5oQ7XaWzc5jVtHQs">no_specific</td><td data-page-node-id="WhwJ9Q9T3Gh5fW7HDFGsze">没说具体是谁</td><td class="mono" data-page-node-id="Nd3ByphEfB23f3JpeRj7tJ">interview_plan_request</td><td data-page-node-id="zSdZBTLYqAbEp1EqUT0Hrx">渲染候选列表让用户挑</td></tr>
+  </table>
+  <div class="note" data-page-node-id="xtRkTXWSImhpOFEx6aw0oW">
+    <b data-page-node-id="2I3B9mL3i3v5jDA4xizS38">注意 <code data-page-node-id="pYuqv4gBDaZPL4xPqwoGbC">no_match</code> 复用了简历筛选的 artifact 类型</b>（<code data-page-node-id="pSlGKw6cBp6oaG737rrKAG">resume_upload_request</code>）。前端靠 <code data-page-node-id="EHgqRcrYI4AOF2urXTxiFt">intent</code> 区分是"筛简历"还是"给某人补简历"，artifact 类型本身不足以判断。
+  </div>
+
+  <h2 id="s4" data-page-node-id="kFZChsOJrsHHz4Dy8nXl5Y"><span class="n" data-page-node-id="oQ52AKMgH37Eqa3FrGmLUD">05</span>第二轮：生成、双写、推进状态</h2>
+  <div class="callchain" data-page-node-id="XAo3o6wACdhpvd1pA6abXN"><span class="k" data-page-node-id="c7r2X55kAvCQBAsPKgCQks">startInterviewPlan</span>({resumeEvaluationId})     <span class="c" data-page-node-id="qHTRB2mV4mwWtmwbOa6GrA">// HRAgent.vue:1616</span>
+ ├─ 校验 id 非空 → <span class="k" data-page-node-id="y4TyehVm2ZUu1NRy8tIRAW">ensureAgentConversation</span>()
+ ├─ <span class="k" data-page-node-id="Ge3kF41jzEc2jM5sXuYZIB">persistConversationMessage</span>('请基于已评分候选人生成面试计划。')
+ └─ <span class="k" data-page-node-id="Rq52y0TSz96xcdWVpS5yue">agentApi.streamInterviewPlan</span>({resumeEvaluationId, conversationId})
+     └─ <span class="o" data-page-node-id="g8WN98v3QblEZQdfPizSfP">POST /agent/interview-plan/stream</span>       <span class="c" data-page-node-id="XYPrA7t6RMEFZNA4D3dhFt">// multipart/form-data</span>
+         └─ <span class="k" data-page-node-id="9v6yIOCW9nWoLhZVxd0UHK">run_stream</span>(preset_intent="interview_exec", extra_config=...)
+             └─ <span class="k" data-page-node-id="BbtwyY2lMPq0ndtoTWhXUy">graph.astream</span>(inputs, config)
+                 ├─ <span class="g" data-page-node-id="dTKlIFH0adVwYDUqITHyRn">route_intent</span>() → preset 非空 → dest_node="interview_exec"
+                 └─ <span class="g" data-page-node-id="jPdR9WqbMCwCokoUZrqPVH">interview_exec_node</span>()          <span class="c" data-page-node-id="rwm2XrADMvK19Zq2lLfWO4">// nodes/files.py:43</span>
+                     └─ <span class="k" data-page-node-id="xyCby6AhA7dOExFyIV0KRJ">stream_interview_plan</span>()       <span class="c" data-page-node-id="ytUMEuDxdddZDrAspcuCyo">// agent_service.py:786</span>
+                         ├─ <span class="k" data-page-node-id="ozFLqbnh6EIZElQTibkDfL">_get_resume_evaluation</span>(user_id, id)
+                         ├─ <span class="k" data-page-node-id="zkUvZPaiPn4liSFMOjWtll">JobDescriptionService.get_job_description</span>()   <span class="c" data-page-node-id="pInomPRlimS9WvblZuJeq8">// 远程取 JD</span>
+                         ├─ <span class="k" data-page-node-id="xZHeq63saNVFKPKzUt71yU">_generate_interview_plan_stream</span>()
+                         │   └─ dify.call_workflow_sync(workflow_type=4)
+                         │       → 逐段 yield delta(section='interview_plan')
+                         ├─ <span class="k" data-page-node-id="8zF55MB7CJWBbqZayPVBVG">InterviewPlanService.create_interview_plan</span>()
+                         │   └─ remote post('/interview-plans/save-generated')   <span class="c" data-page-node-id="NBCZrCtVMGeKmSKk4bOkYQ">// 远程</span>
+                         ├─ resume.status = <span class="k" data-page-node-id="8LDjaxMYZPjmL15j4c9iSx">ResumeStatus.INTERVIEW</span> + db.commit()   <span class="c" data-page-node-id="mlhiFeUlhni8KRN8qTGhQI">// 本地</span>
+                         └─ yield <span class="o" data-page-node-id="dlyF8AI6VdpAcDuDI6Diq9">final</span>{artifact interview_plan, suggestions×3}
+</div>
+  <p data-page-node-id="XJwaq7vpzX9NFhsD4JPaoI">前后两步写在两个不同的库上，这一点在排查时特别容易绕晕：</p>
+  <table data-page-node-id="gG3uqj9L0KjwP6JDRel9Li">
+    <tr data-page-node-id="GUaGlIU0jEObMGyypLgEAx"><th data-page-node-id="yN65KDNMwBmc2XqEmor1wW">写入内容</th><th data-page-node-id="W3hAXOe0XBlKVvdsktxYSq">落点</th><th data-page-node-id="te044AugPzjPmvMBhFzZvJ">失败后果</th></tr>
+    <tr data-page-node-id="qGSFSxBRapqGaOkxi8HLOo"><td data-page-node-id="goy9UWSU8d59dBYFKshy6y">面试方案正文</td><td data-page-node-id="MfWULI4rC76S5DwWulIfSv"><b data-page-node-id="PoehsztAHWtDRQY2flhiIX">远程</b> HR 服务 <code data-page-node-id="o6rLZeOFMma0dp5aUTkvQc">/interview-plans/save-generated</code></td><td data-page-node-id="GftLvGyTmUr81wUG9B0qvP">正文已生成但列表里没有，<code data-page-node-id="DjjXEfMdztPUv6aOhzFrgg">saved_plan_id</code> 为空</td></tr>
+    <tr data-page-node-id="2v2vCG66Rt6CQQpL9hGHPv"><td data-page-node-id="GjwOWqDG9ODVGzaYVsbkUz">候选人状态 <code data-page-node-id="dzMkjs3bUuw1bGgSnKzrVH">INTERVIEW</code></td><td data-page-node-id="HXDCghtOLhfd7zfJWq6d44"><b data-page-node-id="jcyCdUnKYiCTnVcV1S86fI">本地</b> PG <code data-page-node-id="SaYqm565r8LXB4CdBwHTKA">resume_evaluations.status</code></td><td data-page-node-id="UtooxcJgkTNM8JrqHPxb5J">方案存上了但候选人还停在"已评分"</td></tr>
+  </table>
+
+  <h2 id="s5" data-page-node-id="RMCsXGZ37jjKuiIcMqfk3M"><span class="n" data-page-node-id="thbDsf2BnTdst1uksQo2WM">06</span>数据落点</h2>
+  <table data-page-node-id="KVsbL2rZNGdB7BiFj53Hpj">
+    <tr data-page-node-id="IulRWPfkk4TVOklqMUujOr"><th data-page-node-id="tzDaGDsudmJNdcshpiGWUK">数据</th><th data-page-node-id="jJ4vdvYOEKCEBhpcuTCUaG">落点</th><th data-page-node-id="0Vu7oAuqI6OkXW4JaTA6u1">说明</th></tr>
+    <tr data-page-node-id="Kh1VL00GKPMc7CxDfUN5Jf"><td data-page-node-id="NDEggQcb8dFCOa45YbKjcG">候选人候选池</td><td data-page-node-id="ndt1K1Oi26ytO9Br3CVFkh">本地 <code data-page-node-id="UBRNrs1FS2e6lKNOV0E9rO">resume_evaluations</code></td><td data-page-node-id="TG3xS0zx1kR5JfSkEh6Vx9">按 user_id 取最近 50 条做匹配</td></tr>
+    <tr data-page-node-id="3VPhE4V66yKXMAnsJ0gBXV"><td data-page-node-id="6kp49oCw86tGcbgCGObsES">JD 内容</td><td data-page-node-id="vFM4QAd9RYLYrfdihZkc0s">远程 HR 服务</td><td data-page-node-id="h5lUvUXRFTLCCclb9fpRLS">按 <code data-page-node-id="S2P3JZO3JTLgZ6NcbVKqGV">job_description_id</code> 现取</td></tr>
+    <tr data-page-node-id="qRxXDDpyHaBg8i9bPH3ndQ"><td data-page-node-id="e4y9dJOONFymOkNkdp4HGk">面试方案</td><td data-page-node-id="2vLgoxeiBqJiwUU6pGv0Oy"><b data-page-node-id="KG4i7NrQvnASSEJSmRLIv1">远程</b> <code data-page-node-id="iCcZeOVFRG9Vf9svnPylB6">interview_plans</code></td><td data-page-node-id="hYGLuYszo3lGTDjBCaOd4I">本地没有这张表</td></tr>
+    <tr data-page-node-id="EDk7NNRhL2JDWJh9jfqEk1"><td data-page-node-id="jfWQ97gOX4AgSdpj8UND07">候选人状态</td><td data-page-node-id="KVsOorqRDsE5bZVg07zP9D"><b data-page-node-id="f3amfMumNk46GqkZE5eIY5">本地</b> <code data-page-node-id="AqwQEfoSAvcppYmieZlKtm">resume_evaluations.status</code></td><td data-page-node-id="wwUaKV5PwbSjEXNhJW0wa9">成功后改成 <code data-page-node-id="22N2SwliZ4uv5ytfH8lYA2">INTERVIEW</code></td></tr>
+    <tr data-page-node-id="y5ocwOORU6PxserjmR5STD"><td data-page-node-id="c7gxqfF0vYRmRAM2V6NNP1">会话 / 消息</td><td data-page-node-id="BvUsR8MLaIh3dy1FOLvimg">本地 <code data-page-node-id="ETCzwVAM4HG1R7t2xzkSHI">conversations</code> / <code data-page-node-id="eriNgqMGZACgpKKnkuRPR6">messages</code></td><td data-page-node-id="8mzzOBgmVDDtYaWpyeOBrp">两轮都写</td></tr>
+  </table>
+
+  <h2 id="s6" data-page-node-id="kUNPZUot7B7ymFPxek6BPP"><span class="n" data-page-node-id="ORsU2xDGkkoUoD8gMfJIKd">07</span>四条链路对照</h2>
+  <table data-page-node-id="lRiJc0I1QPcZrk8bWHvxKL">
+    <tr data-page-node-id="5IpYm1i1AU00uXQ7b1v9mK"><th data-page-node-id="XgLhc2f5vEVJgBVpnLUPT0">维度</th><th data-page-node-id="Ngh9jJdZlSFw2syWlxjA1x">JD</th><th data-page-node-id="HvKVy6SL9LGFon2Xh3AOUO">简历筛选</th><th data-page-node-id="EirIsG4has9gXFCBYPECRT">邮件</th><th data-page-node-id="CbBzUHaHGetwLqnBvwXjRh">面试计划</th></tr>
+    <tr data-page-node-id="6CZ3UdE8vGdplu4dqOKR6s"><td data-page-node-id="umn90fjGL32Q8adtcpOFs7">确认机制</td><td data-page-node-id="vOvGVjWxQNbrERRJb4wyse">interrupt</td><td data-page-node-id="EXsxy8wTj4VEZHoBYvGgOI">artifact + 专用端点</td><td data-page-node-id="8Ggw8aEyFwozAGaRMmLK0L">artifact + chat</td><td data-page-node-id="r5raB0nz9oQ4lecNtGJJda">artifact + 专用端点</td></tr>
+    <tr data-page-node-id="IDv3f5luNwqkWnjEminYWH"><td data-page-node-id="luGLuEMontmpFqbkfYD24S">确认强度</td><td data-page-node-id="shF2iLZuOdr41Qto2C92Wk">必须点</td><td data-page-node-id="Hn6maWfmlA3dbLtojDsJUD">选 JD + 传文件</td><td data-page-node-id="5CwhFFxmzW2VO4V4px9WPH">改三项再发</td><td data-page-node-id="b7xIt1T0C5hcuBBgfzq7OS">唯一匹配时<b data-page-node-id="ThCkr1WUnZ0E9jtReDPbKD">自动</b></td></tr>
+    <tr data-page-node-id="A6kMr6MageR83SkZvapMmc"><td data-page-node-id="kNdwD2vOBuIaf0CUrETCJd">第二轮入参</td><td data-page-node-id="b1qDMFl6e9YJzBYI9hZLVC">Command(resume)</td><td data-page-node-id="guA4e4SG9i3u8jNTi1gkg7">preset_intent</td><td data-page-node-id="C4rK1UcaZzXzBc1TrpukK6">confirmed_requirements</td><td data-page-node-id="aFegKonIQN8EpGBKOB4QeW">preset_intent</td></tr>
+    <tr data-page-node-id="bLzT9JDpyWMrJQ3DowBBb1"><td data-page-node-id="UFzbs73aZfQQTtDd2sGqVP">前置依赖</td><td data-page-node-id="eaH4CzzfyyOW5GUbhd8vfF">无</td><td data-page-node-id="KnawA1Drt3GGDouuIGrDfX">有简历文件</td><td data-page-node-id="kgiKyaJxAh3qDO2aZEU6lI">无</td><td data-page-node-id="DUJNJz5QerBzMHJWj7Ev5Y"><b data-page-node-id="NV27AhoW63iqFQ5tA6ztdH">必须先有评分记录</b></td></tr>
+    <tr data-page-node-id="Ht5Bs6CCowmFsyTssdCd6D"><td data-page-node-id="hjmUVbbKuuJ1GBo1mH9Myw">落库</td><td data-page-node-id="YXkSRyw7rTZp6yFljBULPF">远程</td><td data-page-node-id="4VGuypflef4q8KqCSrKsy4">本地</td><td data-page-node-id="liRkAC7B0ZVjdJOtF5WAFc">不落库</td><td data-page-node-id="1CWAhujRYAaVsCYSwWe8sA">远程 + 本地各一处</td></tr>
+  </table>
+
+  <h2 id="s7" data-page-node-id="Yby8BI7uLJUbNCsTLAoelT"><span class="n" data-page-node-id="clNC5Blej5SGmTuwjQXoB2">08</span>排障对照</h2>
+  <table data-page-node-id="9C5IXAuWGLp0TlDkxG7NkU">
+    <tr data-page-node-id="YeiNPMDr15yHlzBAEMObfL"><th data-page-node-id="XAseSj5txTLC3bDK5djeTB">现象</th><th data-page-node-id="YN3XWtkwxKuACRtZBEw0Ex">先看哪里</th></tr>
+    <tr data-page-node-id="iqH2rCywyPZYuDypnLwRJY"><td data-page-node-id="k0RjKG2S6Cv2wDuus6NlFx">说「生成面试计划」却要求上传简历</td><td data-page-node-id="gjtb4BfiiQ8nf8b4x5pDoX">候选池为空（没有已评分简历），或模型返回了 <code data-page-node-id="5mTlUTUImnZHlcZObx4jb6">no_match</code></td></tr>
+    <tr data-page-node-id="LGoVjPy0673TCkifqhhN50"><td data-page-node-id="fqQVhf2Wd04WjxXBnca13D">匹配错了人</td><td data-page-node-id="JWsAcVzHtfob5aE6x4WNEB"><code data-page-node-id="YmjOwtm3ABYew3lO2dWUlA">_resolve_interview_candidate</code> 的 prompt 结果；姓名相近/文件名相似时容易混</td></tr>
+    <tr data-page-node-id="qJTmt2zp6o0eI7loLqs1mg"><td data-page-node-id="bXUdTFOFJ0uoJ8BnJR0Oo1">没点任何按钮就开始跑了</td><td data-page-node-id="H1Q5rG1yk5MkLIttGimvp1">唯一匹配触发前端自动执行，属预期行为</td></tr>
+    <tr data-page-node-id="Nb1ecJvzaGkrD1Aq7jDmEj"><td data-page-node-id="rXsgaxPhH3ObTsZAoMM91f">方案生成了但列表没有</td><td data-page-node-id="Z9EmySzYTUDSqfqxpJNHQ6">远程 <code data-page-node-id="eR4LWHR6fgxyBZw8ngaOYR">/interview-plans/save-generated</code> 失败，看 <code data-page-node-id="coG3rmAz7amTTht0OVo3jT">saved_plan_id</code> 是否为空</td></tr>
+    <tr data-page-node-id="nAhU5eMonHDNg8WHXRW28Y"><td data-page-node-id="PPCfQRwbiLXkjNzmQuJCuE">列表有方案但候选人状态没变</td><td data-page-node-id="UG48oJ2zTI4Haw8yWae6eG"><code data-page-node-id="GfFMxOMpfak0dkbTCgnsjD">resume.status</code> 的 commit 失败，或远程成功本地回滚</td></tr>
+    <tr data-page-node-id="nlukc1MLqjhn1y7n074FBH"><td data-page-node-id="rMARkK2AcEkEZTFIYtVFSB">400/404</td><td data-page-node-id="zQolbmbHYzpLvBO7CH9Cx4"><code data-page-node-id="qlqgpdbcKqC5Y6rZqWixud">resume_evaluation_id</code> 缺失或不属于当前用户</td></tr>
+  </table>
+
+  <footer data-page-node-id="AJYymyHXwlSF6kgYztFwaT">
+    代码位置：<code data-page-node-id="uM35uBLPVjmrYULxBc1obU">frontend/src/views/agent/HRAgent.vue</code> · <code data-page-node-id="khhav8zPTCOQcyIWcdvhK9">app/api/v1/endpoints/agent.py</code> · <code data-page-node-id="fEfcy5mGMtQT8mdZo0uChn">app/agent/nodes/{planning,files}.py</code> · <code data-page-node-id="MHjhmuxces6zsxgfS3JV7f">app/agent/chains/core.py</code> · <code data-page-node-id="xX5ebRHnTjP8RlFXBFjRGz">app/services/{agent_service,interview_plan_service}.py</code>
+  </footer>
+</main>
+</div>
+<script>
+const vp = document.getElementById('vp');
+const img = vp.querySelector('svg');
+function fit(){ img.style.width = '100%'; }
+function actual(){ img.style.width = '1620px'; img.style.maxWidth = 'none'; }
+const links = [...document.querySelectorAll('nav a')];
+const secs = links.map(a => document.querySelector(a.getAttribute('href')));
+function spy(){
+  const y = window.scrollY + 90;
+  let idx = 0;
+  secs.forEach((s,i)=>{ if(s && s.offsetTop <= y) idx = i; });
+  links.forEach((a,i)=>a.classList.toggle('on', i===idx));
+}
+window.addEventListener('scroll', spy, {passive:true});
+spy();
+</script>
+</body>
+</html>

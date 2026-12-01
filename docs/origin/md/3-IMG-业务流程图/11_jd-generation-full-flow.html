@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="TfVDosEXVSFBd3ACuYZ2mY">
+<head data-page-node-id="xIYsG5LAnEvTf9dpuyXHBB">
+<meta charset="utf-8" data-page-node-id="KGP6H62QSA9uNt1iHHbzQz">
+<meta name="viewport" content="width=device-width,initial-scale=1" data-page-node-id="GXqiXfGABCzHv3RlQNRVr3">
+<title>HR Agent · JD 生成全链路</title>
+<style>
+:root{
+  --ink:#1F2937; --body:#374151; --muted:#6B7280; --faint:#8A94A6;
+  --line:#E4E9F2; --line-2:#D6DEE9; --bg:#FFFFFF; --soft:#F7F9FC;
+  --blue:#1D4ED8; --teal:#0E7490; --purple:#5B21B6; --amber:#B45309; --green:#047857;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--body);
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased;
+}
+.wrap{display:flex;max-width:1560px;margin:0 auto;padding:0 28px;gap:36px}
+nav{
+  position:sticky;top:0;align-self:flex-start;width:206px;flex:0 0 206px;
+  max-height:100vh;overflow:auto;padding:34px 0 40px;
+}
+nav .brand{font-size:11px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase;margin-bottom:14px}
+nav a{
+  display:block;padding:5px 10px;border-left:2px solid transparent;color:var(--muted);
+  text-decoration:none;font-size:12.8px;line-height:1.5;border-radius:0 5px 5px 0;
+}
+nav a:hover{color:var(--ink);background:var(--soft)}
+nav a.on{color:var(--blue);border-left-color:var(--blue);background:#F2F6FF;font-weight:600}
+main{flex:1;min-width:0;padding:36px 0 80px}
+h1{font-size:26px;line-height:1.35;margin:0 0 8px;color:#0F172A;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13.2px;margin:0 0 26px}
+h2{
+  font-size:17px;color:#0F172A;margin:44px 0 12px;padding-top:14px;
+  border-top:1px solid var(--line);scroll-margin-top:20px;
+}
+h2 .n{color:var(--faint);font-size:12.5px;font-weight:600;margin-right:9px;font-family:ui-monospace,Menlo}
+h3{font-size:13.6px;color:var(--ink);margin:22px 0 8px}
+p{margin:8px 0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.2px;background:#F3F6FA;padding:1px 5px;border-radius:4px;color:#0F3D6E}
+table{border-collapse:collapse;width:100%;margin:12px 0 6px;font-size:12.8px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#F7F9FC;color:var(--ink);font-weight:600;font-size:12.2px;white-space:nowrap}
+td.mono,th.mono{font-family:ui-monospace,Menlo,monospace;font-size:11.8px}
+.viewport{
+  border:1px solid var(--line-2);border-radius:10px;background:#fff;overflow:auto;
+}
+.viewport svg{display:block;width:100%;height:auto;min-width:0}
+.tools{display:flex;gap:8px;align-items:center;margin:12px 0 14px;flex-wrap:wrap}
+.tools button,.tools a{
+  font:inherit;font-size:12.5px;padding:4px 12px;border-radius:7px;border:1px solid var(--line-2);
+  background:#fff;color:#334155;cursor:pointer;text-decoration:none;
+}
+.tools button:hover,.tools a:hover{background:var(--soft)}
+.tools .hint{color:var(--faint);font-size:12px;margin-left:4px}
+.callchain{
+  background:#0F172A;color:#D7E2F0;border-radius:10px;padding:16px 18px;overflow:auto;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.85;
+  white-space:pre;
+}
+.callchain .c{color:#7C8DA6}
+.callchain .k{color:#93C5FD}
+.callchain .g{color:#86EFAC}
+.callchain .o{color:#FCD34D}
+.note{
+  border:1px solid var(--line);border-left:3px solid var(--amber);background:#FFFCF6;
+  padding:11px 14px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px;
+}
+.note b{color:#92400E}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.card{border:1px solid var(--line);border-radius:9px;padding:13px 15px;background:#FCFDFF}
+.card h4{margin:0 0 6px;font-size:13.2px;color:var(--ink)}
+.card p{margin:0;font-size:12.6px;color:var(--body)}
+footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--line);color:var(--faint);font-size:12px}
+@media(max-width:1080px){nav{display:none}.wrap{padding:0 18px}}
+</style>
+</head>
+<body data-page-node-id="1slQJUGEkYwH0GdmEmCwIy">
+<div class="wrap" data-page-node-id="kwA6BjEeZKs3CV6sv0N8fz">
+<nav data-page-node-id="koZ4g22SHuO7mtylGXGLG7">
+  <div class="brand" data-page-node-id="V04sJo5YdjkhfZKI66WOZU">JD 生成链路</div>
+  <a href="#s0" class="on" data-page-node-id="wvnLg3kP49wURxXPtO4AFs">全景流程图</a>
+  <a href="#s1" data-page-node-id="BYP6q1qTzHXmEFZryEsGtA">两次 HTTP 请求</a>
+  <a href="#s2" data-page-node-id="WgHhZlOLbz92ZGzBhU5nIE">第一次：调用链</a>
+  <a href="#s3" data-page-node-id="m7xIAq9M763VPecc2fHEXb">第二次：调用链</a>
+  <a href="#s4" data-page-node-id="SIPYvimiF6SXiyq8pbp2e9">SSE 事件契约</a>
+  <a href="#s5" data-page-node-id="8VelQmDqbqzjZVHqTHze4C">数据落点</a>
+  <a href="#s6" data-page-node-id="XFzBk39Eo1rEauYccpce68">四个设计点</a>
+  <a href="#s7" data-page-node-id="U9wdjimNO2oxHLxBkjFMVN">排障对照</a>
+</nav>
+<main data-page-node-id="EfTUZwPWNtr0EyAs3CUV8L">
+  <h1 data-page-node-id="ZlEY0FSuqQ9rAxuBld0No6">HR Agent · JD 生成全链路</h1>
+  <p class="sub" data-page-node-id="FyXmMwGMjwxH974zC9ceHf">从聊天框一句话输入，到 JD 与评分标准落库、结果回渲。覆盖前端提交、后端接入、LangGraph 节点、Dify 工作流、远程服务写入，以及人工确认后的 interrupt 恢复。</p>
+
+  <h2 id="s0" data-page-node-id="YjQW6PDDQzSaqsqEEEsPkJ"><span class="n" data-page-node-id="79WtpnqxnriaHQTU48sfK3">01</span>全景流程图</h2>
+  <div class="tools" data-page-node-id="zXkEIIB98xt5ZrYxTnVAbl">
+    <button onclick="fit()" data-page-node-id="MCpSj0lZz84Il0HgCkb8WU">适应宽度</button>
+    <button onclick="actual()" data-page-node-id="X5l6HKjzTNHwDEFJMstdV8">1:1</button>
+    <a href="jd-generation-full-flow.png" download data-page-node-id="OTRpKsFoPBBbE0WzO4zZO1">下载 PNG</a>
+    <span class="hint" data-page-node-id="GGNRio52Fdw9p1DyOkUOcm">图较长，建议先「适应宽度」看结构，再放大读函数名</span>
+  </div>
+  <div class="viewport" id="vp" data-page-node-id="TFn6UtXuaXmUts0HsKickW">
+    <svg xmlns="http://www.w3.org/2000/svg" width="1620" height="3157" viewBox="0 0 1620 3157" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" data-page-node-id="HLebivLwPOYs6PdFss3uaN">
+<defs data-page-node-id="GVQljvE5zKDHKP5bb03QnV"><marker id="arw-fe" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="gl3W1AO4wWepGMqcEpmzew"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1D4ED8" opacity=".8" data-page-node-id="UT58R675iJgvaNZ0ftEieP"/></marker>
+<marker id="arw-api" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="TH47hTmGFVjQiR0goY9P4k"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0E7490" opacity=".8" data-page-node-id="AzhtU1UjwZBnK2SjEyyz9s"/></marker>
+<marker id="arw-graph" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="Pk00HXE7uDSL2xsRGF8wZ4"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5B21B6" opacity=".8" data-page-node-id="hg8tEKSRQuEYaz5NZT0i6f"/></marker>
+<marker id="arw-svc" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="gjp0exepRU9BB24vg1spmy"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B45309" opacity=".8" data-page-node-id="KWxeANo5NB8rF7XcOV9SfR"/></marker>
+<marker id="arw-store" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="eLEhDzxBkWF9bfxPdtPLi3"><path d="M 0 0 L 10 5 L 0 10 z" fill="#047857" opacity=".8" data-page-node-id="ptQP0kdMA8NRD7OvOFt3DP"/></marker>
+<marker id="arw-note" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="znMxio9L4HDwCKiL1Q6EVu"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" opacity=".8" data-page-node-id="Py0oPYI3yLW43GNLGOo6ri"/></marker></defs>
+<rect width="1620" height="3157" fill="#FFFFFF" data-page-node-id="1TPmQQ8JKcGHcumjra9CeT"/>
+<text x="40" y="46" font-size="21" fill="#0F172A" font-weight="700" data-page-node-id="pISGxpcBvKY8fOmwvVXbur">HR Agent · JD 生成全链路（含人工确认与恢复）</text>
+<text x="40" y="70" font-size="11.4" fill="#6B7280" data-page-node-id="p3Tu5pCmPGBjZXUeGCYzk5">从聊天框一句话输入，到 JD 与评分标准落库、结果回渲：前端 → 接入层 → LangGraph → 服务与外部依赖，逐函数标注</text>
+<rect x="40" y="86" width="13" height="11" rx="3" fill="#EFF6FF" stroke="#8FB6F2" data-page-node-id="2tpLEDsau7aiiSO0GRwARi"/>
+<text x="59" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="aq3B22PTyF8dFxopw8HNxm">前端 Vue</text>
+<rect x="149.4" y="86" width="13" height="11" rx="3" fill="#ECF7FB" stroke="#89C6DD" data-page-node-id="yH87K77mNGbDEHHZwCY1sn"/>
+<text x="168.4" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="hrKzW2pJz0PzXCasGXVwVL">接入层 / SSE</text>
+<rect x="296.0" y="86" width="13" height="11" rx="3" fill="#F4F0FF" stroke="#B5A2EC" data-page-node-id="LeEnzSqnVCk9pC0G4KufbS"/>
+<text x="315.0" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="5fXVdcBSnpNqrUyTDocJev">LangGraph 图</text>
+<rect x="467.4" y="86" width="13" height="11" rx="3" fill="#FFF6EA" stroke="#EFB87E" data-page-node-id="cHpFkoAi19uKzF2GbkFyUP"/>
+<text x="486.4" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="Jc89ZZAOtl0eNp4B6SqNNf">服务 / 外部</text>
+<rect x="589.1999999999999" y="86" width="13" height="11" rx="3" fill="#EAF7F0" stroke="#8CCBA6" data-page-node-id="f2MxOYOzgaZjB9gNlqO17P"/>
+<text x="608.1999999999999" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="qOVXjNA6bWpCzLtwsSq5tB">数据存储</text>
+<rect x="24" y="126" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="AY4OkVRH9QYWNYSrGFRaZv"/>
+<circle cx="43" cy="139.5" r="9" fill="#334155" data-page-node-id="GZjqCLdahskm2Qb8MJbilY"/>
+<text x="43" y="143" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="QMRGchkAoFfkz6yYzcO55Q">1</text>
+<text x="60" y="144" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="40BmOhNSPxPJlH0bjbSGkv">用户输入：聊天框提交招聘需求</text>
+<text x="352" y="144" font-size="10.2" fill="#6B7280" data-page-node-id="Kg9Hr28Vmn1tt9aDcpnRzr">建 / 复用会话 → 用户消息落库 → 发起 SSE</text>
+<rect x="40" y="163" width="336" height="76.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="OINNofs3HSGCA1FiXHvlXm"/>
+<rect x="40" y="163" width="3.4" height="76.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="sQgp64umKswAj8mhvwnMzG"/>
+<text x="55" y="184" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="xv707XC1symNj2wOy3qQ5p">HRAgent.vue</text>
+<text x="55" y="201" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="gGjVXDFn2gGfWlwzeYZ2Ul">发送消息</text>
+<text x="55" y="217" font-size="10.6" fill="#374151" data-page-node-id="itmZPyThUalc0nEfLxam3b">输入「帮我招一个 Java 后端，深圳，3-5 年」</text>
+<text x="55" y="232.5" font-size="10.6" fill="#374151" data-page-node-id="HhGqFNrZSXnBgTp4EBwjpe">→ runAgent(payload) 组装消息体</text>
+<rect x="40" y="251.5" width="336" height="77.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="d468UqfzEdo4WkY0iLbsCX"/>
+<rect x="40" y="251.5" width="3.4" height="77.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="GtJtHz65FE2PiZFFeAsZVD"/>
+<text x="55" y="272.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="apcWPCD3HBNTDEfI2C7WOx">建会话 + 用户消息落库</text>
+<text x="55" y="288.5" font-size="10.6" fill="#374151" data-page-node-id="BbRpwcRFvDQkHrniVt7ZCb">ensureAgentConversation()：无会话则创建</text>
+<text x="55" y="304.0" font-size="10.6" fill="#374151" data-page-node-id="TlU7r2uDBPChxgxyig12RB">persistConversationMessage('user')</text>
+<rect x="55" y="309.5" width="128.10000000000002" height="16" rx="8" fill="#FFFFFF" stroke="#8FB6F2" data-page-node-id="KEA2AfL1lWfCdtXJOVo4Lz"/>
+<text x="119.05000000000001" y="320.5" font-size="9.2" fill="#1D4ED8" text-anchor="middle" font-family="ui-monospace,Menlo" data-page-node-id="7v0mCQess7zB1fgXL6LouO">POST /conversations</text>
+<rect x="40" y="341.0" width="336" height="93.0" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="PugePMLPqTNYSHhDEaYBwH"/>
+<rect x="40" y="341.0" width="3.4" height="93.0" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="AtUkLDDMeOIItR7DEVreeS"/>
+<text x="55" y="362.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="RI81yA6RzKGDYfDIlJYHO8">发起图对话</text>
+<text x="55" y="378.0" font-size="10.6" fill="#374151" data-page-node-id="gCC4wJG6HU3ayK9qRdmiQX">agentApi.graphChat({ message, thread_id,</text>
+<text x="55" y="393.5" font-size="10.6" fill="#374151" data-page-node-id="bGVv02eHGHMnlFvrlBukB4">  auto_execute, attachments })</text>
+<text x="55" y="409.0" font-size="10.6" fill="#374151" data-page-node-id="IDudI6AuDPOuU84mJAtfjz">拿到 ReadableStream → consumeAgentStream</text>
+<rect x="55" y="414.5" width="145.8" height="16" rx="8" fill="#FFFFFF" stroke="#8FB6F2" data-page-node-id="86Y3H3RmVqj04IANTjiSy9"/>
+<text x="127.9" y="425.5" font-size="9.2" fill="#1D4ED8" text-anchor="middle" font-family="ui-monospace,Menlo" data-page-node-id="SlBtzuVCGpYUP5b2WotKiR">POST /agent/graph/chat</text>
+<rect x="424" y="163" width="336" height="92.0" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="5uUq57Dx7YOwhpxDi50lZN"/>
+<rect x="424" y="163" width="3.4" height="92.0" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="23DdAIV3A7i7bJAyCseZKQ"/>
+<text x="439" y="184" font-size="9.4" fill="#0E7490" font-weight="600" letter-spacing=".3" data-page-node-id="qOSJx9RvxWivg6OG3HS9EY">endpoints/agent_graph.py</text>
+<text x="439" y="201" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="qsSnRKgbr4nYVHDWanw8wU">chat_via_graph()</text>
+<text x="439" y="217" font-size="10.6" fill="#374151" data-page-node-id="718KCCAk45hf67D7p0KGsE">thread_id = request.thread_id or uuid4()</text>
+<text x="439" y="232.5" font-size="10.6" fill="#374151" data-page-node-id="LPR6gzeHxQIKSyc9q5kA3H">db: AsyncSession（依赖注入）</text>
+<text x="439" y="248.0" font-size="10.6" fill="#374151" data-page-node-id="L68W6i7RJJuLwRxGPByFpB">current_user 鉴权后交给 SSE 包裹</text>
+<rect x="424" y="267.0" width="336" height="58.5" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="iBSvmh6RFRyhH9Bv2hTrxQ"/>
+<rect x="424" y="267.0" width="3.4" height="58.5" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="ZUKtEmIxG4DsmreB9G0mrA"/>
+<text x="439" y="288.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="RSJ04u2k3H93ABIFXCTwsh">_sse_wrapper()</text>
+<text x="439" y="304.0" font-size="10.6" fill="#374151" data-page-node-id="jMOF5Nb3JeosjDJPeWzjGc">每个事件补 thread_id，异常转 error 帧</text>
+<text x="439" y="319.5" font-size="10.6" fill="#374151" data-page-node-id="SPotTFF7Y7ybKGH1T92xs8">结束补 [DONE]，media_type=text/event-stream</text>
+<path d="M 376 197 L 424 197" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="QEFRVjQInFuAYLIBEQI4Gf"/>
+<path d="M 464 255.0 L 464 267.0" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="6djGrngnbLDbsBCBYRWoBS"/>
+<line x1="40" y1="450.0" x2="1540" y2="450.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="ugv6UKZSnHhjCK5u3uT2UL"/>
+<rect x="24" y="466.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="Srs672E1pyLh3oXz04y7z2"/>
+<circle cx="43" cy="479.5" r="9" fill="#334155" data-page-node-id="rfxCZLjPK1FPzn9z0DH84G"/>
+<text x="43" y="483.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="kEv08LmiW7FQHr3ovBLFOR">2</text>
+<text x="60" y="484.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="kP3rG98l9FuYKazjDld9Wa">进入 LangGraph：装配图 + 意图路由</text>
+<text x="352" y="484.0" font-size="10.2" fill="#6B7280" data-page-node-id="jJ5CJa4HchjlPbyVOJAqfg">唯一决策节点 route_intent，五层判定给出 dest_node</text>
+<rect x="424" y="503.0" width="336" height="123.0" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="asEPepLx05GJSwmx6Y3IC6"/>
+<rect x="424" y="503.0" width="3.4" height="123.0" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="qjZfF0EzSGJtAI5VPhSajG"/>
+<text x="439" y="524.0" font-size="9.4" fill="#0E7490" font-weight="600" letter-spacing=".3" data-page-node-id="pYhkJRnKgQY5W1O9Kdsi4b">agent/bridge.py</text>
+<text x="439" y="541.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="hmbTOT06eLudgOHZPa39I4">AgentGraphService.run_stream()</text>
+<text x="439" y="557.0" font-size="10.6" fill="#374151" data-page-node-id="f1xofaYCJzEx78gu7CuqXF">组 inputs：user_message / attachments /</text>
+<text x="439" y="572.5" font-size="10.6" fill="#374151" data-page-node-id="v0GJYdzVnKctejHVAgAyl3">  agent_plan=None / preset_intent /</text>
+<text x="439" y="588.0" font-size="10.6" fill="#374151" data-page-node-id="TeD4QwK78WCN85BYxsRBK2">final_response=None</text>
+<text x="439" y="603.5" font-size="10.6" fill="#374151" data-page-node-id="1hYgMvCoLL8nTZBRiqFtBs">configurable：agent_service、user_id、thread_id</text>
+<text x="439" y="619.0" font-size="10.6" fill="#374151" data-page-node-id="Z0l2oavseoSqGe4G8sOE2A">graph.astream(stream_mode=['updates','custom'])</text>
+<rect x="808" y="503.0" width="386" height="123.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="pHhlUtaWe2NkwFVKTGTFnA"/>
+<rect x="808" y="503.0" width="3.4" height="123.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="dyXcx841TGjHlEeY5DaGKK"/>
+<text x="823" y="524.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="ze6XKgVbyHc5qs2K3kklB9">nodes/routing.py</text>
+<text x="823" y="541.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="MvNPtUdOb2ZezckPuoKzCP">route_intent(state, config)</text>
+<text x="823" y="557.0" font-size="10.6" fill="#374151" data-page-node-id="KZ3rWNuzigs0G0VLLSjoGy">① preset_intent 非空 → 直接返回 dest_node</text>
+<text x="823" y="572.5" font-size="10.6" fill="#374151" data-page-node-id="Dp6TjXSajjCtmnkDdQS9bg">② confirmed_requirements 非空 → 确认语义</text>
+<text x="823" y="588.0" font-size="10.6" fill="#374151" data-page-node-id="uEeBu7FB9Nav0Bg4fQXVro">③ 规则快通道（正则 + 关键词）</text>
+<text x="823" y="603.5" font-size="10.6" fill="#374151" data-page-node-id="92GigzbMlWo93rE5IQYqIe">④ 观察型 ReAct（只有 search_resources）</text>
+<text x="823" y="619.0" font-size="10.6" fill="#374151" data-page-node-id="XSX0071wG0iBuSO1nzfXXG">⑤ 兜底：同一套规则，永远有结果</text>
+<rect x="808" y="638.0" width="386" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="ClM6QGu2WflP6ByfOEijWq"/>
+<rect x="808" y="638.0" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="6C8fBKMEg84Mesk9Ccvxzf"/>
+<text x="823" y="659.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="8GbphqFfP4YDeJr1RBolzM">agent/reasoning.py</text>
+<text x="823" y="676.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="7lcV3qW8WMd9Lonlykq5O1">两个推理函数</text>
+<text x="823" y="692.0" font-size="10.6" fill="#374151" data-page-node-id="uM67CXlAvUYODnrlBPUxxM">build_conversation_memory()：最近 15 条，剔当前消息</text>
+<text x="823" y="707.5" font-size="10.6" fill="#374151" data-page-node-id="b8pUoUfmZbx28OTJfNa7bu">resolve_intent_and_plan() → (intent, agent_plan)</text>
+<text x="823" y="723.0" font-size="10.6" fill="#374151" data-page-node-id="5sLYxYfaN83G8tQotTCBm9">_route_for_intent(intent) → route 页面路径</text>
+<rect x="808" y="742.0" width="386" height="76.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="HbgkTBUUTaP2F8u5amBmke"/>
+<rect x="808" y="742.0" width="3.4" height="76.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="gY3G77UajZb0fKHIT5ftx5"/>
+<text x="823" y="763.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="WsDOI5W8iPNebchHikaoiD">graph.py</text>
+<text x="823" y="780.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="UdekhSn5SWlHGueLaC2L4Z">dest_node = 'jd'</text>
+<text x="823" y="796.0" font-size="10.6" fill="#374151" data-page-node-id="uCcPiIxg5BcFdIlrqKBCq0">条件边 _route_destination 把 'jd' 映射为 jd_prepare</text>
+<text x="823" y="811.5" font-size="10.6" fill="#374151" data-page-node-id="vB5bnKe2N91wujsYM0eG23">'jd' 是链路名，不是节点名</text>
+<rect x="1242" y="503.0" width="338" height="58.5" rx="9" fill="#EAF7F0" stroke="#8CCBA6" stroke-width="1.1" data-page-node-id="6gpvRMMO4loY6ar4ryoPuE"/>
+<rect x="1242" y="503.0" width="3.4" height="58.5" rx="1.7" fill="#047857" opacity=".9" data-page-node-id="0gUBnnOvWaFLBiYzEIsIy3"/>
+<text x="1257" y="524.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="IuG6FIkltlWlSeEXpSoXmb">PostgreSQL</text>
+<text x="1257" y="540.0" font-size="10.6" fill="#374151" data-page-node-id="lEEKqckypD7NdvwVfk9pbg">conversations：校验会话归属（防越权）</text>
+<text x="1257" y="555.5" font-size="10.6" fill="#374151" data-page-node-id="x8wE586Gc9rSMqT73TsivJ">messages：取最近消息构成记忆</text>
+<rect x="1242" y="573.5" width="338" height="76.5" rx="9" fill="#FFF6EA" stroke="#EFB87E" stroke-width="1.1" data-page-node-id="ZdA6rXOrFDNNd65GyYXEvb"/>
+<rect x="1242" y="573.5" width="3.4" height="76.5" rx="1.7" fill="#B45309" opacity=".9" data-page-node-id="mqOW5llutGmBSDTLn9WPtV"/>
+<text x="1257" y="594.5" font-size="9.4" fill="#B45309" font-weight="600" letter-spacing=".3" data-page-node-id="JmhoGlV33oNS4KoHbtVeE3">routing_agent.py</text>
+<text x="1257" y="611.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="h6ZrUC7XSG74ZQGYzFOLAk">路由模型（规则未命中才调）</text>
+<text x="1257" y="627.5" font-size="10.6" fill="#374151" data-page-node-id="Ea77FsmnnXzK7wQ5ItjidE">temperature=0 / max_tokens=800 / 超时 20s</text>
+<text x="1257" y="643.0" font-size="10.6" fill="#374151" data-page-node-id="ZieVbZty1ZGoiVEFLnE2C5">输出 RouterDecision 结构化决策</text>
+<path d="M 760 531.0 L 808 531.0" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="iHKdoRCAncKFTeVF5A4Gfs"/>
+<path d="M 858 626.0 L 858 638.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="G3uctr3NVGYPxnMfJJ4R2W"/>
+<path d="M 858 730.0 L 858 742.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="DvhtEcnug6VBIJg64jJ6hU"/>
+<path d="M 1194 532.25 L 1242 532.25" fill="none" stroke="#047857" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-store)" stroke-dasharray="3 3" data-page-node-id="mcZ9X33He2BX7wEpjmeRLq"/>
+<text x="1218.0" y="525.25" font-size="9.4" fill="#047857" text-anchor="middle" font-weight="500" data-page-node-id="PMFf8YPPP6qPhuaamg07j7">读记忆</text>
+<path d="M 1194 608.0 L 1242 611.75" fill="none" stroke="#B45309" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-svc)" stroke-dasharray="3 3" data-page-node-id="kFT9jwipTpbTftFF5UHx7R"/>
+<line x1="40" y1="834.5" x2="1540" y2="834.5" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="03vlL4SNbbfFjm9q09TwLq"/>
+<rect x="24" y="850.5" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="UsF6xbbVyLSDYpvQKh5ZTs"/>
+<circle cx="43" cy="864.0" r="9" fill="#334155" data-page-node-id="rCkJuCUUi96ZKZANBDmDIU"/>
+<text x="43" y="867.5" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="eT6mEZsoav5pJhSHd7SEVm">3</text>
+<text x="60" y="868.5" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="OXNvCfNiXivvScjWDhZctc">jd_prepare：解析招聘需求</text>
+<text x="352" y="868.5" font-size="10.2" fill="#6B7280" data-page-node-id="Hv9zSd29IYHgpFRJkHILZE">纯解析、只读业务库；解析独立成节点，避免恢复时重跑</text>
+<rect x="808" y="887.5" width="386" height="123.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="r61M4tCLbfJgexg9MMMKkE"/>
+<rect x="808" y="887.5" width="3.4" height="123.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="KgG5UZt3DdTA8iAnbh0rfy"/>
+<text x="823" y="908.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="NQ0iyGk4wLovtxoKr90fjk">nodes/jd.py</text>
+<text x="823" y="925.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="rm9xOc5xl8VuNWAojrpZz6">jd_prepare(state, config)</text>
+<text x="823" y="941.5" font-size="10.6" fill="#374151" data-page-node-id="6xF1PUmuK4YC6rCzGtKus0">若已有 confirmed_requirements → 直接 return {}</text>
+<text x="823" y="957.0" font-size="10.6" fill="#374151" data-page-node-id="zbABBiVVbmvmtuNrnvG6Nw">service._parse_requirements(message, conv_id, memory)</text>
+<text x="823" y="972.5" font-size="10.6" fill="#374151" data-page-node-id="AFw2szguyDSA2Wiu9QbW67">  → LLMService.generate_response(prompt)</text>
+<text x="823" y="988.0" font-size="10.6" fill="#374151" data-page-node-id="eq4GDZ1cbPn3oT1jzjDjTk">  → _safe_json_loads → _normalize_requirements</text>
+<text x="823" y="1003.5" font-size="10.6" fill="#374151" data-page-node-id="Hufie93OJBTwKe8P0hLkrI">  → 失败回退 _fallback_parse（正则兜底）</text>
+<rect x="808" y="1022.5" width="386" height="89.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="G9PeBWDrUBN54Vu7EaEnG0"/>
+<rect x="808" y="1022.5" width="3.4" height="89.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="iSgtYbzv6R8HkmuAW7MfY2"/>
+<text x="823" y="1043.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="FDAt1CFbDpjqdwdsWWTxZg">组装确认载荷</text>
+<text x="823" y="1059.5" font-size="10.6" fill="#374151" data-page-node-id="cdkdy2XVgzIotJzVjzegpw">_missing_required_fields(parsed) → 缺失字段</text>
+<text x="823" y="1075.0" font-size="10.6" fill="#374151" data-page-node-id="7OYYD2wZcnE0NfDEsqOaJw">payload = { message, intent:'jd', route,</text>
+<text x="823" y="1090.5" font-size="10.6" fill="#374151" data-page-node-id="Y4kU5srSsVn9ce4AvPt778">  steps×4, artifacts[requirements], missing_fields }</text>
+<text x="823" y="1106.0" font-size="10.6" fill="#374151" data-page-node-id="r9QE6w2HbufUYSzpdjW2nf">return parsed_requirements / jd_interrupt_payload</text>
+<rect x="1242" y="907.5" width="338" height="76.5" rx="9" fill="#FFF6EA" stroke="#EFB87E" stroke-width="1.1" data-page-node-id="qfv1XwZYxDtacGYfPrZ4bs"/>
+<rect x="1242" y="907.5" width="3.4" height="76.5" rx="1.7" fill="#B45309" opacity=".9" data-page-node-id="raswMG4ZvBwoBvQomaOUif"/>
+<text x="1257" y="928.5" font-size="9.4" fill="#B45309" font-weight="600" letter-spacing=".3" data-page-node-id="q99G8Mo7hVXhKmtEnT5wO8">llm_service.py</text>
+<text x="1257" y="945.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="0Q4JSY8FB3sW8KNGDREoMG">LLM（需求结构化）</text>
+<text x="1257" y="961.5" font-size="10.6" fill="#374151" data-page-node-id="XiT57Y1o5A73E9QZksuAiv">prompt 要求严格 JSON</text>
+<text x="1257" y="977.0" font-size="10.6" fill="#374151" data-page-node-id="YsqL0E8zWc0aBPUUhuSIxM">未提到的字段必须 null，不推断默认值</text>
+<path d="M 858 1010.5 L 858 1022.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="Q5oqihy03bN921aNEWjSK0"/>
+<path d="M 1194 921.5 L 1242 933.5" fill="none" stroke="#B45309" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-svc)" stroke-dasharray="3 3" data-page-node-id="2Se4HnYjd9XbB0YC8Uf4RB"/>
+<text x="1203" y="930.5" font-size="9.4" fill="#B45309" text-anchor="start" font-weight="500" data-page-node-id="FQ8j0XnWGF2cxzbwhvi36p">JSON</text>
+<line x1="40" y1="1128.0" x2="1540" y2="1128.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="MBrC1jxS2lCv19J1rBSRji"/>
+<rect x="24" y="1144.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="w243Do82HPcDg2UYLTJ0kT"/>
+<circle cx="43" cy="1157.5" r="9" fill="#334155" data-page-node-id="0rDgrnqr2cm2xs6wt2yjnM"/>
+<text x="43" y="1161.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="pzHf7HwI6bhdjiYngg78AV">4</text>
+<text x="60" y="1162.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="8RODsiWk4UTZXoIbJuthsu">jd_confirm：interrupt 暂停，事件回流前端</text>
+<text x="352" y="1162.0" font-size="10.2" fill="#6B7280" data-page-node-id="idymehu9uHztEvRobmB4JP">图挂起、状态落 checkpoint，等下一次 HTTP 请求恢复</text>
+<rect x="808" y="1181.0" width="386" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="FhA0EckjLOWxHis5sIFxmG"/>
+<rect x="808" y="1181.0" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="NaQb7m3FhwNDqTXwkbav1X"/>
+<text x="823" y="1202.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="hBhGGatYH4EBfVUoUMx51A">nodes/jd.py</text>
+<text x="823" y="1219.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="lzo5KomBjlnhlH7NzG7ELd">jd_confirm(state, config)</text>
+<text x="823" y="1235.0" font-size="10.6" fill="#374151" data-page-node-id="LjCI90YCNYGDajGCjqlBec">有 thread_id → resume_value = interrupt(payload)</text>
+<text x="823" y="1250.5" font-size="10.6" fill="#374151" data-page-node-id="g1ldonUetk6FbF2LNA96ud">无 thread_id（兼容门面）→ 直接返回</text>
+<text x="823" y="1266.0" font-size="10.6" fill="#374151" data-page-node-id="bwOSTMeQgawSLLqUlNecuO">  final_response = {..., requires_confirmation: true}</text>
+<rect x="808" y="1285.0" width="386" height="107.5" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="xKkRY38eAkBaE950BbbXB0"/>
+<rect x="808" y="1285.0" width="3.4" height="107.5" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="uWKbKbgSzU9vPMFKhuSo5u"/>
+<text x="823" y="1306.0" font-size="9.4" fill="#0E7490" font-weight="600" letter-spacing=".3" data-page-node-id="91HeY0Z4YBk8SW55VgNJqD">agent/bridge.py</text>
+<text x="823" y="1323.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="wIAmP8nlnuF3r6609ULCni">bridge 捕获暂停</text>
+<text x="823" y="1339.0" font-size="10.6" fill="#374151" data-page-node-id="YuU5qg7rN2J6fU98glcFES">updates 出现 __interrupt__ → saw_interrupt</text>
+<text x="823" y="1354.5" font-size="10.6" fill="#374151" data-page-node-id="3QXYCt3mD6GBudz98NSptn">aget_state(config) 取 ['jd_interrupt_payload']</text>
+<text x="823" y="1370.0" font-size="10.6" fill="#374151" data-page-node-id="D46pefuMMDflqBSoEjMWE3">yield interrupt{thread_id, payload{artifacts, missing}}</text>
+<text x="823" y="1385.5" font-size="10.6" fill="#374151" data-page-node-id="gRdoFj0HxZDG3eoMLcuKaR">yield final{response:{requires_confirmation:true}}</text>
+<rect x="1242" y="1181.0" width="338" height="76.5" rx="9" fill="#EAF7F0" stroke="#8CCBA6" stroke-width="1.1" data-page-node-id="p9N1LPvliNreUDB4sDC3Kq"/>
+<rect x="1242" y="1181.0" width="3.4" height="76.5" rx="1.7" fill="#047857" opacity=".9" data-page-node-id="Ord3qNJHRv9lvFwMGMVv5I"/>
+<text x="1257" y="1202.0" font-size="9.4" fill="#047857" font-weight="600" letter-spacing=".3" data-page-node-id="8E501t3S5TBniVCw0ES2Oq">app/agent/checkpoint.py</text>
+<text x="1257" y="1219.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="GpKuGOQSKWFm001qY5YH9r">checkpoint 三张表</text>
+<text x="1257" y="1235.0" font-size="10.6" fill="#374151" data-page-node-id="7GUXcZPg5EBfspqBuFxaZT">AsyncPostgresSaver 写入当前 thread 状态</text>
+<text x="1257" y="1250.5" font-size="10.6" fill="#374151" data-page-node-id="HCkGoaft1LIcynLaliruRG">thread_id = conversation_id</text>
+<rect x="40" y="1285.0" width="336" height="92.0" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="Q6nVaECQqYNDk6JTugWCQT"/>
+<rect x="40" y="1285.0" width="3.4" height="92.0" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="Mb2zA2yNLi1SxE1llF4AYE"/>
+<text x="55" y="1306.0" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="s2pZ1TEa9xMbeAzPVvhGtX">HRAgent.vue</text>
+<text x="55" y="1323.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="robOe08TtRutfg16vCdzEz">渲染确认弹窗</text>
+<text x="55" y="1339.0" font-size="10.6" fill="#374151" data-page-node-id="nj8Cvu5R8TGwliAkYBgnhF">consumeAgentStream 识别 interrupt 事件</text>
+<text x="55" y="1354.5" font-size="10.6" fill="#374151" data-page-node-id="wYjRX5uAjGr02zmhfg4QEg">写入 kind='jd_confirm' 的助手消息</text>
+<text x="55" y="1370.0" font-size="10.6" fill="#374151" data-page-node-id="130ggghiqdvacYKM59n4sn">confirmForm 可编辑，missing_fields 标红</text>
+<path d="M 858 1273.0 L 858 1285.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="FtjPSOcdZVUVABVmUUFjC6"/>
+<path d="M 808 1313.0 L 376 1313.0" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" stroke-dasharray="5 4" data-page-node-id="eciWUsb5H8DKPZXSs5EBCH"/>
+<text x="592.0" y="1306.0" font-size="9.4" fill="#0E7490" text-anchor="middle" font-weight="500" data-page-node-id="mbJB5kpJNfYqi6OJvZmHKx">SSE</text>
+<path d="M 1194 1219.25 L 1242 1219.25" fill="none" stroke="#047857" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-store)" stroke-dasharray="3 3" data-page-node-id="Z0U58RzCili84GDz9vBIXL"/>
+<text x="1218.0" y="1212.25" font-size="9.4" fill="#047857" text-anchor="middle" font-weight="500" data-page-node-id="x6YzBwtLx2uHUnhKrBtHbL">落状态</text>
+<line x1="40" y1="1408.5" x2="1540" y2="1408.5" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="h6rXjXh7mbqPCLmm85SCzP"/>
+<rect x="24" y="1424.5" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="iG2o9LKYfdszBUpVu7O0lP"/>
+<circle cx="43" cy="1438.0" r="9" fill="#334155" data-page-node-id="LVjDjanRNEqAotVDXhTknQ"/>
+<text x="43" y="1441.5" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="HVnCr06frJwQk56GllQoVY">5</text>
+<text x="60" y="1442.5" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="dzjS4MP4kqlhrss4XbCD9D">人工确认：前端校验后发起 resume</text>
+<text x="352" y="1442.5" font-size="10.2" fill="#6B7280" data-page-node-id="HeApxbAQTH4VbczfObiQUe">确认值即旧 confirmed_requirements 结构，走独立端点</text>
+<rect x="40" y="1461.5" width="336" height="107.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="JEtZWkIBbb5UVuyZJedSDh"/>
+<rect x="40" y="1461.5" width="3.4" height="107.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="Rp4Sx0kVWjsaNBEChFYXau"/>
+<text x="55" y="1482.5" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="TpLFimXdDuYk1FHZg3m1Bl">HRAgent.vue</text>
+<text x="55" y="1499.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="15hXJa6YphpYfxytWwROGX">confirmAndGenerate()</text>
+<text x="55" y="1515.5" font-size="10.6" fill="#374151" data-page-node-id="F72Xtbm4z5jEJ2DoAqHMjJ">validateConfirmForm()：必填项校验</text>
+<text x="55" y="1531.0" font-size="10.6" fill="#374151" data-page-node-id="lYayRw5NH6CYOFKXF25z5N">markLatestJDConfirmSubmitted()：卡片改为已提交</text>
+<text x="55" y="1546.5" font-size="10.6" fill="#374151" data-page-node-id="OAu6xB2V7shnA4PKwULM7m">persistConversationMessage('已确认招聘信息…')</text>
+<text x="55" y="1562.0" font-size="10.6" fill="#374151" data-page-node-id="nNxVqOVe7xjmTOlNbieO4z">buildConfirmedRequirements()：组装确认值</text>
+<rect x="40" y="1581.0" width="336" height="77.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="AV82O6UxaLQM3Fay0KjKfK"/>
+<rect x="40" y="1581.0" width="3.4" height="77.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="60mwW5SKxGpJkHMNYxltd2"/>
+<text x="55" y="1602.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="zZpfUPfS2nvWhvrW3tzYEK">streamAgent(…, {useResume:true})</text>
+<text x="55" y="1618.0" font-size="10.6" fill="#374151" data-page-node-id="PmCiHrxTjLLNfCFNZuxGeZ">agentApi.graphResume({ thread_id,</text>
+<text x="55" y="1633.5" font-size="10.6" fill="#374151" data-page-node-id="oTuyCGlCloCCRERi8MEyho">  value: confirmed_requirements })</text>
+<rect x="55" y="1639.0" width="157.60000000000002" height="16" rx="8" fill="#FFFFFF" stroke="#8FB6F2" data-page-node-id="iXUXjhBdTSFsQkfhDrZHAp"/>
+<text x="133.8" y="1650.0" font-size="9.2" fill="#1D4ED8" text-anchor="middle" font-family="ui-monospace,Menlo" data-page-node-id="gmpVTlrmm3B0BdCq1HVuLt">POST /agent/graph/resume</text>
+<rect x="424" y="1581.0" width="336" height="92.0" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="Rnu5Nq8VzwPa5NMAfcBDET"/>
+<rect x="424" y="1581.0" width="3.4" height="92.0" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="rCpqggSK2fxYFw7yU8AfFW"/>
+<text x="439" y="1602.0" font-size="9.4" fill="#0E7490" font-weight="600" letter-spacing=".3" data-page-node-id="E069CseBtyBW51gUFpYUjI">endpoints/agent_graph.py</text>
+<text x="439" y="1619.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="Vn3c9ayvPJQoDufyth5rru">resume_via_graph()</text>
+<text x="439" y="1635.0" font-size="10.6" fill="#374151" data-page-node-id="8157QRBLnqwdDLCSbl6TA3">get_checkpointer() 为空 → 降级为普通 chat</text>
+<text x="439" y="1650.5" font-size="10.6" fill="#374151" data-page-node-id="tFiJtfbRHY05LaZOogH3yx">否则 run_stream(resume_value=value)</text>
+<text x="439" y="1666.0" font-size="10.6" fill="#374151" data-page-node-id="1LGKClBycbq7mBDVORfFAE">graph.astream(Command(resume=value), config)</text>
+<rect x="1242" y="1581.0" width="338" height="58.5" rx="9" fill="#EAF7F0" stroke="#8CCBA6" stroke-width="1.1" data-page-node-id="SiRFk7Fj901cNuU0AmPjel"/>
+<rect x="1242" y="1581.0" width="3.4" height="58.5" rx="1.7" fill="#047857" opacity=".9" data-page-node-id="HvlllyfP0GLtOakIke0AVW"/>
+<text x="1257" y="1602.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="sxekhbHKTmbTkl9t3hR7Ml">messages</text>
+<text x="1257" y="1618.0" font-size="10.6" fill="#374151" data-page-node-id="jMCJqNzLJDDEQJkxmYuees">确认轮的用户消息同样落库</text>
+<text x="1257" y="1633.5" font-size="10.6" fill="#374151" data-page-node-id="Gz6vmmiwEbs6DcnDhaXKVO">保证会话历史完整、可回看</text>
+<path d="M 90 1569.0 L 90 1581.0" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="CDARTE6l2S8k9H9MQbmNAJ"/>
+<path d="M 376 1609.0 L 424 1609.0" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="r5RS6yzRhJHu6Z6B5JILQD"/>
+<text x="400.0" y="1602.0" font-size="9.4" fill="#1D4ED8" text-anchor="middle" font-weight="500" data-page-node-id="1AH2sti1ByD5GbuukEu4uf">resume</text>
+<line x1="40" y1="1674.5" x2="1540" y2="1674.5" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="sfWfXagwjzLbhFrcTACpNZ"/>
+<rect x="24" y="1690.5" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="yB0AOB0c2Dg4wE3VtclU98"/>
+<circle cx="43" cy="1704.0" r="9" fill="#334155" data-page-node-id="N572pi2AeMh4FeXYxk37wc"/>
+<text x="43" y="1707.5" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="JlozrhTjO3Ug0AmyTv0Cae">6</text>
+<text x="60" y="1708.5" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="oNMgJFRSNfvJzfGKP0HIBx">恢复执行：jd_confirm 重跑 → 条件边放行</text>
+<text x="352" y="1708.5" font-size="10.2" fill="#6B7280" data-page-node-id="lBCxDVZ4SnQboGEap8JAIM">resume 后节点从头执行，靠 confirmed_requirements 短路</text>
+<rect x="808" y="1727.5" width="386" height="58.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="jKFh4tGGDBFDAx9iv8dRKM"/>
+<rect x="808" y="1727.5" width="3.4" height="58.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="hCrEx45Dm3kmJAXDuwSOMH"/>
+<text x="823" y="1748.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="3lpRVKxvbVOqNIGPTVI14z">jd_confirm 重跑（从头执行）</text>
+<text x="823" y="1764.5" font-size="10.6" fill="#374151" data-page-node-id="A1krxK6enEjj9ZX7J3EPPT">confirmed_requirements 已非空 → 立即 return {}</text>
+<text x="823" y="1780.0" font-size="10.6" fill="#374151" data-page-node-id="EFyGQKAZzrbp5VfHetGo4b">不会再触发 interrupt（拆节点换来的收益）</text>
+<rect x="808" y="1798.0" width="386" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="XrCROU5q92gDJdEFXPNyqW"/>
+<rect x="808" y="1798.0" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="9ADetjTqj8fjdwyJTYGA2x"/>
+<text x="823" y="1819.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="Al6gcpYEDQmGWUePlbYrPx">graph.py</text>
+<text x="823" y="1836.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="tI4SySkKEt4mNQOUkeDFng">_after_jd_confirm(state)</text>
+<text x="823" y="1852.0" font-size="10.6" fill="#374151" data-page-node-id="6dgZb2uFUO9XGnXFXzJvfv">只看 confirmed_requirements 是否非空</text>
+<text x="823" y="1867.5" font-size="10.6" fill="#374151" data-page-node-id="bd65Svj3H6xJuLDL5wUEEP">非空 → 'jd_execute'；否则 → END</text>
+<text x="823" y="1883.0" font-size="10.6" fill="#374151" data-page-node-id="Qveg2yYCWiIZFrwPbd7hLw">不读 final_response（checkpoint 旧值会误判）</text>
+<rect x="808" y="1902.0" width="386" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="Upn0dNcwVWHjKapQORrSqI"/>
+<rect x="808" y="1902.0" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="I1iZ1l1UM7GY2qBJjgApFR"/>
+<text x="823" y="1923.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="OiQzI1cYJnqXFkpFKMTgyQ">nodes/jd.py</text>
+<text x="823" y="1940.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="egoznY9YHv0KwFFlX0qlha">jd_execute(state, config)</text>
+<text x="823" y="1956.0" font-size="10.6" fill="#374151" data-page-node-id="yBNsmA5FCD1pCQY8y8tEvn">streaming=True → _emit_generator(</text>
+<text x="823" y="1971.5" font-size="10.6" fill="#374151" data-page-node-id="G6ibvuT9CJDnHpNTNvsPBV">  service.stream_recruitment_agent(...))</text>
+<text x="823" y="1987.0" font-size="10.6" fill="#374151" data-page-node-id="oENn3k4uUFBm9l5udqKwoo">否则走 _run_recruitment_agent 非流式路径</text>
+<path d="M 858 1786.0 L 858 1798.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="Sh9aHtuL0DLQ166IeA2wsX"/>
+<path d="M 858 1890.0 L 858 1902.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="2dSeiRkGzsfar0eFr5Fakp"/>
+<line x1="40" y1="2010.0" x2="1540" y2="2010.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="X2UdUTFDFfiTWuPzM1S7xL"/>
+<rect x="24" y="2026.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="40dVAQFObAB5Fksy6wXMy7"/>
+<circle cx="43" cy="2039.5" r="9" fill="#334155" data-page-node-id="s1HyK1O2fVWtw6ZvcnZGqL"/>
+<text x="43" y="2043.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="PuZbfvtGWxFNGzDqEz6xI9">7</text>
+<text x="60" y="2044.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="D49gzUu0U4hoIazSc8XSo0">生成链：JD → 保存 → 评分标准 → 保存</text>
+<text x="352" y="2044.0" font-size="10.2" fill="#6B7280" data-page-node-id="HeoaoFxDncmJEIuoYRPIfx">生成走 Dify，保存写远程 HR 服务；本地 PG 不存 JD</text>
+<rect x="808" y="2063.0" width="386" height="76.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="5tdJ2NekEj9AVIRXWGHB0s"/>
+<rect x="808" y="2063.0" width="3.4" height="76.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="PSsptUgUJQX8HkNdrPQwX2"/>
+<text x="823" y="2084.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="Mv0g1oqT2r1UCLoM7wiHK8">agent_service.py</text>
+<text x="823" y="2101.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="9ojRcuxAHQa2Nf4kRtos9C">stream_recruitment_agent()</text>
+<text x="823" y="2117.0" font-size="10.6" fill="#374151" data-page-node-id="Ofz6Ovwfo9akOghL75Xnqj">_normalize_requirements() → 6 个步骤条</text>
+<text x="823" y="2132.5" font-size="10.6" fill="#374151" data-page-node-id="674cVuwEu9R7OshE6dVTY5">yield progress（已确认需求，准备生成）</text>
+<rect x="808" y="2151.5" width="386" height="107.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="WcjGUuomkT8LGgWbeLOBvo"/>
+<rect x="808" y="2151.5" width="3.4" height="107.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="BwdgbdfWUNtGse6rWoNQKY"/>
+<text x="823" y="2172.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="iAOgOmGKlhH328jqY6YLN5">chains/resources.py</text>
+<text x="823" y="2189.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="J3A0n0Z1Q13grUdJFzNTVc">_generate_jd_stream()</text>
+<text x="823" y="2205.5" font-size="10.6" fill="#374151" data-page-node-id="GGZgu5BHvDu6pGdvg2MuGR">dify.call_workflow_stream(workflow_type=1,</text>
+<text x="823" y="2221.0" font-size="10.6" fill="#374151" data-page-node-id="c6T5F00LfqQKsflkb9Fdbx">  query, additional_inputs={position_title, ...})</text>
+<text x="823" y="2236.5" font-size="10.6" fill="#374151" data-page-node-id="WN48abG0tEEDgO0fDyswT8">逐段 yield delta（section='jd'）</text>
+<text x="823" y="2252.0" font-size="10.6" fill="#374151" data-page-node-id="tS09aulX7SbCJBZ5OiuE5B">Dify 失败 → 回退同步 _generate_jd()</text>
+<rect x="1242" y="2151.5" width="338" height="76.5" rx="9" fill="#FFF6EA" stroke="#EFB87E" stroke-width="1.1" data-page-node-id="icYIZVsqprEykhu2nGvl0R"/>
+<rect x="1242" y="2151.5" width="3.4" height="76.5" rx="1.7" fill="#B45309" opacity=".9" data-page-node-id="m7QCm628cYuqvcA6WcsNBZ"/>
+<text x="1257" y="2172.5" font-size="9.4" fill="#B45309" font-weight="600" letter-spacing=".3" data-page-node-id="UJbMxeWVVNBDFtojFJqsrU">DifyService</text>
+<text x="1257" y="2189.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="C0Z2lWYjmQMdZEIqFFOucd">Dify 工作流 type=1</text>
+<text x="1257" y="2205.5" font-size="10.6" fill="#374151" data-page-node-id="loYOr326nFHYTFOdceHG7C">JD 生成（流式 SSE 逐段透传）</text>
+<text x="1257" y="2221.0" font-size="10.6" fill="#374151" data-page-node-id="i3IQasDEBADurPNo6KrFCd">不是本地 LLM</text>
+<rect x="808" y="2271.0" width="386" height="108.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="h3vd3iC8GECgem183Fy3tJ"/>
+<rect x="808" y="2271.0" width="3.4" height="108.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="CBY7P60ssnTP3GJrn45ErN"/>
+<text x="823" y="2292.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="xfNlPc8qQbQQZBKVDz05eT">_save_job_description()</text>
+<text x="823" y="2308.0" font-size="10.6" fill="#374151" data-page-node-id="473tv7Gr20bq9MYhqNvZQ6">JobDescriptionService.create_job_description</text>
+<text x="823" y="2323.5" font-size="10.6" fill="#374151" data-page-node-id="2RoUcfYQH7pLrPfqPJ6LIs">  → remote_service_client.post(</text>
+<text x="823" y="2339.0" font-size="10.6" fill="#374151" data-page-node-id="79PMNFv1Un7Rof4vgvQyBM">      '/job-descriptions/save')</text>
+<text x="823" y="2354.5" font-size="10.6" fill="#374151" data-page-node-id="QzVz8y7roIJxqSG0V8dW58">回填 artifacts.metadata.saved_jd_id</text>
+<rect x="823" y="2360.0" width="175.3" height="16" rx="8" fill="#FFFFFF" stroke="#B5A2EC" data-page-node-id="epNiUK4jks6QKBGGok7AfL"/>
+<text x="910.65" y="2371.0" font-size="9.2" fill="#5B21B6" text-anchor="middle" font-family="ui-monospace,Menlo" data-page-node-id="wvolz3DS3BKFDDC9psULWm">POST /job-descriptions/save</text>
+<rect x="808" y="2391.5" width="386" height="58.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="DfjDNlWLirI4vKg3JNPJID"/>
+<rect x="808" y="2391.5" width="3.4" height="58.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="zXngxNTx5OaLQET7kN9k68"/>
+<text x="823" y="2412.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="cHe4KangnlNzGEo8E8ZXjg">_generate_scoring_criteria_stream()</text>
+<text x="823" y="2428.5" font-size="10.6" fill="#374151" data-page-node-id="1VKDmBhsZKJ8Tpnj4wKbDB">workflow_type=2，query 携带 JD 全文</text>
+<text x="823" y="2444.0" font-size="10.6" fill="#374151" data-page-node-id="3XsCVJUWVjROPqfUlKw6X4">逐段 yield delta（section='scoring_criteria'）</text>
+<rect x="1242" y="2391.5" width="338" height="76.5" rx="9" fill="#FFF6EA" stroke="#EFB87E" stroke-width="1.1" data-page-node-id="GaBTVzRqW3cuBTA6YDvBQG"/>
+<rect x="1242" y="2391.5" width="3.4" height="76.5" rx="1.7" fill="#B45309" opacity=".9" data-page-node-id="jF0asK9krlCJs2wzSE89TM"/>
+<text x="1257" y="2412.5" font-size="9.4" fill="#B45309" font-weight="600" letter-spacing=".3" data-page-node-id="HWZmQqHFrWSKTfo49HQY0c">DifyService</text>
+<text x="1257" y="2429.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="Ctm5XrixSDvDW3rfol5H5P">Dify 工作流 type=2</text>
+<text x="1257" y="2445.5" font-size="10.6" fill="#374151" data-page-node-id="lp6lFh29gj7nakRgKEy4cX">简历评分标准生成（总分 100）</text>
+<text x="1257" y="2461.0" font-size="10.6" fill="#374151" data-page-node-id="c2gHIEbjnnOGHZHIeUQ3wG">技能 / 经验 / 教育 / 加分项 / 淘汰项</text>
+<rect x="808" y="2462.0" width="386" height="108.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="qwWNDGHyKMcDa9bdYdPjPU"/>
+<rect x="808" y="2462.0" width="3.4" height="108.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="Bu3okJY1ES7TLdBL8SaSen"/>
+<text x="823" y="2483.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="9m5uDZh3lbUIDlbQFgKsTx">_save_scoring_criteria()</text>
+<text x="823" y="2499.0" font-size="10.6" fill="#374151" data-page-node-id="DEqd5GSmiAZy6lSTt9fCES">ScoringCriteriaService.save_scoring_criteria</text>
+<text x="823" y="2514.5" font-size="10.6" fill="#374151" data-page-node-id="ID906cC87GlLw1JQ7sFHqC">  → remote_service_client.post(</text>
+<text x="823" y="2530.0" font-size="10.6" fill="#374151" data-page-node-id="58tgq6M93HyygA89DxYhCd">      '/scoring-criteria/save')</text>
+<text x="823" y="2545.5" font-size="10.6" fill="#374151" data-page-node-id="EfpBjDUofhXEXRUbzf05U6">关联 saved_jd_id，回填 saved_criteria_id</text>
+<rect x="823" y="2551.0" width="175.3" height="16" rx="8" fill="#FFFFFF" stroke="#B5A2EC" data-page-node-id="PHjgusNwyGIPHPPCL7y8vu"/>
+<text x="910.65" y="2562.0" font-size="9.2" fill="#5B21B6" text-anchor="middle" font-family="ui-monospace,Menlo" data-page-node-id="d8IMeg0fjK93Tt9ARnMrRl">POST /scoring-criteria/save</text>
+<rect x="808" y="2582.5" width="386" height="74.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="IWnecaDkYmBoYG9NAuWdm5"/>
+<rect x="808" y="2582.5" width="3.4" height="74.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="9ywLWq76f4xbYskKDMtbp3"/>
+<text x="823" y="2603.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="SOU7OISdRoXqj8YRJOLkaG">组装终态 AgentChatResponse</text>
+<text x="823" y="2619.5" font-size="10.6" fill="#374151" data-page-node-id="knUWaxtNflFZX0V4snV0Jv">intent='jd'，route='/recruitment/jd-generator'</text>
+<text x="823" y="2635.0" font-size="10.6" fill="#374151" data-page-node-id="GaZnpD5e3OimR0SjS1NX3X">steps×6，artifacts[requirements / JD / 评分标准]</text>
+<text x="823" y="2650.5" font-size="10.6" fill="#374151" data-page-node-id="NBKNJGoJcfXXtOvU8mkNEb">suggestions['筛选这个 JD 的简历', ...]</text>
+<rect x="1242" y="2277.0" width="338" height="92.0" rx="9" fill="#FFF6EA" stroke="#EFB87E" stroke-width="1.1" data-page-node-id="eURuT20QDCitB8l6ztFLtm"/>
+<rect x="1242" y="2277.0" width="3.4" height="92.0" rx="1.7" fill="#B45309" opacity=".9" data-page-node-id="VRWXC5Bpym180o7UqRmxlp"/>
+<text x="1257" y="2298.0" font-size="9.4" fill="#B45309" font-weight="600" letter-spacing=".3" data-page-node-id="dhHF8y1wHz6uS5NJBjrmf9">remote_service_client</text>
+<text x="1257" y="2315.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="NrzoXX7OU26SNPtLhDVRIO">远程 HR 服务</text>
+<text x="1257" y="2331.0" font-size="10.6" fill="#374151" data-page-node-id="JJXoqLM9FrfCFyZGzL1Dse">HR_SERVICE_HOST:PORT/api/v1</text>
+<text x="1257" y="2346.5" font-size="10.6" fill="#374151" data-page-node-id="MwE89kDn4QRt4oqPnhfKra">X-API-Key 鉴权</text>
+<text x="1257" y="2362.0" font-size="10.6" fill="#374151" data-page-node-id="BhXAsX5OG9fYOIDYx1FYox">JD / 评分标准 / 面试方案的真正落点</text>
+<path d="M 858 2139.5 L 858 2151.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="J4S9nGb8u5Z3Um3GgC2m3T"/>
+<path d="M 1194 2177.5 L 1242 2177.5" fill="none" stroke="#B45309" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-svc)" stroke-dasharray="3 3" data-page-node-id="GJsqWStVOMk2jO8q8wXIcj"/>
+<text x="1218.0" y="2170.5" font-size="9.4" fill="#B45309" text-anchor="middle" font-weight="500" data-page-node-id="HjmxmKJICb4b6ACTjSkFCG">流式</text>
+<path d="M 858 2259.0 L 858 2271.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="EA8gZLZ81DJCQRTEYraLnN"/>
+<path d="M 1194 2301.0 L 1242 2307.0" fill="none" stroke="#047857" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-store)" stroke-dasharray="3 3" data-page-node-id="rOr0et9kRDco0GeR7khqGK"/>
+<text x="1203" y="2307.0" font-size="9.4" fill="#047857" text-anchor="start" font-weight="500" data-page-node-id="z83sTZA53vYQXuGPvBWzEi">保存</text>
+<path d="M 858 2367.5 L 858 2391.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="p6Kan5t2oARhJyqdH4xXjW"/>
+<path d="M 1194 2417.5 L 1242 2417.5" fill="none" stroke="#B45309" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-svc)" stroke-dasharray="3 3" data-page-node-id="Nq4t4YRkKTyShtg6PLWyLv"/>
+<text x="1218.0" y="2410.5" font-size="9.4" fill="#B45309" text-anchor="middle" font-weight="500" data-page-node-id="iM2TREZ6mMfMyeguLl7FQx">流式</text>
+<path d="M 858 2426.0 L 858 2462.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="BXXY9RbcPEw5jiQB4u9Zo3"/>
+<path d="M 1194 2488.0 L 1218 2488.0 L 1218 2369.0 L 1242 2369.0" fill="none" stroke="#047857" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-store)" stroke-dasharray="3 3" data-page-node-id="Fh08JsyEYoH0xjTMrhnaB8"/>
+<path d="M 858 2534.5 L 858 2582.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="JjltAdbdnDCjEIG9syfZ33"/>
+<line x1="40" y1="2668.5" x2="1540" y2="2668.5" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="vioIrFXUYOJcGBU4PUmzzW"/>
+<rect x="24" y="2684.5" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="J7GgxcOH7i6SjKB7vxM8XI"/>
+<circle cx="43" cy="2698.0" r="9" fill="#334155" data-page-node-id="a5TTGZRoW3HuH4zSRwMGE7"/>
+<text x="43" y="2701.5" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="B4pgCfjLEngSKpEasHV7j2">8</text>
+<text x="60" y="2702.5" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="OFqZQcFXJZfBVEvCk72n6G">终态回流：唯一 final → 前端渲染与落库</text>
+<text x="352" y="2702.5" font-size="10.2" fill="#6B7280" data-page-node-id="rCT4254Ydu7JlSd7CsHD4R">节点内的 final 被丢弃，统一从 state 取一次</text>
+<rect x="808" y="2721.5" width="386" height="107.5" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="od11qhn8JOtqQD9QGToClT"/>
+<rect x="808" y="2721.5" width="3.4" height="107.5" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="l9ydoz2zHTN2hoIHSFSTK9"/>
+<text x="823" y="2742.5" font-size="9.4" fill="#0E7490" font-weight="600" letter-spacing=".3" data-page-node-id="CdIhV4oLxjY8nu7olBUgtX">agent/bridge.py</text>
+<text x="823" y="2759.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="93l8fb6q3f2ygTRiWvNyjm">bridge 收尾</text>
+<text x="823" y="2775.5" font-size="10.6" fill="#374151" data-page-node-id="DK5jhm2bb9mfj9ENprekKY">节点 writer 的 custom final → continue 丢弃</text>
+<text x="823" y="2791.0" font-size="10.6" fill="#374151" data-page-node-id="7O9C1cJZnYqkkxzL9C6tRT">流结束 aget_state() 取 values['final_response']</text>
+<text x="823" y="2806.5" font-size="10.6" fill="#374151" data-page-node-id="rANeVl83Ic9dysvzEXfJgW">无 final → 发 error（不静默成功）</text>
+<text x="823" y="2822.0" font-size="10.6" fill="#374151" data-page-node-id="zI1IhrPzXvXGLMqF3cvIPO">yield 唯一 final{response, thread_id}</text>
+<rect x="424" y="2721.5" width="336" height="58.5" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="w9FDGqfFM9HfqKzPmgOm0n"/>
+<rect x="424" y="2721.5" width="3.4" height="58.5" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="FjlmxhcKW5XSbJf7ELHaSV"/>
+<text x="439" y="2742.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="zBi7FY7BRVvYYjzxgzzHsx">_sse_wrapper 收尾</text>
+<text x="439" y="2758.5" font-size="10.6" fill="#374151" data-page-node-id="CX6rTdaE7YoVIiDX5FfkLI">逐帧 data: {...}\n\n 输出</text>
+<text x="439" y="2774.0" font-size="10.6" fill="#374151" data-page-node-id="BJQUSt0IpAo0uIFeOasDvD">结束发 data: [DONE]</text>
+<rect x="40" y="2721.5" width="336" height="107.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="vhlzzwUCzbe7wpkIwwhl7B"/>
+<rect x="40" y="2721.5" width="3.4" height="107.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="LB9p8WyDEyL1QsEjYWh1CZ"/>
+<text x="55" y="2742.5" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="wRNMessyXXxg6fSMRd3nCG">HRAgent.vue</text>
+<text x="55" y="2759.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="Fcu8tY32tvk5rnmCdfvtNp">consumeAgentStream()</text>
+<text x="55" y="2775.5" font-size="10.6" fill="#374151" data-page-node-id="g9ttlE8Xsrb46iIL5QHz6f">delta：拼接并逐字渲染正文（JD → 评分标准）</text>
+<text x="55" y="2791.0" font-size="10.6" fill="#374151" data-page-node-id="7mnZ6bz5dwQEpcTOd7eCmD">final：替换为正式消息，渲染 JD 卡片、</text>
+<text x="55" y="2806.5" font-size="10.6" fill="#374151" data-page-node-id="2xCn3f2ei98tnmGMaHZ4JI">  评分标准卡片与 3 条快捷建议</text>
+<text x="55" y="2822.0" font-size="10.6" fill="#374151" data-page-node-id="FFDzpooCO42bvp8WHpDgE6">persist：助手消息写回 messages</text>
+<path d="M 808 2755.5 L 760 2755.5" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="v0eG5DdwMIjJjWNxYUPZw3"/>
+<path d="M 424 2755.5 L 376 2755.5" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="tjRiyAGcejZwL2lFr9XtSg"/>
+<text x="400.0" y="2748.5" font-size="9.4" fill="#0E7490" text-anchor="middle" font-weight="500" data-page-node-id="oKLCicTtnJkPMB7ajbrb6T">SSE</text>
+<line x1="24" y1="2865.0" x2="1580" y2="2865.0" stroke="#DCE4EF" stroke-width="1" data-page-node-id="qv1nT4F0ms6SR4EqzsNDFu"/>
+<text x="24" y="2891.0" font-size="13" fill="#0F172A" font-weight="700" data-page-node-id="SHytNqunrIWJxUXNUYk0aN">四个关键设计点</text>
+<rect x="24.0" y="2903.0" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="Je16l9YtbBYXDbA3Iw0pQr"/>
+<rect x="24.0" y="2903.0" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="DODj55q3wwiLJnhQuLGIJO"/>
+<text x="40.0" y="2927.0" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="IZsb6pGHv9LfLuvG8tdGCz">为什么拆 prepare / confirm / execute</text>
+<text x="40.0" y="2949.0" font-size="10.4" fill="#374151" data-page-node-id="Le9C7uY1jtAql6Q14QEfnv">interrupt 恢复时节点从头重跑，此前的写入不保证保留。解析若放在 confirm 内，</text>
+<text x="40.0" y="2966.0" font-size="10.4" fill="#374151" data-page-node-id="CeidqV7w9yhhN4h412TDhG">用户每确认一次就重新解析一次，字段可能漂移。所以解析独立成 prepare。</text>
+<rect x="811.0" y="2903.0" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="ioeIp6bmaGWgtq0GUaPgPf"/>
+<rect x="811.0" y="2903.0" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="LUMRJAdtOo1xb0a3OcJj9c"/>
+<text x="827.0" y="2927.0" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="JUMjCO3D2Bwa1OvurAbWUp">为什么用 confirmed_requirements 做判据</text>
+<text x="827.0" y="2949.0" font-size="10.4" fill="#374151" data-page-node-id="ozYWcTGoDRQ09D8g75Bsyx">checkpoint 跨轮保留旧值，若用 final_response 判断是否已确认，会把上一轮的</text>
+<text x="827.0" y="2966.0" font-size="10.4" fill="#374151" data-page-node-id="aGdOnEMjISVSqACGXG7RIS">终态误当成这一轮的确认结果。只看 confirmed_requirements 才是幂等的。</text>
+<rect x="24.0" y="3003.0" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="8SQCMFMJAk598OGnM8v16e"/>
+<rect x="24.0" y="3003.0" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="B0uhUWJMxKb3C2xVEO6bYB"/>
+<text x="40.0" y="3027.0" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="9yi1FNt6SKf5zF5GI2SAfn">为什么节点内的 final 必须丢弃</text>
+<text x="40.0" y="3049.0" font-size="10.4" fill="#374151" data-page-node-id="dLzoFOMNq5acHWBqVp3ruQ">节点可能多次产出 final（子图 + 父图），直接透传会让前端收到两个终态、</text>
+<text x="40.0" y="3066.0" font-size="10.4" fill="#374151" data-page-node-id="nDLNFEzj0D7BmyN67otzQZ">消息重复渲染。统一在流结束后从 state 读一次，保证有且仅有一个。</text>
+<rect x="811.0" y="3003.0" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="XW3cII4pK7xRcKuSkOkIQP"/>
+<rect x="811.0" y="3003.0" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="BnK2f0HrdFERfWQnwD1x3u"/>
+<text x="827.0" y="3027.0" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="cOfnwJcsGo466arJGpsK48">为什么 JD 不在本地库</text>
+<text x="827.0" y="3049.0" font-size="10.4" fill="#374151" data-page-node-id="gsqOVt4IMiFVn7tv0ZXTXG">JD、评分标准、面试方案由独立 HR 服务维护，本地只存会话与简历评估。</text>
+<text x="827.0" y="3066.0" font-size="10.4" fill="#374151" data-page-node-id="KFabCxrzZcgUzHbvrFTsAP">写库失败时 artifacts 的 saved_*_id 为空，前端卡片退化为纯文本。</text>
+<text x="24" y="3117" font-size="9.8" fill="#8A94A6" data-page-node-id="EM8ptJahSO6ZVHUBQ17f7D">代码位置：frontend/src/views/agent/HRAgent.vue · app/api/v1/endpoints/agent_graph.py · app/agent/{graph,bridge,reasoning,state}.py · app/agent/nodes/{jd,routing}.py · app/agent/chains/resources.py · app/services/{agent_service,dify_service,job_description_service}.py</text>
+</svg>
+  </div>
+
+  <h2 id="s1" data-page-node-id="tmDMf5RrG7pFfvk0GgGP4T"><span class="n" data-page-node-id="yoiLJ61yAECifI3ejrLGCH">02</span>这条链路是两次 HTTP 请求</h2>
+  <p data-page-node-id="XHUBLAaIQfWUrxnSDpdcHJ">JD 与其它意图最大的不同：它必须停下来等人确认，所以被拆成两轮。第一轮跑到 <code data-page-node-id="GLIa4tp1L68803w2fdz1da">interrupt</code> 就返回，第二轮由用户点「确认」触发恢复。</p>
+  <table data-page-node-id="fHK2mpiGN4sZ05f41yVNaL">
+    <tr data-page-node-id="PqdPLQY5TumUpbFm2bt42t"><th data-page-node-id="RBHRF4NnQcEXmXDpVthWXv">轮次</th><th data-page-node-id="JPHmY3tgnUNWRxxz3kwGcr">触发</th><th data-page-node-id="Yf3iVm2ios2HbbHzla9hVc">端点</th><th data-page-node-id="fd0SbguduoQRExgFJfbqmD">图内走到</th><th data-page-node-id="uBmW5jSpG5g1PHZYpxXiTJ">返回</th></tr>
+    <tr data-page-node-id="yLH2F6DxiwNDUhAAjWnoPb">
+      <td data-page-node-id="DbNcr9neAWqpRHqy6DxsqS">第一次</td><td data-page-node-id="C01ATjBBZvJGGMU7VJBQJO">聊天框发送</td><td class="mono" data-page-node-id="bJy2fq7glfd4sXgSTUTzFE">POST /agent/graph/chat</td>
+      <td class="mono" data-page-node-id="mI9bh1eCXsvWd4zOLEQYeT">route_intent → jd_prepare → jd_confirm(interrupt)</td>
+      <td data-page-node-id="lulsGOFpYHNMAOjIByhag9"><code data-page-node-id="xVbFLnLBO2LRbMEHdSBADY">interrupt</code> + <code data-page-node-id="dNGk8XWFQ2YS3OXmZ6xlEX">final(requires_confirmation)</code></td>
+    </tr>
+    <tr data-page-node-id="X8GP2N2B3zuTRQh4IGBBbg">
+      <td data-page-node-id="IpJ5h0qHW0TT0tQ30aZGfK">第二次</td><td data-page-node-id="6uKFjUBUAVGAaG1OH4cEvW">确认弹窗提交</td><td class="mono" data-page-node-id="kYJqd6vj9pWERyLAiYzCeL">POST /agent/graph/resume</td>
+      <td class="mono" data-page-node-id="UmbiAsQy5YpR34ypHx2fnm">jd_confirm(重跑) → _after_jd_confirm → jd_execute</td>
+      <td data-page-node-id="77x51qj7FtVCjHOaxHMT7e"><code data-page-node-id="xqvjRha9j90ltMXuQ6Up2t">delta</code> 多条 + 唯一 <code data-page-node-id="Vh4LsHhKlG9a9vBwgKUiv8">final</code></td>
+    </tr>
+  </table>
+  <div class="note" data-page-node-id="nGP9EOntVHbkfEVnS114qI">
+    <b data-page-node-id="bvDVJYZ7ik2FZGsvOXNUb8">关键：</b>两轮共用同一个 <code data-page-node-id="hInGHpBtZeFHEZQQA5TAY3">thread_id</code>（就是 <code data-page-node-id="GNWKXzO6p7PexLmgLj1MDV">conversation_id</code>）。checkpoint 按它存状态，第二轮才能从暂停点接上；换一个 thread_id，图会当成新会话从头跑。
+  </div>
+
+  <h2 id="s2" data-page-node-id="ekrXvSxwZWpjExace2U9Hf"><span class="n" data-page-node-id="yYM3vu4ALKxseSDTuz1PIe">03</span>第一次请求：完整函数调用链</h2>
+  <div class="callchain" data-page-node-id="FfqbhPTzPMuFWcWhWMZHqr"><span class="k" data-page-node-id="ml9GVyQJBbBRzCt7mmcRxQ">runAgent</span>(payload)                          <span class="c" data-page-node-id="dcyfhWIXYSfXKPvE3779GW">// HRAgent.vue:1009</span>
+ ├─ <span class="k" data-page-node-id="xMJZn2k2eKVisKXFm4dJJy">ensureAgentConversation</span>()              <span class="c" data-page-node-id="Fdz4yJFuI4YzFofws2m7SS">// 无会话则 POST /conversations</span>
+ ├─ <span class="k" data-page-node-id="xZARJ5JFrDB9Vr6lBuGamy">persistConversationMessage</span>('user')     <span class="c" data-page-node-id="MoivvHtxXz7u3FFMaFA2eA">// 用户消息先落库</span>
+ └─ <span class="k" data-page-node-id="YbCGGizC0A98yJJ8okrZLb">agentApi.graphChat</span>({message, thread_id})
+     └─ <span class="o" data-page-node-id="Vzr1xZjwikQMiLGPkHxjcg">POST /api/v1/agent/graph/chat</span>
+         └─ <span class="k" data-page-node-id="tRKuYSdjPzHXj2smUlrk4u">chat_via_graph</span>()                <span class="c" data-page-node-id="nPpLETGmnPMFJfXeIaRwvy">// endpoints/agent_graph.py:81</span>
+             ├─ thread_id = request.thread_id or uuid4()
+             └─ <span class="k" data-page-node-id="GTojfRPtYKBXn6r3yEWMZ0">AgentGraphService.run_stream</span>()  <span class="c" data-page-node-id="suX8Z2QE6DjyxZlz8HsD6l">// agent/bridge.py:109</span>
+                 ├─ inputs = {user_message, attachments, agent_plan:None,
+                 │            preset_intent, final_response:None}
+                 └─ <span class="k" data-page-node-id="EpUjSpRg9eVyxjpoY6Svi0">graph.astream</span>(inputs, config,
+                        stream_mode=['updates','custom'], subgraphs=True)
+                     ├─ <span class="g" data-page-node-id="svO3LS2fazHm47kdhNwsPL">route_intent</span>(state, config)        <span class="c" data-page-node-id="0DDcTbJpcQzzhgOQmfeLwF">// nodes/routing.py</span>
+                     │   ├─ <span class="k" data-page-node-id="P6p9wDH7yiy8DVYAcwRL7E">build_conversation_memory</span>()   <span class="c" data-page-node-id="2fvF4tpzjOPkXx5FIyEwLd">// reasoning.py</span>
+                     │   ├─ <span class="k" data-page-node-id="TTJ3izEliJw9kt9f8RQmxA">resolve_intent_and_plan</span>()      <span class="c" data-page-node-id="QZimajcO4BMBmvDIdEIJiW">// 规则 / ReAct</span>
+                     │   └─ <span class="k" data-page-node-id="j5YF6W4fC8bVeVrrrc93ay">_route_for_intent</span>(intent)      <span class="c" data-page-node-id="W5B0BO2oAez4KpL849CdtG">// chains/core.py</span>
+                     ├─ dest_node = 'jd' → <span class="k" data-page-node-id="oZsqOODBdL9U92rvHUFN15">_route_destination</span> → jd_prepare
+                     ├─ <span class="g" data-page-node-id="AI7CuQXj8KMdoRs4CoGVzW">jd_prepare</span>(state, config)           <span class="c" data-page-node-id="L1MentWj3JyQ2hhREFp5bj">// nodes/jd.py</span>
+                     │   ├─ <span class="k" data-page-node-id="KCruNUFg4y5a8NAD7sH6ug">_parse_requirements</span>(msg, conv_id, memory)
+                     │   │   └─ <span class="k" data-page-node-id="ADh4B7IF8iaaMu1j5hj2c0">LLMService.generate_response</span>(prompt)
+                     │   ├─ <span class="k" data-page-node-id="FSKwBIXF2ORfWBCFzaHnop">_safe_json_loads</span> → <span class="k" data-page-node-id="QYBx7kn3npwGqMagCXeWAf">_normalize_requirements</span>
+                     │   └─ <span class="k" data-page-node-id="JAckb8IOCB5PhnrZksx3cU">_missing_required_fields</span>(parsed)
+                     └─ <span class="g" data-page-node-id="Xrlllz9gC0HdhBw0zf7mzK">jd_confirm</span>(state, config)
+                         └─ <span class="k" data-page-node-id="rJHlTaOm7dau9Bxqu8Firt">interrupt</span>(payload)       <span class="c" data-page-node-id="3RRHlbqlABKAJL8vy7Rm4M">// 图在此挂起</span>
+                 ├─ <span class="k" data-page-node-id="QeQUEK21GUOFVVKNRyAtlJ">aget_state</span>(config)               <span class="c" data-page-node-id="UfHIlLav4taZYhTKxVSBzC">// 取 jd_interrupt_payload</span>
+                 ├─ yield <span class="o" data-page-node-id="suqF5HNzOxpm9zbSWRnZI7">interrupt</span>{thread_id, payload}
+                 └─ yield <span class="o" data-page-node-id="FZMZGDUgAF5rk3QdUb8D7a">final</span>{requires_confirmation: true}
+</div>
+
+  <h2 id="s3" data-page-node-id="ZjtMgtnxJbxHgd3BQDaBXd"><span class="n" data-page-node-id="4RFVHVCwh4s7e6sH0sqAh9">04</span>第二次请求：完整函数调用链</h2>
+  <div class="callchain" data-page-node-id="OCT4SQADUmnlhM2bw7peO6"><span class="k" data-page-node-id="RmzickAYHGvlKmKCFVCbnS">confirmAndGenerate</span>()                     <span class="c" data-page-node-id="Zo9mktmYQTuG9cTVS8Xq6M">// HRAgent.vue:1332</span>
+ ├─ <span class="k" data-page-node-id="G7WrKJ8Wi9EbOUCIpUIBCS">validateConfirmForm</span>()                  <span class="c" data-page-node-id="foSCmdBzAX9uL1AYJf4tLa">// 必填校验，缺字段直接拦</span>
+ ├─ <span class="k" data-page-node-id="pFociw4RRXlqWdRe2RJntB">persistConversationMessage</span>('已确认招聘信息，请生成 JD。')
+ ├─ <span class="k" data-page-node-id="TkHp1aNwwk5IPguTVOBojJ">buildConfirmedRequirements</span>()           <span class="c" data-page-node-id="SICkBZ2EzFi4V5wsnONFN7">// 确认值 = 旧 confirmed_requirements</span>
+ └─ <span class="k" data-page-node-id="WVFhHm3ne1HQQ7bijNzbwx">streamAgent</span>(payload, id, {useResume:true})
+     └─ <span class="k" data-page-node-id="j25qAbmMwWnBvdaLf2G5UF">agentApi.graphResume</span>({thread_id, value})
+         └─ <span class="o" data-page-node-id="Kol3C5e58H2rdQDNlCdFnV">POST /api/v1/agent/graph/resume</span>
+             └─ <span class="k" data-page-node-id="q0sb08FtKnnYrJ2oj8OsBj">resume_via_graph</span>()            <span class="c" data-page-node-id="Ebs011GpsbIZrzKl1b0ts4">// endpoints/agent_graph.py:107</span>
+                 └─ <span class="k" data-page-node-id="tT6JTQ85hUnnP3NjC0QKAI">run_stream</span>(resume_value=value)
+                     └─ <span class="k" data-page-node-id="jsLZ4bKuJZmIoCMhXcnz0M">graph.astream</span>(<span class="k" data-page-node-id="uCM0sJSsoDFCRo74B9iXmV">Command</span>(resume=value), config)
+                         ├─ <span class="g" data-page-node-id="VhAy25GzDmBLlZfjEL22Tb">jd_confirm</span>()  <span class="c" data-page-node-id="HQO7V8OkJvkbQSHjVRrPaX">// 节点从头重跑；confirmed 已非空 → return {}</span>
+                         ├─ <span class="k" data-page-node-id="X98rI5iMQ1Z6msuC7lwR19">_after_jd_confirm</span>() → 'jd_execute'
+                         └─ <span class="g" data-page-node-id="XkRhZpmyAqgTT4hoKs36fY">jd_execute</span>()
+                             └─ <span class="k" data-page-node-id="8q2QbLNuJTGCGz0FgoWgJG">stream_recruitment_agent</span>(msg, uid, conv_id, confirmed)
+                                 ├─ <span class="k" data-page-node-id="svAJvttoJzWZctwhMzOVVw">_normalize_requirements</span>()  <span class="c" data-page-node-id="JdgohmsEUDn1AAj0OZ7gLJ">// 6 个步骤条</span>
+                                 ├─ <span class="k" data-page-node-id="Kh7IX3cpITQ7U0O8tNV5e5">_generate_jd_stream</span>()
+                                 │   └─ <span class="k" data-page-node-id="NWC3maEPn6elwL0TgD8Izy">dify.call_workflow_stream</span>(workflow_type=1)
+                                 │       └─ yield <span class="o" data-page-node-id="SqcKSbgluagbFGR77nr5iP">delta</span>(section='jd')
+                                 ├─ <span class="k" data-page-node-id="w20L6nAQ7hk8WhHG5FS0KC">_save_job_description</span>()
+                                 │   └─ <span class="k" data-page-node-id="ChBF425xs9mgkS4JqyqP1g">JobDescriptionService.create_job_description</span>()
+                                 │       └─ <span class="k" data-page-node-id="QF0a8LkXrbPVdtRgNBvP9b">remote_service_client.post</span>('/job-descriptions/save')
+                                 ├─ <span class="k" data-page-node-id="sYvTU43yCp9cbruQbJUmhe">_generate_scoring_criteria_stream</span>()
+                                 │   └─ <span class="k" data-page-node-id="1jXH3GFgnUhZiYbNc8Ooxg">dify.call_workflow_stream</span>(workflow_type=2)
+                                 │       └─ yield <span class="o" data-page-node-id="yFbcdR6FMpaW3Sju8lGCwW">delta</span>(section='scoring_criteria')
+                                 ├─ <span class="k" data-page-node-id="HUdzbs1sSrOfH6DRKRF730">_save_scoring_criteria</span>()
+                                 │   └─ <span class="k" data-page-node-id="3ACpORQK3LkllDUdAY5DQV">remote_service_client.post</span>('/scoring-criteria/save')
+                                 └─ yield <span class="o" data-page-node-id="bg3lDDeaYeYHGegnvtzLX3">final</span>{intent:'jd', steps, artifacts, suggestions}
+                     └─ <span class="k" data-page-node-id="T6bzYqiJaCCatG2iSeAouP">aget_state</span>() → <span class="k" data-page-node-id="zEnVp1DlbafD13QNSd9huS">yield</span> <span class="o" data-page-node-id="4Lu3WuebUQafIxUVY7pcUn">final</span>（唯一一次）
+</div>
+
+  <h2 id="s4" data-page-node-id="2EXD6Gy5gFMSygqb42pjHe"><span class="n" data-page-node-id="kvKL5n8XGda6GyIF4TszTF">05</span>SSE 事件契约</h2>
+  <table data-page-node-id="qpBDgsxX6TMlU503Dlrk3L">
+    <tr data-page-node-id="Sf1u9m2oW16jgLp9hyHzoF"><th data-page-node-id="36oPEEZvLtHcRUpLXRawQ1">事件</th><th data-page-node-id="kvdTdlez44jpbn0A6nN3TQ">产生位置</th><th data-page-node-id="WlP3lugGjA426m4tXgCGwA">前端处理</th></tr>
+    <tr data-page-node-id="aqF0Hl6aHO63wfD6KEMbXY"><td class="mono" data-page-node-id="TXjoKyzk1wkvfzxeWdzGJ4">progress</td><td data-page-node-id="CEFspVoaOiiiQIv4eerx56">bridge 遍历 astream 的 updates</td><td data-page-node-id="TFeU27HXcFtFn5pOHfCqMo">更新步骤条（解析 → 确认 → 生成 → 保存）</td></tr>
+    <tr data-page-node-id="qpGpDKqaoGByl3ed1AjimU"><td class="mono" data-page-node-id="mnCxLIssddAjuHS8AfELnx">delta</td><td data-page-node-id="hIv1lDgemDKRPCkWBbRsj6">节点内 writer 转发 Dify 增量</td><td data-page-node-id="6J0qIpuWDX7dA9pWx9NgdA">按 <code data-page-node-id="vVTdtzuvQSC7H5f6fd6PhL">section</code> 分栏渲染 JD / 评分标准正文</td></tr>
+    <tr data-page-node-id="WsbLIFNjF0KcmSLZvRYcwM"><td class="mono" data-page-node-id="Ovg9xGRttFMxOCZsWccoO3">artifact</td><td data-page-node-id="0A3sjjEcmok9hg1CPLvdzw">阶段产物生成时</td><td data-page-node-id="LU7TfhUaZmvE6nLVVYlXDp">渲染正文卡片（首次为 requirements）</td></tr>
+    <tr data-page-node-id="bo8oGzEzoN6YECAMEkDJRg"><td class="mono" data-page-node-id="YUWjcxbI8WdRLAVi1ohAkS">interrupt</td><td data-page-node-id="lRBrDoBw7psnAAuF3qL8Sj">bridge 检测到 <code data-page-node-id="wJmGVivoeA4OOzTG5omRpi">__interrupt__</code></td><td data-page-node-id="cUNO4jQLpVIgSAUPDiAPYp">弹出确认表单，可编辑缺失字段</td></tr>
+    <tr data-page-node-id="kzWOspPXVcYI25kDPLyMDX"><td class="mono" data-page-node-id="GEMbqR08rlxILAJQnCTVE1">final</td><td data-page-node-id="wDP40GtyA8ukqzOzlPyQ2i">仅由 bridge 在流结束后产出</td><td data-page-node-id="lRdlCP6Wo6q8PVoj7by6KR">替换为正式消息，挂到会话里</td></tr>
+    <tr data-page-node-id="jXBgg7vDMO8QMz0m7wHmBm"><td class="mono" data-page-node-id="yWiQnb8sChS954iTLb8gws">error</td><td data-page-node-id="84RDapTuOzLOydIYFS8xGC">异常或 state 无 final_response</td><td data-page-node-id="f8pSj5wKe3yClPoDYxl5ri">终止渲染并提示</td></tr>
+    <tr data-page-node-id="BEW3BOH9V1JMdcnsGoFCoa"><td class="mono" data-page-node-id="pJ3z1V8SbqzB2YhWE4oHL7">[DONE]</td><td data-page-node-id="lJrbzn9XkPjBdsTIE8HqrT"><code data-page-node-id="yvhAnRarO1P0WbzJs0eNaF">_sse_wrapper</code> 收尾</td><td data-page-node-id="zbHTOeMioJf8of2PYy9RC6">关闭流</td></tr>
+  </table>
+
+  <h2 id="s5" data-page-node-id="4roZdDKN7qHpkxCB3CASr3"><span class="n" data-page-node-id="W2SvHwWRQTqUcGtbHu6YRD">06</span>数据落点</h2>
+  <table data-page-node-id="u23h4BDIrMVzGPuvyg6kI3">
+    <tr data-page-node-id="rDbz7wOUEeSClpKGstn8XL"><th data-page-node-id="EdGT2CCGtwuKH7kgvxDB8P">数据</th><th data-page-node-id="7FKXS4P3eqPa3dDMHbUgO3">落点</th><th data-page-node-id="2bw1ILB82qabBWtmwHFxHY">说明</th></tr>
+    <tr data-page-node-id="DoEcwK359eTGqoHVwL9i7M"><td data-page-node-id="A5yGwcFR04khMf2iiJdjeS">会话 / 消息</td><td data-page-node-id="kjc1dhiD8LKKdG5HF8G5hr">PostgreSQL <code data-page-node-id="yFJ3JLm6Zt5RNOBMbV6zHx">conversations</code>、<code data-page-node-id="0lGvfUvKxowpHiJ84rNbVx">messages</code></td><td data-page-node-id="B8R6BC02Z2xCpKqcmM9Hwm">用户消息在发请求前就写入；助手消息在前端 final 后回写</td></tr>
+    <tr data-page-node-id="GTeaZ8Ap02uKIvwLmpCPON"><td data-page-node-id="GIUGRDemzD57k4nLiFFi05">图状态</td><td data-page-node-id="9lfApwnLykudChfjSK5nug">PostgreSQL checkpoint 三张表</td><td data-page-node-id="3JMN7um3pfqJHrC3KA2clj"><code data-page-node-id="FZBUEXjLKXJMKXnYn7ZQ89">AsyncPostgresSaver</code>，按 <code data-page-node-id="8XzkCAJSlDabHvwKNdag3D">thread_id</code> 存，interrupt 能恢复全靠它</td></tr>
+    <tr data-page-node-id="LM0JLMZGuh1lbrIwazoxxW"><td data-page-node-id="CkkMFvGYEEuFUrA8zKbLXB">JD</td><td data-page-node-id="kUi549XmxZpQfC4PvP8cGN"><b data-page-node-id="gesIdTLyXRvlQ6oOvGPz7Y">远程 HR 服务</b> <code data-page-node-id="x1WvehaaD61KbaODwqPAlC">/job-descriptions/save</code></td><td data-page-node-id="TrTbVhqwlE82ZcIWfQl5pl">本地没有 JD 表；<code data-page-node-id="q4XpqCtO1pAnwqHvhcFW4k">X-API-Key</code> 鉴权</td></tr>
+    <tr data-page-node-id="PTgYrV1MpRcUW3z5L2oD1m"><td data-page-node-id="GQT0idPMfasZTQVERv0T95">评分标准</td><td data-page-node-id="Sj3TN4IR9tBcLEn7GN8ALl"><b data-page-node-id="c2YOCyCaDKAn1aazznVZ56">远程 HR 服务</b> <code data-page-node-id="AVvt3WN28JmgulmpCX19Up">/scoring-criteria/save</code></td><td data-page-node-id="czl2RqcjeOOh7Cw39YZtqj">携带 <code data-page-node-id="CJ7BbpP4freSb7YexaLlBi">job_description_id</code> 关联 JD</td></tr>
+    <tr data-page-node-id="bHDaB75tk2GTUfSiOCcHSQ"><td data-page-node-id="aSdSgI6P2HHqGccHFboQX4">生成正文</td><td data-page-node-id="nv3sFKSPQ9zxHsrd9lGE6N">不落库</td><td data-page-node-id="H8PPKry55ASSApX42QRai8">随 <code data-page-node-id="HZ9sh4i5IHl2Ga1VFMGCpc">artifacts</code> 返回前端，刷新后从远程服务重新拉</td></tr>
+  </table>
+  <div class="note" data-page-node-id="EDizF0RSbJutSLVzHeYSs3">
+    <b data-page-node-id="HYgzCxPVLyxjSYwLL4pb4N">排查提醒：</b>本地库查不到 JD 是正常现象，不要去 <code data-page-node-id="w120CRkC1HX3DaUMBSPAVT">documents</code> 或 <code data-page-node-id="9zfCrrugolddcHUDAiJLog">job_descriptions</code> 找。远程服务不可用时，生成正文仍会返回，只是 <code data-page-node-id="TpmCt2VFLa0XHIPBoFDqT7">saved_jd_id</code> 为空。
+  </div>
+
+  <h2 id="s6" data-page-node-id="x7loV1wpr45VbL3e0klcpt"><span class="n" data-page-node-id="g0zJ3PI7anwDk6wRoxDXWZ">07</span>四个设计点</h2>
+  <div class="grid" data-page-node-id="rlElsCDYLANXdm7kNeglOb">
+    <div class="card" data-page-node-id="zj1xyRRKRoiokEaYlzksCk">
+      <h4 data-page-node-id="c1Ny6BQZBIJBHB9RqKAy6g">为什么拆 prepare / confirm / execute</h4>
+      <p data-page-node-id="ErCCYPULHA5dOLi8iw9PBr">interrupt 恢复时节点从头重跑，此前的写入不保证保留。解析若放在 confirm 内，用户每确认一次就重新解析一次，字段可能漂移。所以解析独立成 prepare。</p>
+    </div>
+    <div class="card" data-page-node-id="dzJJtti8O8HcqOwa12bGE2">
+      <h4 data-page-node-id="4W5WExt1m45vR7Ybe2JwWn">为什么用 confirmed_requirements 做判据</h4>
+      <p data-page-node-id="JIAnm2MYGfLaDmaDmm2Gug">checkpoint 跨轮保留旧值。若用 final_response 判断是否已确认，会把上一轮的终态误当成这一轮的确认结果。只看 confirmed_requirements 才是幂等的。</p>
+    </div>
+    <div class="card" data-page-node-id="nweCDMZJJOxIZJrdE1Pehr">
+      <h4 data-page-node-id="bZRTaRON8WikFpAhAEOavZ">为什么节点内的 final 必须丢弃</h4>
+      <p data-page-node-id="jFEAHlboT2QtlAnjR1n0lH">节点可能多次产出 final（子图 + 父图），直接透传会让前端收到两个终态、消息重复渲染。统一在流结束后从 state 读一次。</p>
+    </div>
+    <div class="card" data-page-node-id="OVhM7Kumplpa1HfHIppXc6">
+      <h4 data-page-node-id="EnVkSvjsBiWZl1I1FvlaBi">为什么 JD 不在本地库</h4>
+      <p data-page-node-id="tCTn8GyNRY7vBWpiKoPTQy">JD、评分标准、面试方案由独立 HR 服务维护，本地只存会话与简历评估。职责边界清楚，但也意味着跨服务排查。</p>
+    </div>
+  </div>
+
+  <h2 id="s7" data-page-node-id="9PTNyoRRrrOl7CMrWlKf6l"><span class="n" data-page-node-id="uYIjKP5MpG9MENUvpLBADd">08</span>排障对照</h2>
+  <table data-page-node-id="bzqW9fmDPiZWgHjL8P9BvA">
+    <tr data-page-node-id="cBoO5qyGOXFH25nrfAQybU"><th data-page-node-id="GL3TXBVI8aXIdCgGQgAjPS">现象</th><th data-page-node-id="F89dlBGGEcfVI8gcwQeuXs">先看哪里</th></tr>
+    <tr data-page-node-id="KQOzAhB7BdChQIyzzMkdfm"><td data-page-node-id="7DGyjPuWxso5s9kyhLhB8D">一直转圈、没有弹确认框</td><td data-page-node-id="zbGzUHYWSweLlOSRapjc7i"><code data-page-node-id="Z4QYPrNh1I4D4QAoR6zoPG">jd_confirm</code> 是否拿到 <code data-page-node-id="6VmLuaiWRN3kG09u3OTTdi">thread_id</code>；没有就走兼容路径，直接返回 <code data-page-node-id="dXielFFiu23tFW3uoUVH2T">requires_confirmation</code></td></tr>
+    <tr data-page-node-id="w2G0iTDicaaHznxN5T6YxH"><td data-page-node-id="kB0BBhPORWzbBPu6T0pJEC">点确认后重新解析、字段变了</td><td data-page-node-id="EsKBI7NyN1DZJwsV0ZyIBD">确认值是否真的传了；<code data-page-node-id="sdkVuN14OXto2qxpeMD8b5">jd_confirm</code> 是否因 <code data-page-node-id="Opaz04aFKio4qyAy1pgTF1">confirmed_requirements</code> 为空而二次 interrupt</td></tr>
+    <tr data-page-node-id="CsUdxFlMZyWuZTi9ff9QGB"><td data-page-node-id="iwSumcNemcb5UC2NemccGe">确认后没有任何输出</td><td data-page-node-id="vjmgPsbigkrcpjfzWn3g9U"><code data-page-node-id="DYsTXee9QzyuQqpMAepKOr">_after_jd_confirm</code> 返回 END（确认值为空），或 <code data-page-node-id="pKhqfynWigVYdvmMOOpb3E">jd_execute</code> 抛错被 SSE 转成 <code data-page-node-id="DGi3P8hOcFvOtSWWuYLhVE">error</code> 帧</td></tr>
+    <tr data-page-node-id="xEYBtLmFxXBVyEffHTU17T"><td data-page-node-id="d58fa3K3KOu3lI5oQHyrpF">正文出来了但 JD 列表没有</td><td data-page-node-id="IxaktxoFkEGwVyeoEiYTzS">远程 <code data-page-node-id="FMdhB1JFBvlKuatdd4Nm8c">/job-descriptions/save</code> 失败，看 <code data-page-node-id="wflWqUWgavddBW4RiIBwqg">remote_service_client</code> 的网络与鉴权</td></tr>
+    <tr data-page-node-id="9UpBDzZ49HbFgthNhEFHX3"><td data-page-node-id="4El7y3zrohJsv71jJ8lC1V">前端收到两遍同样的回复</td><td data-page-node-id="pBcv3Zsk6qSD37V1MGjyOo">bridge 的 final 去重是否被绕过（节点内直接 yield 了 final）</td></tr>
+  </table>
+
+  <footer data-page-node-id="SHhjNHSoqW6hz5Unaj3aAG">
+    代码位置：<code data-page-node-id="0C0hr16UDumBdi87BTcxD4">frontend/src/views/agent/HRAgent.vue</code> · <code data-page-node-id="g3n3Y01C8YuFWlc1WA1Onw">app/api/v1/endpoints/agent_graph.py</code> · <code data-page-node-id="gFHhRJ5o8CTtS3CYd6yHRp">app/agent/{graph,bridge,reasoning}.py</code> · <code data-page-node-id="F1hucz75ytKV8T6LjZn4HE">app/agent/nodes/{jd,routing}.py</code> · <code data-page-node-id="mzugyF6hH9UIPyG1D3aOUR">app/agent/chains/resources.py</code> · <code data-page-node-id="4EUelnww1252MORIEBooom">app/services/{agent_service,dify_service,job_description_service}.py</code>
+  </footer>
+</main>
+</div>
+<script>
+const vp = document.getElementById('vp');
+const img = vp.querySelector('svg');
+function fit(){ img.style.width = '100%'; img.style.maxWidth = '1620px'; }
+function actual(){ img.style.width = '1620px'; }
+const links = [...document.querySelectorAll('nav a')];
+const secs = links.map(a => document.querySelector(a.getAttribute('href')));
+function spy(){
+  const y = window.scrollY + 90;
+  let idx = 0;
+  secs.forEach((s,i)=>{ if(s && s.offsetTop <= y) idx = i; });
+  links.forEach((a,i)=>a.classList.toggle('on', i===idx));
+}
+window.addEventListener('scroll', spy, {passive:true});
+spy();
+</script>
+</body>
+</html>

@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="pU4a1CmjNkqXlqSMdm14hE">
+<head data-page-node-id="RtRfRiyKFkj25faemMlSBc">
+<meta charset="utf-8" data-page-node-id="Aky6ryMmhu5wqqUl6QOU9a">
+<meta name="viewport" content="width=device-width,initial-scale=1" data-page-node-id="PwcQjHrgY8qpTLvocviBpP">
+<title>HR Agent · 邮件发送全链路（SKILL 两段式）</title>
+<style>
+:root{
+  --ink:#1F2937; --body:#374151; --muted:#6B7280; --faint:#8A94A6;
+  --line:#E4E9F2; --line-2:#D6DEE9; --bg:#FFFFFF; --soft:#F7F9FC;
+  --blue:#1D4ED8; --teal:#0E7490; --purple:#5B21B6; --amber:#B45309; --green:#047857;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  font-size:14px;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{display:flex;max-width:1560px;margin:0 auto;padding:0 28px;gap:36px}
+nav{position:sticky;top:0;align-self:flex-start;width:206px;flex:0 0 206px;max-height:100vh;overflow:auto;padding:34px 0 40px}
+nav .brand{font-size:11px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase;margin-bottom:14px}
+nav a{display:block;padding:5px 10px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;font-size:12.8px;line-height:1.5;border-radius:0 5px 5px 0}
+nav a:hover{color:var(--ink);background:var(--soft)}
+nav a.on{color:var(--blue);border-left-color:var(--blue);background:#F2F6FF;font-weight:600}
+main{flex:1;min-width:0;padding:36px 0 80px}
+h1{font-size:26px;line-height:1.35;margin:0 0 8px;color:#0F172A;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13.2px;margin:0 0 26px}
+h2{font-size:17px;color:#0F172A;margin:44px 0 12px;padding-top:14px;border-top:1px solid var(--line);scroll-margin-top:20px}
+h2 .n{color:var(--faint);font-size:12.5px;font-weight:600;margin-right:9px;font-family:ui-monospace,Menlo}
+h3{font-size:13.6px;color:var(--ink);margin:22px 0 8px}
+p{margin:8px 0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.2px;background:#F3F6FA;padding:1px 5px;border-radius:4px;color:#0F3D6E}
+table{border-collapse:collapse;width:100%;margin:12px 0 6px;font-size:12.8px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#F7F9FC;color:var(--ink);font-weight:600;font-size:12.2px;white-space:nowrap}
+td.mono,th.mono{font-family:ui-monospace,Menlo,monospace;font-size:11.8px}
+.viewport{border:1px solid var(--line-2);border-radius:10px;background:#fff;overflow:auto}
+.viewport svg{display:block;width:100%;height:auto;min-width:0}
+.tools{display:flex;gap:8px;align-items:center;margin:12px 0 14px;flex-wrap:wrap}
+.tools button,.tools a{font:inherit;font-size:12.5px;padding:4px 12px;border-radius:7px;border:1px solid var(--line-2);background:#fff;color:#334155;cursor:pointer;text-decoration:none}
+.tools button:hover,.tools a:hover{background:var(--soft)}
+.tools .hint{color:var(--faint);font-size:12px;margin-left:4px}
+.callchain{background:#0F172A;color:#D7E2F0;border-radius:10px;padding:16px 18px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.85;white-space:pre}
+.callchain .c{color:#7C8DA6}
+.callchain .k{color:#93C5FD}
+.callchain .g{color:#86EFAC}
+.callchain .o{color:#FCD34D}
+.note{border:1px solid var(--line);border-left:3px solid var(--amber);background:#FFFCF6;padding:11px 14px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px}
+.note b{color:#92400E}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.card{border:1px solid var(--line);border-radius:9px;padding:13px 15px;background:#FCFDFF}
+.card h4{margin:0 0 6px;font-size:13.2px;color:var(--ink)}
+.card p{margin:0;font-size:12.6px;color:var(--body)}
+footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--line);color:var(--faint);font-size:12px}
+@media(max-width:1080px){nav{display:none}.wrap{padding:0 18px}}
+</style>
+</head>
+<body data-page-node-id="piUmDXDGSAGWBaBWqUIp9N">
+<div class="wrap" data-page-node-id="KtbLc110uSqhLB6rJNmHeD">
+<nav data-page-node-id="ZUSMUwP7IQ4oqmWo9BxsoQ">
+  <div class="brand" data-page-node-id="MZjBWdbw3Itjydtvyca7E0">邮件发送链路</div>
+  <a href="#s0" class="on" data-page-node-id="negnZFL65KboVPrNUmzrZ4">全景流程图</a>
+  <a href="#s1" data-page-node-id="Br5Tpu856ktAvymNxIiKCS">两轮消息</a>
+  <a href="#s2" data-page-node-id="zeMwJG4HqZTOoMkMNMoZUk">第一轮：draft</a>
+  <a href="#s3" data-page-node-id="FT0lDTiryXNllywxcTlSIA">第二轮：send</a>
+  <a href="#s4" data-page-node-id="bFns7kQHhTTmj67vsMEYCn">SKILL 包怎么被加载</a>
+  <a href="#s5" data-page-node-id="teLX2l8oUxNOQw9OIsZtni">数据与配置</a>
+  <a href="#s6" data-page-node-id="GuluSj5rlZSoWTQ9GNQtdx">三条链路对照</a>
+  <a href="#s7" data-page-node-id="oru2YVngJd0ISDhfqNZbIt">排障对照</a>
+</nav>
+<main data-page-node-id="Qq9VoWD7CijfIHb7Sy5XE0">
+  <h1 data-page-node-id="DScIKscuGUlBwitUn3owg7">HR Agent · 邮件发送全链路</h1>
+  <p class="sub" data-page-node-id="FQIQG2ANH6ZqEBiRHPfC4H">输入「给候选人发面试邀约」→ 生成草稿 → 人工确认 → 再发一条消息触发发送。这是 SKILL 插件系统的标准形态：<code data-page-node-id="MtcZCDYnFVeei38x7XEX6w">draft</code> 与 <code data-page-node-id="dtrso5ecVBaJyRN2BkhyVn">send</code> 两段，中间由人把关。</p>
+
+  <h2 id="s0" data-page-node-id="C9qXF9KsDCqEZC3w8qYO1I"><span class="n" data-page-node-id="P8tsOctEwn8GxegCXD9DH4">01</span>全景流程图</h2>
+  <div class="tools" data-page-node-id="rqYfx1QAEvzc7Xkyu1IpD6">
+    <button onclick="fit()" data-page-node-id="xK7fzx0eyHiJDzVMyQtos6">适应宽度</button>
+    <button onclick="actual()" data-page-node-id="i88iQgGiOLk497o1RWvJvk">1:1</button>
+    <a href="email-send-full-flow.png" download data-page-node-id="Ef4qAg45YNrtrCQOnpCiOD">下载 PNG</a>
+    <span class="hint" data-page-node-id="TSeKM4aBaR3VGnxuSvRWNo">图较长，建议先「适应宽度」看结构，再放大读函数名</span>
+  </div>
+  <div class="viewport" id="vp" data-page-node-id="reqTykPPgnkEVYA4wwaN65"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1620 2713" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" data-page-node-id="YaOuZPh8YHF3ez1osr3sTr">
+<defs data-page-node-id="jGdYqNnF4GAlhn0YRHjYhV"><marker id="arw-fe" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="FAnROzHn097cGrwTF1AgQ6"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1D4ED8" opacity=".8" data-page-node-id="IGa1Gb3FcjwYBVhh1B9VGI"/></marker>
+<marker id="arw-api" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="y2XBqBudH4Gffa0uprDEX6"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0E7490" opacity=".8" data-page-node-id="u7VhDjm3yJTWpTCtHRW4kH"/></marker>
+<marker id="arw-graph" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="KDnVUUNBqHJtToPbSos3dF"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5B21B6" opacity=".8" data-page-node-id="EA0xdf0z5MByiNaGPFphxp"/></marker>
+<marker id="arw-svc" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="zIG20dmDDuIHQr6mdzCtrK"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B45309" opacity=".8" data-page-node-id="kgfH1v34x8deah9NBojnIM"/></marker>
+<marker id="arw-store" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="JZudHZN9vm9oxIm99SQIWS"><path d="M 0 0 L 10 5 L 0 10 z" fill="#047857" opacity=".8" data-page-node-id="YpjjrEoQWV5oNP5RM0Pb8U"/></marker>
+<marker id="arw-note" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse" data-page-node-id="4DWWmjd9pL0FWm1EvEii2g"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" opacity=".8" data-page-node-id="IwHevRUMyTABHoWpKbe3Jy"/></marker></defs>
+<rect width="1620" height="2713" fill="#FFFFFF" data-page-node-id="SSGFPmQmGvmvlpfdyUts2I"/>
+<text x="40" y="46" font-size="21" fill="#0F172A" font-weight="700" data-page-node-id="dfu8k2yA8KqUQss1sIv7Tx">HR Agent · 邮件发送全链路（SKILL 两段式：draft → send）</text>
+<text x="40" y="70" font-size="11.4" fill="#6B7280" data-page-node-id="NNpykUOEUA1QLv3EPd8xHh">输入「给候选人发面试邀约」→ 生成草稿 → 人工确认 → 再发一条消息触发发送。没有 interrupt，也没有专用端点，靠 confirmed_requirements 接续</text>
+<rect x="40" y="86" width="13" height="11" rx="3" fill="#EFF6FF" stroke="#8FB6F2" data-page-node-id="8d7PJbsE9FaXDV1Ggbym85"/>
+<text x="59" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="FbwQrVzPte9dJipOntG488">前端 Vue</text>
+<rect x="149.4" y="86" width="13" height="11" rx="3" fill="#ECF7FB" stroke="#89C6DD" data-page-node-id="4oFD7SHhUcpPA8dR6k6Gkv"/>
+<text x="168.4" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="AaRXeJfPWfgPO4fYYvab3i">接入层 / SSE</text>
+<rect x="296.0" y="86" width="13" height="11" rx="3" fill="#F4F0FF" stroke="#B5A2EC" data-page-node-id="vsOsNhf6x96SE2hknNkiuA"/>
+<text x="315.0" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="0Eq6f4etaoDY0GnlTBgEFd">LangGraph 图</text>
+<rect x="467.4" y="86" width="13" height="11" rx="3" fill="#FFF6EA" stroke="#EFB87E" data-page-node-id="BSBxEPJ7DFghZxD0X1U1bS"/>
+<text x="486.4" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="IlsKnoNETWtAdFDkVP3li3">服务 / 外部</text>
+<rect x="589.1999999999999" y="86" width="13" height="11" rx="3" fill="#EAF7F0" stroke="#8CCBA6" data-page-node-id="o195yy6G3VJvFJ6pa3kdOG"/>
+<text x="608.1999999999999" y="95.5" font-size="10.2" fill="#374151" data-page-node-id="khNwsagacgCWeIMjiITAgO">数据 / 配置</text>
+<rect x="24" y="126" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="ClX3LixiK3Einvs9ME2oeo"/>
+<circle cx="43" cy="139.5" r="9" fill="#334155" data-page-node-id="9HXBRUgIaArTLxvRV7Vtdf"/>
+<text x="43" y="143" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="U8GBELMHlpovhsAHHGgrRf">1</text>
+<text x="60" y="144" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="fB8KA3SEg8xFAmUzT74EZ2">输入「发邮件」：意图命中，目标是 skill_draft</text>
+<text x="352" y="144" font-size="10.2" fill="#6B7280" data-page-node-id="aglYECPAtCm9jGfTv6rq4C">主图没有 email_notification 节点，skill 意图统一进两段式</text>
+<rect x="40" y="163" width="336" height="76.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="P5lG8tfM1xgKKdYsD2uhmV"/>
+<rect x="40" y="163" width="3.4" height="76.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="2knBxf23v0wbuCRaJQS3GD"/>
+<text x="55" y="184" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="eJQXuxOFfFf364w0UgWNUv">HRAgent.vue</text>
+<text x="55" y="201" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="x6He9cBCsBxEvFHfU3Qnh7">发送消息</text>
+<text x="55" y="217" font-size="10.6" fill="#374151" data-page-node-id="91CXC7rmjIgTU3w91vCPAR">「给张三发面试邀约，邮箱 zs@x.com」</text>
+<text x="55" y="232.5" font-size="10.6" fill="#374151" data-page-node-id="opWVWZzddkxQ6W1Pg6qnSc">→ runAgent → graphChat</text>
+<rect x="424" y="163" width="336" height="76.5" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="4wn5Km5elueIiUEoSnZUuu"/>
+<rect x="424" y="163" width="3.4" height="76.5" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="VdWCfdJEMEhmjBypFqzySo"/>
+<text x="439" y="184" font-size="9.4" fill="#0E7490" font-weight="600" letter-spacing=".3" data-page-node-id="TQHZxc9RhaOhBDhSnYA8Nu">endpoints/agent_graph.py</text>
+<text x="439" y="201" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="1mAxcWknp7TfEha8kTuKtX">chat_via_graph()</text>
+<text x="439" y="217" font-size="10.6" fill="#374151" data-page-node-id="zykhYuIszlq7GuronfQxtp">thread_id = conversation_id or uuid4()</text>
+<text x="439" y="232.5" font-size="10.6" fill="#374151" data-page-node-id="tVHjP89XKeV1IebYs9cczp">AgentService + AgentGraphService</text>
+<rect x="808" y="163" width="386" height="92.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="on2TDKf093v2k2Sb0luyIG"/>
+<rect x="808" y="163" width="3.4" height="92.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="ilGt98iDiJHfKfHBBUlG2D"/>
+<text x="823" y="184" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="Wfu8HgmY13aMtHkE1kYWXC">agent/reasoning.py</text>
+<text x="823" y="201" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="QRBZM0VyZGZwS3c1o0gL1h">route_intent → 规则命中</text>
+<text x="823" y="217" font-size="10.6" fill="#374151" data-page-node-id="ac6yskjcSfZrkBsjcHBial">classify_intent_fast 命中「邮件通知 / 发邮件」</text>
+<text x="823" y="232.5" font-size="10.6" fill="#374151" data-page-node-id="3GjmLSAEUdaOpEoNVObuy8">→ intent = email_notification</text>
+<text x="823" y="248.0" font-size="10.6" fill="#374151" data-page-node-id="QfTviqGzKOOFXqWW5Hnt4y">registry 校验通过，source='rule_intent'</text>
+<rect x="808" y="267.0" width="386" height="74.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="w1U5ctNCrFBAGFClAL6SbO"/>
+<rect x="808" y="267.0" width="3.4" height="74.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="6KokHs1zMt4aw8eJmaDRhA"/>
+<text x="823" y="288.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="yLoaKldNSzAxRwMVuwqjJR">dest_node 的二次判断</text>
+<text x="823" y="304.0" font-size="10.6" fill="#374151" data-page-node-id="cEvr73qFFsTMXRgcR4tvHj">intent in skill_dispatcher.bundles ?</text>
+<text x="823" y="319.5" font-size="10.6" fill="#374151" data-page-node-id="AZLGFVvtM6fzK45DgU6VwU">  → 'skill_draft'（不是 email_notification）</text>
+<text x="823" y="335.0" font-size="10.6" fill="#374151" data-page-node-id="m5MD2Fewccoj4KFweJ41jU">因为主图只挂了 skill_draft / skill_send 两个节点</text>
+<path d="M 376 197 L 424 197" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="99IsFMvBI9YlfKpkvgtvy2"/>
+<path d="M 458 239.5 L 458 251.5" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="4Z9ZdbQQHoLXfYJhIMsDgW"/>
+<path d="M 760 193 L 808 193" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="WNHU0vgfzNf7f5YMCcrnCJ"/>
+<path d="M 858 255.0 L 858 267.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="ctPq0rBOzwXm2WjHO68hFC"/>
+<line x1="40" y1="357.0" x2="1540" y2="357.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="lSwBZpE8IxXmZ3PZz3YtSu"/>
+<rect x="24" y="373.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="rJ7E5VJmM03shxw1d7JEmG"/>
+<circle cx="43" cy="386.5" r="9" fill="#334155" data-page-node-id="eZn3ctGFRLno3pHABQACrU"/>
+<text x="43" y="390.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="BNw82cHEXyFUCOXbYq1LNw">2</text>
+<text x="60" y="391.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="j8na9QKkP2tI7bYRo4KbCF">skill_draft：读 SKILL.md，流式写草稿</text>
+<text x="352" y="391.0" font-size="10.2" fill="#6B7280" data-page-node-id="3ozKdaCOuOnZ9SCxTPaI5k">LLM 直出；失败时退回 skill 脚本模板</text>
+<rect x="808" y="410.0" width="386" height="76.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="yGHkdtUALGxK6OZBhHy2ME"/>
+<rect x="808" y="410.0" width="3.4" height="76.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="4yfAjUH9UNl4xthokTNXmV"/>
+<text x="823" y="431.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="oVkOKy08c1Gac3PFVXtBUL">nodes/skill.py</text>
+<text x="823" y="448.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="GyTXSTbgFupbUzh8I1NAWA">skill_draft_node()</text>
+<text x="823" y="464.0" font-size="10.6" fill="#374151" data-page-node-id="oEJcDhteb5kD1NPRGXRX4I">confirmed_requirements 非空 → 直接 return {}（确认轮）</text>
+<text x="823" y="479.5" font-size="10.6" fill="#374151" data-page-node-id="Mf0ReStM4VkZNIDkxaQLJ2">streaming → _stream_skill_draft_response(...)</text>
+<rect x="808" y="498.5" width="386" height="123.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="WPpAxt1gbjFQFrMvI2BAkb"/>
+<rect x="808" y="498.5" width="3.4" height="123.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="NoKB3LAoBbPmX0dftAqfcu"/>
+<text x="823" y="519.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="adVnQxRMVVSylAhi9xzk3g">chains/core.py</text>
+<text x="823" y="536.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="MvGD2PZL8AZfxHNAMrG8u0">_stream_skill_draft_response()</text>
+<text x="823" y="552.5" font-size="10.6" fill="#374151" data-page-node-id="u5YFopDlU4oF5uuSNvHMux">phase = bundle.get_phase('draft')</text>
+<text x="823" y="568.0" font-size="10.6" fill="#374151" data-page-node-id="edaKkx3lL8iRWGM19NklXQ">skill_markdown = phase.load_skill_instructions()</text>
+<text x="823" y="583.5" font-size="10.6" fill="#374151" data-page-node-id="OPQX8bLumbW44LzTo1nzsg">prompt = _build_skill_email_draft_prompt(...)</text>
+<text x="823" y="599.0" font-size="10.6" fill="#374151" data-page-node-id="qdrVCCxLVbGUHRd8VqTisk">llm.stream_response(prompt) → 逐段 yield delta</text>
+<text x="823" y="614.5" font-size="10.6" fill="#374151" data-page-node-id="YhBXQuqYkSCJAEaXbIgyaE">异常 → phase.run(draft) 模板兜底</text>
+<rect x="1242" y="414.0" width="338" height="107.5" rx="9" fill="#EAF7F0" stroke="#8CCBA6" stroke-width="1.1" data-page-node-id="ceHk2lsaTfZyzKzvHkfjIn"/>
+<rect x="1242" y="414.0" width="3.4" height="107.5" rx="1.7" fill="#047857" opacity=".9" data-page-node-id="7xxidxVJETflCWBLOZf9yg"/>
+<text x="1257" y="435.0" font-size="9.4" fill="#047857" font-weight="600" letter-spacing=".3" data-page-node-id="XR39JQhJnbY9lZ8x9iKTwI">可插拔</text>
+<text x="1257" y="452.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="UrFi17vqEm2mS5DO3cqzNg">skill 包：backend/skills/hr-agent-email/</text>
+<text x="1257" y="468.0" font-size="10.6" fill="#374151" data-page-node-id="Sl16GTjtNWi3ljDElLCltC">skill.json：intent / phases / confirmation_action</text>
+<text x="1257" y="483.5" font-size="10.6" fill="#374151" data-page-node-id="oRILPdVaojSpW02Pey3RZt">SKILL.md：给模型的工作流说明（100 行）</text>
+<text x="1257" y="499.0" font-size="10.6" fill="#374151" data-page-node-id="bcoVzOumL6nypVYBGhPckJ">scripts/email_workflow.py：draft / send 两个函数</text>
+<text x="1257" y="514.5" font-size="10.6" fill="#374151" data-page-node-id="n7ENvHwfO5BWHXH8CnvzFF">config.txt：SMTP 发件账号</text>
+<path d="M 858 486.5 L 858 498.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="eA1ZM61770OVRSB8pEyBgk"/>
+<path d="M 1194 526.5 L 1242 454.0" fill="none" stroke="#047857" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-store)" stroke-dasharray="3 3" data-page-node-id="qgPIG9pTxb5rCZL1CJMzn5"/>
+<text x="1203" y="493.25" font-size="9.4" fill="#047857" text-anchor="start" font-weight="500" data-page-node-id="8xRZGakNh0k22mnYaxkRM3">读说明</text>
+<line x1="40" y1="637.5" x2="1540" y2="637.5" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="D3Af9iWC1KIBkbYDkczphl"/>
+<rect x="24" y="653.5" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="b6xvOhTy5FB0waCJfnSpSU"/>
+<circle cx="43" cy="667.0" r="9" fill="#334155" data-page-node-id="E6CIeSE0mINQ5xhzjr6nQG"/>
+<text x="43" y="670.5" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="aoZClu8plFYPaqgOGlLHG8">3</text>
+<text x="60" y="671.5" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="ysnp4cK91az9AMJOkqXRAG">结构化发送请求：正则提取收件人与主题</text>
+<text x="352" y="671.5" font-size="10.2" fill="#6B7280" data-page-node-id="qBO2GSwvojW4I7yDjlqwT5">草稿正文归正文，发送参数另存一份，前端只改参数</text>
+<rect x="808" y="690.5" width="386" height="58.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="HzufabvzOOEMw547HauUtw"/>
+<rect x="808" y="690.5" width="3.4" height="58.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="vza0hufbhFHknIk8SOR1kt"/>
+<text x="823" y="711.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="aeE7HrvT0AEWjE8H0aiFCW">_handle_skill_intent(带 __draft_text)</text>
+<text x="823" y="727.5" font-size="10.6" fill="#374151" data-page-node-id="BtZN0I3JPC2aES2tzIMJc5">resolve_phase(confirmed) → 无 action → 'draft'</text>
+<text x="823" y="743.0" font-size="10.6" fill="#374151" data-page-node-id="PAak8HUTF9Y4HGEFOYENkr">phase.run({message, draft_text, ...})</text>
+<rect x="808" y="761.0" width="386" height="107.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="xQsdVq7IuB1GMv1weY3qPj"/>
+<rect x="808" y="761.0" width="3.4" height="107.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="Dbwk1GtFzVt1Tr1PrBWgHU"/>
+<text x="823" y="782.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="yuYC7ChxCeuIoPMI0Cwrza">email_workflow.py</text>
+<text x="823" y="799.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="v4k1WdvqfTB9a6032paVO4">_build_send_request()</text>
+<text x="823" y="815.0" font-size="10.6" fill="#374151" data-page-node-id="kHxtLLm1TmTnPC5VVu8QPa">recipient_email ← 正则从用户原文提取</text>
+<text x="823" y="830.5" font-size="10.6" fill="#374151" data-page-node-id="D2ZA0Ga2CHeyQeOH63DZH1">subject ← 草稿首行「主题：」之后</text>
+<text x="823" y="846.0" font-size="10.6" fill="#374151" data-page-node-id="eNVqXHgqjLgti3XP2NfyCx">body ← 主题行之后的全部内容</text>
+<text x="823" y="861.5" font-size="10.6" fill="#374151" data-page-node-id="gGbLJNamkMm329gehYaKCY">缺失收件人 → missing_fields=['recipient_email']</text>
+<rect x="808" y="880.5" width="386" height="89.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="EUTcwmt9FJWF5oiIOWUdf1"/>
+<rect x="808" y="880.5" width="3.4" height="89.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="umiBkZjm9jkYADNji53YIc"/>
+<text x="823" y="901.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="dphkGngHaZogCjnarj4wQj">返回两个 artifact</text>
+<text x="823" y="917.5" font-size="10.6" fill="#374151" data-page-node-id="eP1LeMApDpQypQ3EcUaE3S">email_draft：草稿正文（可直接展示）</text>
+<text x="823" y="933.0" font-size="10.6" fill="#374151" data-page-node-id="p83FUs5aPLWlKlQPG2HHRi">email_send_request：{action:'send_email', recipient, subject,</text>
+<text x="823" y="948.5" font-size="10.6" fill="#374151" data-page-node-id="ZPhLvNEGrXxyNCpMBp1KNP">body}</text>
+<text x="823" y="964.0" font-size="10.6" fill="#374151" data-page-node-id="70BKvl7RQNJP7rgLEmn1CK">requires_confirmation = True</text>
+<rect x="424" y="702.5" width="336" height="58.5" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="7ICZQCEepPJPIF0AuAiewT"/>
+<rect x="424" y="702.5" width="3.4" height="58.5" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="DxeSxOzbrULPV6HqBmSIwt"/>
+<text x="439" y="723.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="U8iJbz5h00DrmlKniWombj">_respond → final → SSE</text>
+<text x="439" y="739.5" font-size="10.6" fill="#374151" data-page-node-id="QcAK4FnaCtEJ0DQyLWdj2W">bridge 取 state.final_response</text>
+<text x="439" y="755.0" font-size="10.6" fill="#374151" data-page-node-id="XU5mhaCxtIUw56zFSSyGT8">前端收到 final + artifacts</text>
+<path d="M 858 749.0 L 858 761.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="sFes1cD57yn6Km97gXF8xD"/>
+<path d="M 858 868.5 L 858 880.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="2WzRWruCuNw8sRskU3GPXF"/>
+<path d="M 808 730.5 L 760 730.5" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="hVGBH0RQkXy068jnEAihyX"/>
+<text x="784.0" y="723.5" font-size="9.4" fill="#0E7490" text-anchor="middle" font-weight="500" data-page-node-id="E1qeOEV4hpnvZTHRWXFDQ8">final</text>
+<line x1="40" y1="986.0" x2="1540" y2="986.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="Ypj82iNQkBdZKXFd5jODc0"/>
+<rect x="24" y="1002.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="qZmZUEsXuse7LgbIeYwPQZ"/>
+<circle cx="43" cy="1015.5" r="9" fill="#334155" data-page-node-id="6dig3ppDGumwJcHwv93fM0"/>
+<text x="43" y="1019.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="DAuJQJDZyMe0Rz561Jcixk">4</text>
+<text x="60" y="1020.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="qGH5vJ4rsFQE5pOf1i5gZa">前端渲染确认面板（可编辑）</text>
+<text x="352" y="1020.0" font-size="10.2" fill="#6B7280" data-page-node-id="5BeBkcxxpStmoCsfBmwDoU">kind='email_confirm'，三项都可改，改完才发</text>
+<rect x="40" y="1039.0" width="336" height="107.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="8sfyMX6ciMiLCVIdxsbPKv"/>
+<rect x="40" y="1039.0" width="3.4" height="107.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="EryDTdx1xwv74TodFKUReL"/>
+<text x="55" y="1060.0" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="AveskjKxAidkztqM4TzAtL">HRAgent.vue</text>
+<text x="55" y="1077.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="gc0fdxy1X7RgRlpDQdlQIm">resolveAssistantKind()</text>
+<text x="55" y="1093.0" font-size="10.6" fill="#374151" data-page-node-id="HJmZE9keRE4lWFpxsPoKU9">intent=email_notification</text>
+<text x="55" y="1108.5" font-size="10.6" fill="#374151" data-page-node-id="ponXO3TKS1OUEqIIhfMJZu">  + requires_confirmation</text>
+<text x="55" y="1124.0" font-size="10.6" fill="#374151" data-page-node-id="IB6R03oEIQbisYnQBlsSZz">  + artifact email_send_request</text>
+<text x="55" y="1139.5" font-size="10.6" fill="#374151" data-page-node-id="nxXOqjLEb90akREXhM4OmU">→ kind = 'email_confirm'</text>
+<rect x="40" y="1158.5" width="336" height="58.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="ef5YHDvD3vOL8IP2jvnZbb"/>
+<rect x="40" y="1158.5" width="3.4" height="58.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="BFbh9HGDfNMOtCvdh4tQfQ"/>
+<text x="55" y="1179.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="MGZDGwKKITdTSNHHHplgXy">确认面板</text>
+<text x="55" y="1195.5" font-size="10.6" fill="#374151" data-page-node-id="2Qe0wOHV9CwSU8L1GAy1M3">收件人 / 主题 / 正文 三个输入框</text>
+<text x="55" y="1211.0" font-size="10.6" fill="#374151" data-page-node-id="2WbmFdDUaQvZufzDZxtugH">预填 email_send_request 的内容</text>
+<rect x="1242" y="1045.0" width="338" height="92.0" rx="9" fill="#FBFCFE" stroke="#D5DEEA" stroke-width="1.1" data-page-node-id="mbq6C5QABPQmblmeTzPQgH"/>
+<rect x="1242" y="1045.0" width="3.4" height="92.0" rx="1.7" fill="#475569" opacity=".9" data-page-node-id="UeZ8uq7tHCW2rGJELXtKjF"/>
+<text x="1257" y="1066.0" font-size="9.4" fill="#475569" font-weight="600" letter-spacing=".3" data-page-node-id="VMwar3DHmRefNh9AICyIvD">设计取舍</text>
+<text x="1257" y="1083.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="bMEIDbpn5pFoOc80Pev3rX">为什么不用 interrupt</text>
+<text x="1257" y="1099.0" font-size="10.6" fill="#374151" data-page-node-id="KvgG1GTvjat5TF7tVPzGn9">前端本来就要渲染表单、改字段</text>
+<text x="1257" y="1114.5" font-size="10.6" fill="#374151" data-page-node-id="too4Fs71LKCeMegBJ0huKp">再发一条消息，语义等价且前端零改动</text>
+<text x="1257" y="1130.0" font-size="10.6" fill="#374151" data-page-node-id="rL5scWBWc6WP02kkoeRYFN">代价：确认轮会多走一次完整路由</text>
+<path d="M 90 1146.5 L 90 1158.5" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="JfSt84jVPbobEKoC0lKGqo"/>
+<line x1="40" y1="1233.0" x2="1540" y2="1233.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="sBNkTZmW4ioCYjAH9cC5D0"/>
+<rect x="24" y="1249.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="cE57sc1FfxFs5dNGqFEMNt"/>
+<circle cx="43" cy="1262.5" r="9" fill="#334155" data-page-node-id="QeQofCdNJersXxPf7ZBQRZ"/>
+<text x="43" y="1266.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="Cyj2rbeZ5MvFEJA3sUph3r">5</text>
+<text x="60" y="1267.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="UGi8w5VPcSNlCZuiWF2HEv">确认提交：再发一条 graphChat</text>
+<text x="352" y="1267.0" font-size="10.2" fill="#6B7280" data-page-node-id="LvEBQht3z9Hz7vShQIGWYy">不是 resume，也不是专用端点</text>
+<rect x="40" y="1286.0" width="336" height="92.0" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="O55Rq5MUHLQh6DGWv5x2sA"/>
+<rect x="40" y="1286.0" width="3.4" height="92.0" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="XOTxGbuKT0aMCGhnUbFgED"/>
+<text x="55" y="1307.0" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="xhix4mTWg4kGK3aGRnvs6G">HRAgent.vue</text>
+<text x="55" y="1324.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="4nWwsPFBBSEB7uHDeEsjuC">confirmAndSendEmail()</text>
+<text x="55" y="1340.0" font-size="10.6" fill="#374151" data-page-node-id="OmQiY3vOPD0tDa8UrBsLto">validateEmailConfirmForm()：三项必填</text>
+<text x="55" y="1355.5" font-size="10.6" fill="#374151" data-page-node-id="eLkm6IhQftw2FprPu7gfUh">persistConversationMessage('已确认邮件内容…')</text>
+<text x="55" y="1371.0" font-size="10.6" fill="#374151" data-page-node-id="mJayBRO1szrm24oOOeenv1">markLatestEmailConfirmSubmitted()</text>
+<rect x="40" y="1390.0" width="336" height="93.0" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="XoFph2XjWRfyG1dnlz5Btq"/>
+<rect x="40" y="1390.0" width="3.4" height="93.0" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="nyG9YK8jMdZsvVcRLTBHaV"/>
+<text x="55" y="1411.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="S1VxBVXGjm86GOYkjwDD0k">runAgent({ confirmed_requirements })</text>
+<text x="55" y="1427.0" font-size="10.6" fill="#374151" data-page-node-id="sDtH01NvNRAAbObLofSlzG">buildConfirmedEmailRequest()</text>
+<text x="55" y="1442.5" font-size="10.6" fill="#374151" data-page-node-id="uEaTD8QVv3n68fVTSI8ITs">  → {action:'send_email', recipient, subject,</text>
+<text x="55" y="1458.0" font-size="10.6" fill="#374151" data-page-node-id="j68raMBL3pJw0LFEqTkN1R">     body, draft_text}</text>
+<rect x="55" y="1463.5" width="145.8" height="16" rx="8" fill="#FFFFFF" stroke="#8FB6F2" data-page-node-id="zOfA4CJI4qipYQclOvM17J"/>
+<text x="127.9" y="1474.5" font-size="9.2" fill="#1D4ED8" text-anchor="middle" font-family="ui-monospace,Menlo" data-page-node-id="7OlDUmGqkwLrjAJrQwhRUx">POST /agent/graph/chat</text>
+<rect x="424" y="1298.0" width="336" height="58.5" rx="9" fill="#ECF7FB" stroke="#89C6DD" stroke-width="1.1" data-page-node-id="Ks65DYqIVx25YvGK3n9pHj"/>
+<rect x="424" y="1298.0" width="3.4" height="58.5" rx="1.7" fill="#0E7490" opacity=".9" data-page-node-id="uDQT9r4RfNqWtEowEhg42J"/>
+<text x="439" y="1319.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="D1IYBU7Jx6hKNzXTKJgkDt">chat_via_graph → run_stream</text>
+<text x="439" y="1335.0" font-size="10.6" fill="#374151" data-page-node-id="WjUBD5zHLEWzLBkVCUAaI0">inputs.confirmed_requirements 有值</text>
+<text x="439" y="1350.5" font-size="10.6" fill="#374151" data-page-node-id="cSVg4jaoCqwC47C8YJANnJ">其余 channel 照样清零后进图</text>
+<rect x="1242" y="1298.0" width="338" height="43.0" rx="9" fill="#EAF7F0" stroke="#8CCBA6" stroke-width="1.1" data-page-node-id="apLMwT5S1zJ3AIVcOHUq7W"/>
+<rect x="1242" y="1298.0" width="3.4" height="43.0" rx="1.7" fill="#047857" opacity=".9" data-page-node-id="lIZqgeaO9mEcouaEFC1TXC"/>
+<text x="1257" y="1319.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="MsBfWmSiFqPNjb2nzBoPBk">messages</text>
+<text x="1257" y="1335.0" font-size="10.6" fill="#374151" data-page-node-id="fRlIK6VkQWETJZmGrupQ8i">用户确认动作也落库</text>
+<path d="M 90 1378.0 L 90 1390.0" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="EtyrG0FzewIoMhfBU4pajT"/>
+<path d="M 376 1408.0 L 424 1408.0" fill="none" stroke="#1D4ED8" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-fe)" data-page-node-id="Fyd14nKXplJQJ4ebSltrFl"/>
+<text x="400.0" y="1401.0" font-size="9.4" fill="#1D4ED8" text-anchor="middle" font-weight="500" data-page-node-id="6s41gy721BG7po0eA7pJBd">JSON</text>
+<path d="M 760 1326.0 L 1242 1324.0" fill="none" stroke="#047857" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-store)" stroke-dasharray="3 3" data-page-node-id="B3bR0jT1kdwOi05A3N1I23"/>
+<text x="769" y="1328.0" font-size="9.4" fill="#047857" text-anchor="start" font-weight="500" data-page-node-id="JGawpZScD6TrC33eNjlmtD">落库</text>
+<line x1="40" y1="1499.0" x2="1540" y2="1499.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="I087hsvkPEt9K3CkOBlyYi"/>
+<rect x="24" y="1515.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="IAcuCtErDyXo8ZSRavyxYC"/>
+<circle cx="43" cy="1528.5" r="9" fill="#334155" data-page-node-id="z7BPYIvEAG7aO6QsO2OnGz"/>
+<text x="43" y="1532.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="ouwZKoInZWU0n6rYGo9nCS">6</text>
+<text x="60" y="1533.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="KBuxQbiIQJshgb8omwpJO3">确认轮的路由：靠 action 反查 skill</text>
+<text x="352" y="1533.0" font-size="10.2" fill="#6B7280" data-page-node-id="RdyC4gpcXzXWx1qt2uxRFS">source='confirmed_skill_action'，跳过规则与 ReAct</text>
+<rect x="808" y="1552.0" width="386" height="107.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="8luojJe0YtUsIldDBbhxbw"/>
+<rect x="808" y="1552.0" width="3.4" height="107.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="RhSEkqGXF68HVcMyTa8o3B"/>
+<text x="823" y="1573.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="AbhqNWwFQR5ZEfNSHHXiOs">reasoning.py:58</text>
+<text x="823" y="1590.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="Ywa6pS3ij5lSzzVV9Usj32">resolve_intent_and_plan() 的确认分支</text>
+<text x="823" y="1606.0" font-size="10.6" fill="#374151" data-page-node-id="HpyHBAk4ABKHbXSm60m9Ph">confirmed_requirements 非空 → 跳过规则与 ReAct</text>
+<text x="823" y="1621.5" font-size="10.6" fill="#374151" data-page-node-id="m03h3VzceWZaQVFUqDkARm">action = 'send_email'</text>
+<text x="823" y="1637.0" font-size="10.6" fill="#374151" data-page-node-id="F5X4hcwxbkd7sOxEHJSh8L">match_confirmation_action('send_email')</text>
+<text x="823" y="1652.5" font-size="10.6" fill="#374151" data-page-node-id="WaDr9KCQFBvntAlI9uJEND">  → bundle(intent=email_notification)</text>
+<rect x="808" y="1671.5" width="386" height="74.0" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="Gb63wfQSto2GgFNdvnNDZj"/>
+<rect x="808" y="1671.5" width="3.4" height="74.0" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="TL5yge2SMRi7xeMoZMh3ah"/>
+<text x="823" y="1692.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="7P2MAmZLSBlTF1jnGB76R3">dest_node 仍是 skill_draft</text>
+<text x="823" y="1708.5" font-size="10.6" fill="#374151" data-page-node-id="ct1OqMAZDOBLsxxH8xBWE6">映射规则只看 intent 是否在 bundles 里</text>
+<text x="823" y="1724.0" font-size="10.6" fill="#374151" data-page-node-id="iCstUhbc8qh0c20f3uy0nJ">所以确认轮先进 skill_draft，再由条件边放行</text>
+<text x="823" y="1739.5" font-size="10.6" fill="#374151" data-page-node-id="LCKkPHSPOETcChBNLGO8kB">（这一步最容易看错）</text>
+<path d="M 858 1659.5 L 858 1671.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="dCpMJ4Boh6d85xV5cAeI0U"/>
+<line x1="40" y1="1761.5" x2="1540" y2="1761.5" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="Tb257GUELsWygYmQN7NCLu"/>
+<rect x="24" y="1777.5" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="jN7JISYnF2MTpnrIfsWbEG"/>
+<circle cx="43" cy="1791.0" r="9" fill="#334155" data-page-node-id="RV8lSzqwNOB8XH1HAQ8OwB"/>
+<text x="43" y="1794.5" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="b3Ddmto8bnlJxukThdfujn">7</text>
+<text x="60" y="1795.5" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="L4vJqyLLO1FNEditqtdRRq">空转放行：skill_draft → 条件边 → skill_send</text>
+<text x="352" y="1795.5" font-size="10.2" fill="#6B7280" data-page-node-id="16AYJhS9V8IrqDFgmj73Hc">draft 节点这一轮什么都不做</text>
+<rect x="808" y="1814.5" width="386" height="58.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="RD8HSDXkKITWP8NHCkBmBZ"/>
+<rect x="808" y="1814.5" width="3.4" height="58.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="dU5DTsWAbiFWvBdMmgzFvz"/>
+<text x="823" y="1835.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="lrJJ9ozLwNtYlbACaGolmr">skill_draft_node() 空转</text>
+<text x="823" y="1851.5" font-size="10.6" fill="#374151" data-page-node-id="AdDnCjEFU1CDXlykcvu7YM">confirmed_requirements 非空 → 立即 return {}</text>
+<text x="823" y="1867.0" font-size="10.6" fill="#374151" data-page-node-id="w7TIRHa3sT62gwMHCkTeg6">不调模型、不读 SKILL.md</text>
+<rect x="808" y="1885.0" width="386" height="76.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="oTm58nDqJ0KKaAkL3u5P0g"/>
+<rect x="808" y="1885.0" width="3.4" height="76.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="lz2z1ohi9EsBKG0oXyPiDy"/>
+<text x="823" y="1906.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="ABSu603HWcwLUleJH6Gqkj">graph.py:197</text>
+<text x="823" y="1923.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="Phbmk6vwdvVVDvcHFRQm79">_after_skill_draft(state)</text>
+<text x="823" y="1939.0" font-size="10.6" fill="#374151" data-page-node-id="HqRCLIB9hQ36evLbtyN3qG">confirmed_requirements 非空 → 'skill_send'</text>
+<text x="823" y="1954.5" font-size="10.6" fill="#374151" data-page-node-id="gOsNehI2IwByJwyJJordxI">否则 → END（本轮只出草稿）</text>
+<rect x="808" y="1973.5" width="386" height="76.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="JqL1pmRPGlNiVBOkj8Yw25"/>
+<rect x="808" y="1973.5" width="3.4" height="76.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="gVbaGRNoZC3G18P7fQS4y6"/>
+<text x="823" y="1994.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="XeTHG3yGt16lHxPVFgiuHC">nodes/skill.py:58</text>
+<text x="823" y="2011.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="vH2Qf7kAhMEnAcW75wQAMM">skill_send_node()</text>
+<text x="823" y="2027.5" font-size="10.6" fill="#374151" data-page-node-id="cHyFC4kE7Gz8iMpRSztaQE">_handle_skill_intent(confirmed_requirements)</text>
+<text x="823" y="2043.0" font-size="10.6" fill="#374151" data-page-node-id="HwazLq6jwzb81LBDMfOdh7">→ resolve_phase：action 命中 → 'send'</text>
+<path d="M 858 1873.0 L 858 1885.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="TdAdyymRUphvj5BM2p46LM"/>
+<path d="M 858 1961.5 L 858 1973.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="HXp2IqZNPHVoIy18Q2tT9g"/>
+<line x1="40" y1="2066.0" x2="1540" y2="2066.0" stroke="#E3E9F2" stroke-width="1" stroke-dasharray="4 4" data-page-node-id="utspfn4u4c9gW6vMaUnLqF"/>
+<rect x="24" y="2082.0" width="1556" height="27" rx="6" fill="#EEF2F8" data-page-node-id="BfmqEvBmHu8rTXP7VtCDjB"/>
+<circle cx="43" cy="2095.5" r="9" fill="#334155" data-page-node-id="CyAMkEwIbSWKUAYR5pTcP8"/>
+<text x="43" y="2099.0" font-size="10.4" fill="#FFFFFF" text-anchor="middle" font-weight="700" data-page-node-id="vuyKeLdWDJRXAcXm8YdVcR">8</text>
+<text x="60" y="2100.0" font-size="12.2" fill="#1F2937" font-weight="700" data-page-node-id="bIIwRt49cn000Y3oP8uOZx">send phase：校验 → SMTP 投递 → 结果回流</text>
+<text x="352" y="2100.0" font-size="10.2" fill="#6B7280" data-page-node-id="EZ12e2RRaNH22wx7hg5QWe">发件配置读文件，不走数据库</text>
+<rect x="808" y="2119.0" width="386" height="76.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="OQUmcVBPTM7N5ekXkuYQvc"/>
+<rect x="808" y="2119.0" width="3.4" height="76.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="0f7AFtaFTkwVYAFs2GTYrx"/>
+<text x="823" y="2140.0" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="QaC5D5w3NM6Jd3QPvsgnNn">email_workflow.py:95</text>
+<text x="823" y="2157.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="HdFRNvLSKJCW9Hgei86MOt">run_send_phase()</text>
+<text x="823" y="2173.0" font-size="10.6" fill="#374151" data-page-node-id="SOiBYVmlNG0DTJbLGJeErx">校验 recipient / subject / body 三项</text>
+<text x="823" y="2188.5" font-size="10.6" fill="#374151" data-page-node-id="Xzi3ZKYnLq88ktV0Q4B9jz">→ email_service.send_agent_email(...)</text>
+<rect x="808" y="2207.5" width="386" height="107.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="z3DLQAjbW75m4evsKeHQvq"/>
+<rect x="808" y="2207.5" width="3.4" height="107.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="O8sMspQtxCY3FmV1R6dVCB"/>
+<text x="823" y="2228.5" font-size="9.4" fill="#5B21B6" font-weight="600" letter-spacing=".3" data-page-node-id="H6QyVKsZcG2sWEqdvjdeBW">services/email_service.py</text>
+<text x="823" y="2245.5" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="QnoQVp3SkGWCwh786AsOOO">email_service.send_agent_email()</text>
+<text x="823" y="2261.5" font-size="10.6" fill="#374151" data-page-node-id="GewUx6tRW2xJIDhACzR934">_load_skill_mail_config() 读 config.txt</text>
+<text x="823" y="2277.0" font-size="10.6" fill="#374151" data-page-node-id="wmoadDb7YAHmbamEmDuj0S">_send_via_smtp()：smtplib，timeout=20s</text>
+<text x="823" y="2292.5" font-size="10.6" fill="#374151" data-page-node-id="3owHg1gdSIlBuwuTiWloXV">成功 → status='submitted' + sender_email</text>
+<text x="823" y="2308.0" font-size="10.6" fill="#374151" data-page-node-id="MUgxjWwG5F1rMr2SYG3fC5">拒收 → ValueError（仍 requires_confirmation）</text>
+<rect x="1242" y="2123.0" width="338" height="92.0" rx="9" fill="#EAF7F0" stroke="#8CCBA6" stroke-width="1.1" data-page-node-id="0aMLGO2RNKNvZsxLtUbuOh"/>
+<rect x="1242" y="2123.0" width="3.4" height="92.0" rx="1.7" fill="#047857" opacity=".9" data-page-node-id="vCb2a1Ghg5ltOOigFQU4gP"/>
+<text x="1257" y="2144.0" font-size="9.4" fill="#047857" font-weight="600" letter-spacing=".3" data-page-node-id="tFaI6osia1bKMYFdPFlptx">backend/skills/hr-agent-email/</text>
+<text x="1257" y="2161.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="Vm3EFaCC1EnXT2532PXiPF">config.txt（本地文件）</text>
+<text x="1257" y="2177.0" font-size="10.6" fill="#374151" data-page-node-id="GWRxtGyVUMmGP2adMXoiR4">SMTP 服务器 / 端口 / SSL</text>
+<text x="1257" y="2192.5" font-size="10.6" fill="#374151" data-page-node-id="4XvzD5G8FJXynWYf3vE9BS">发件邮箱 / 授权码</text>
+<text x="1257" y="2208.0" font-size="10.6" fill="#374151" data-page-node-id="5kMHK49HeV29fNrKrG37Me">不存在 → 直接报错，提示去填</text>
+<rect x="808" y="2327.0" width="386" height="58.5" rx="9" fill="#F4F0FF" stroke="#B5A2EC" stroke-width="1.1" data-page-node-id="Y6QEz9h5BkWhWWnu4dhBgE"/>
+<rect x="808" y="2327.0" width="3.4" height="58.5" rx="1.7" fill="#5B21B6" opacity=".9" data-page-node-id="zjCz4C8LBYlbQotqE1BXsc"/>
+<text x="823" y="2348.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="dGPpoeazvwTc8dqZXBLONf">返回结果</text>
+<text x="823" y="2364.0" font-size="10.6" fill="#374151" data-page-node-id="iMkqmyMhgC0QgTREPEFSee">成功：artifact email_send_result，requires_confirmation=False</text>
+<text x="823" y="2379.5" font-size="10.6" fill="#374151" data-page-node-id="vqjOAJOnIbO7KYx2Ailso0">失败：email_send_request 回填 + 建议改写收件人重试</text>
+<rect x="40" y="2327.0" width="336" height="76.5" rx="9" fill="#EFF6FF" stroke="#8FB6F2" stroke-width="1.1" data-page-node-id="1Bto6eMrFlnMOh69R29p2c"/>
+<rect x="40" y="2327.0" width="3.4" height="76.5" rx="1.7" fill="#1D4ED8" opacity=".9" data-page-node-id="8F1QujClIecBBtjDtKExzX"/>
+<text x="55" y="2348.0" font-size="9.4" fill="#1D4ED8" font-weight="600" letter-spacing=".3" data-page-node-id="xvCtCFstNmICCESpdTWJCy">HRAgent.vue</text>
+<text x="55" y="2365.0" font-size="12.4" fill="#1F2937" font-weight="600" data-page-node-id="rO2vLafysPsSGYYJn8ocG8">consumeAgentStream()</text>
+<text x="55" y="2381.0" font-size="10.6" fill="#374151" data-page-node-id="j6lKNQEMBqrClrVUd8sefj">渲染「已提交给 SMTP」与发件邮箱</text>
+<text x="55" y="2396.5" font-size="10.6" fill="#374151" data-page-node-id="Wp5gNKTJZugdH8bVPpVwCp">失败时保留表单，可改收件人再试</text>
+<path d="M 858 2195.5 L 858 2207.5" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="jwWTfzzdPAfADHT7bGkT8x"/>
+<path d="M 1194 2247.5 L 1242 2153.0" fill="none" stroke="#047857" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-store)" stroke-dasharray="3 3" data-page-node-id="A9oURDiUJwAAIN0mLeCdd8"/>
+<text x="1203" y="2203.25" font-size="9.4" fill="#047857" text-anchor="start" font-weight="500" data-page-node-id="FSybwlLCycu8aYrOFEhxWu">读配置</text>
+<path d="M 858 2315.0 L 858 2327.0" fill="none" stroke="#5B21B6" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-graph)" data-page-node-id="JOEHFQZ1UlwJGW1BFKeRf7"/>
+<path d="M 808 2363.0 L 376 2363.0" fill="none" stroke="#0E7490" stroke-width="1.45" stroke-opacity=".8" marker-end="url(#arw-api)" data-page-node-id="OuSZYHa2GoB755B9jEtnho"/>
+<text x="592.0" y="2356.0" font-size="9.4" fill="#0E7490" text-anchor="middle" font-weight="500" data-page-node-id="4guCPTyu3swVVKDDZ2psRl">SSE</text>
+<line x1="24" y1="2421.5" x2="1580" y2="2421.5" stroke="#DCE4EF" stroke-width="1" data-page-node-id="kRFCPhYpE5D6VuBljpyPJB"/>
+<text x="24" y="2447.5" font-size="13" fill="#0F172A" font-weight="700" data-page-node-id="8GtYb2aF3HEXF8UEA0IKxH">四个关键点</text>
+<rect x="24.0" y="2459.5" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="mQbNK0Mk4K7ktfOAI6oky6"/>
+<rect x="24.0" y="2459.5" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="yDchApyRDAwt7LYfzfvIf5"/>
+<text x="40.0" y="2483.5" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="YeeOe5UomF1dF3LdA60e6O">为什么确认轮还要过 skill_draft</text>
+<text x="40.0" y="2505.5" font-size="10.2" fill="#374151" data-page-node-id="fpgSLmkiwEeok2YGaDXlHH">dest_node 的映射规则只有一条：intent 在 bundles 里就进 skill_draft。确认轮 intent 仍是</text>
+<text x="40.0" y="2522.5" font-size="10.2" fill="#374151" data-page-node-id="fzK7c5t6nInA1wCDQxHcu8">email_notification，所以必然先落 draft，再由 _after_skill_draft 放行到 send。</text>
+<rect x="811.0" y="2459.5" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="D1lBDPzUxXsHoZf3OuW5nH"/>
+<rect x="811.0" y="2459.5" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="MqhN4bjyfN9HWCDMa4TOuk"/>
+<text x="827.0" y="2483.5" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="5Zp7gUtTI1w5uVYCCh872r">为什么不用 interrupt</text>
+<text x="827.0" y="2505.5" font-size="10.2" fill="#374151" data-page-node-id="qJKYnrIMRWYJ27rNiAZJcB">前端本来就要渲染可编辑表单，把确认内容当新消息发出去，语义等价且前端零改动。</text>
+<text x="827.0" y="2522.5" font-size="10.2" fill="#374151" data-page-node-id="bmqVRX3FfQ87ptka1egQKd">代价是确认轮要重走一次路由（多一次查库 + 一次规则判断，但没有模型调用）。</text>
+<rect x="24.0" y="2559.5" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="8fyFo1dfoR5LOPcL671YpB"/>
+<rect x="24.0" y="2559.5" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="8fOa6GFhFLJEVG1hEf2sLQ"/>
+<text x="40.0" y="2583.5" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="6GMFXucCaOG8vVKHquRiA1">收件人是正则猜的</text>
+<text x="40.0" y="2605.5" font-size="10.2" fill="#374151" data-page-node-id="S8c8YxefIH62JDqlQQ6AZd">_build_send_request 用 EMAIL_PATTERN 从用户原文里抓第一个邮箱，抓不到就让前端补。</text>
+<text x="40.0" y="2622.5" font-size="10.2" fill="#374151" data-page-node-id="rsjR3TYpLG4jDVBPmVUBsX">所以「发给张三」这种没有邮箱的说法，一定会停在 missing_fields。</text>
+<rect x="811.0" y="2559.5" width="769.0" height="88" rx="9" fill="#FBFCFE" stroke="#D5DEEA" data-page-node-id="AEGLiKwrhGgzpZJDjI8lBr"/>
+<rect x="811.0" y="2559.5" width="3.2" height="88" rx="1.6" fill="#475569" data-page-node-id="CoGstfz751xKkuBNUSx8iB"/>
+<text x="827.0" y="2583.5" font-size="11.8" fill="#1F2937" font-weight="600" data-page-node-id="yaODPOdDh2ZuiyyGFWStfm">SMTP 是同步阻塞的</text>
+<text x="827.0" y="2605.5" font-size="10.2" fill="#374151" data-page-node-id="krbVeJkDOOFlT4YBNZ81Pl">_send_via_smtp 用 smtplib 同步调用，timeout=20s，却在 async 函数里直接执行。</text>
+<text x="827.0" y="2622.5" font-size="10.2" fill="#374151" data-page-node-id="yA4cWWH7yLNMSRPpLuGcne">发信期间事件循环会被占住；建议包 asyncio.to_thread，和 PDF 解析同类问题。</text>
+<text x="24" y="2673" font-size="9.8" fill="#8A94A6" data-page-node-id="79RkX8DS6yedmGQ0X3wI3d">代码位置：frontend/src/views/agent/HRAgent.vue · app/agent/nodes/skill.py · app/agent/graph.py · app/agent/reasoning.py · app/agent/chains/core.py · app/services/{agent_skills,email_service}.py · backend/skills/hr-agent-email/{skill.json,SKILL.md,scripts/email_workflow.py}</text>
+</svg></div>
+
+  <h2 id="s1" data-page-node-id="qHI24tsRzpdSBrrkbbfOMr"><span class="n" data-page-node-id="V03t26AqhM2PziKnr22G0c">02</span>两轮消息，既不 interrupt 也不换端点</h2>
+  <table data-page-node-id="zyEotF0nehHPqQfWGOWcAU">
+    <tr data-page-node-id="LlhqAoDYBazRK4EGIWKA20"><th data-page-node-id="4NNlH3ZYvqWVtFzDgnMI26">轮次</th><th data-page-node-id="rytS6SGzf7OEXotEhO2Y4j">触发</th><th data-page-node-id="JqUbkpry8aeBNyxlMc59Fh">端点</th><th data-page-node-id="0qkSBFcETHBy1mHrclIf19">图内走到</th><th data-page-node-id="Tpa9oInq3slhpylssuFpcv">返回</th></tr>
+    <tr data-page-node-id="zLBZm0VeiHM9zFdgvWKQHJ">
+      <td data-page-node-id="9QiWr7H6bDBpQcSlHXH5ev">第一轮</td><td data-page-node-id="dDIOHdVgLTHmFDUKJ615FT">说「给张三发面试邀约」</td><td class="mono" data-page-node-id="2HA75RRDlJX1icpC78fbjB">POST /agent/graph/chat</td>
+      <td class="mono" data-page-node-id="zMUAFvwRbzf9QcSNNVxWCW">route_intent → skill_draft</td>
+      <td data-page-node-id="bnQT8j8mTOoTNKEAqVJ4T5"><code data-page-node-id="lnEyGC4QFtggUQZ19B7DfM">final</code> + <code data-page-node-id="nIDmFx5sl8JG2qHarI9YDC">email_draft</code> / <code data-page-node-id="mnWcMZlsqoBbd6A2ZSuMmP">email_send_request</code></td>
+    </tr>
+    <tr data-page-node-id="RJziOSmtHrjutZ7GJP5yf3">
+      <td data-page-node-id="vx5e6dDpHBmANAB3f25Eji">第二轮</td><td data-page-node-id="2gkbitD55ZcRtj0HIpsKdD">确认面板点「发送」</td><td class="mono" data-page-node-id="QdcE69OBAMaXv6s4qExGdN">POST /agent/graph/chat</td>
+      <td class="mono" data-page-node-id="SwLL2UEgCBpLcM4CoNdFiB">route_intent → skill_draft(空转) → skill_send</td>
+      <td data-page-node-id="Qc2WmzM0FMfgDJCvh42D9s"><code data-page-node-id="sJnUoScjWKFuHC2fnMxu5F">final</code> + <code data-page-node-id="FYqwP1AljSTi3ACyW2U8uF">email_send_result</code></td>
+    </tr>
+  </table>
+  <div class="note" data-page-node-id="K4pFKfZcnJaxbcvRPVd3JS">
+    <b data-page-node-id="AbSAvmzesphUATR9IZo8vN">和 JD、简历都不同：</b>JD 用 <code data-page-node-id="acDSLgkPeUVr6OYWkcSIF2">interrupt + resume</code>，简历用专用端点 + <code data-page-node-id="qSilsGkvA61z2U5GduJzOD">preset_intent</code>，邮件是<strong data-page-node-id="RD9UTLKD5fW4J7HqeUsjbB">同一个 chat 端点再发一条消息</strong>，把确认内容放进 <code data-page-node-id="gpSCJ4efmFa7nwfzhq3NYh">confirmed_requirements</code>。三条链路三种做法，但对外都是 SSE。
+  </div>
+
+  <h2 id="s2" data-page-node-id="UcAhe3NrGCVL5rEI26336C"><span class="n" data-page-node-id="ew1u3wQK0EPBfQ0vEhqM8C">03</span>第一轮：草稿是怎么生成的</h2>
+  <div class="callchain" data-page-node-id="6Hlzechtk9tlcY18aBo5aX"><span class="k" data-page-node-id="Ln1bkgcW8EhLTlw6GQ9QMJ">runAgent</span>(payload)                          <span class="c" data-page-node-id="ku2JeFmOUbGEEabo9zQCCV">// HRAgent.vue</span>
+ └─ <span class="k" data-page-node-id="pg6TxGcapeaefDIBgprh1g">agentApi.graphChat</span>({message, thread_id})
+     └─ <span class="o" data-page-node-id="3YWHKZ4sfVpgGti5YUTbzA">POST /agent/graph/chat</span>
+         └─ <span class="k" data-page-node-id="vifmbVZCwYsFszyo4uZJZh">chat_via_graph</span>() → <span class="k" data-page-node-id="4vPCAAJahLEkWED4BvEyiE">run_stream</span>() → <span class="k" data-page-node-id="0JiWHnMtWFcriFqjtxB7BT">graph.astream</span>()
+             ├─ <span class="g" data-page-node-id="NQm647ln5g8YKB2prw15cL">route_intent</span>()
+             │   ├─ <span class="k" data-page-node-id="tO8XLOBh1mRv347WLBGQcD">classify_intent_fast</span> 命中「邮件通知 / 发邮件」
+             │   ├─ intent = email_notification，source='rule_intent'
+             │   └─ dest_node：intent 在 bundles 里 → <span class="k" data-page-node-id="YbChfasi1myZlak5xBJWF3">"skill_draft"</span>
+             └─ <span class="g" data-page-node-id="JhlWurKCNxdpZ5UJmlBHZ9">skill_draft_node</span>()                 <span class="c" data-page-node-id="j6ARPxaXgKlgZeerR1I0Cv">// nodes/skill.py:26</span>
+                 ├─ confirmed 为空 → 继续
+                 └─ <span class="k" data-page-node-id="TBrXGWVYlijyOM5ZtKSwWG">_stream_skill_draft_response</span>()  <span class="c" data-page-node-id="uja7U8BUzcWE6jAk9PYQhy">// chains/core.py:258</span>
+                     ├─ bundle = skill_dispatcher.get_bundle("email_notification")
+                     ├─ phase = bundle.get_phase("draft")
+                     ├─ skill_markdown = phase.load_skill_instructions()   <span class="c" data-page-node-id="adocGcrbMY5uGBvTbgDzt7">// 读 SKILL.md</span>
+                     ├─ prompt = <span class="k" data-page-node-id="1paY4sAzbYzR9aFYBcLDNc">_build_skill_email_draft_prompt</span>(...)
+                     ├─ llm.stream_response(prompt) → 逐段 yield delta
+                     │   （异常 → phase.run(draft) 用脚本模板兜底）
+                     └─ <span class="k" data-page-node-id="woKfJVe2PgL7GuoH1U1V4P">_handle_skill_intent</span>(confirmed={__draft_text})
+                         ├─ resolve_phase → "draft"
+                         ├─ phase.run(context) → <span class="k" data-page-node-id="seXz08FPFeGz5WuD3VfzPP">run_draft_phase</span>()
+                         │   └─ <span class="k" data-page-node-id="Wjpx2a2AcbFQ3ppK9eGWY1">_build_send_request</span>(user_text, draft, 'send_email')
+                         └─ <span class="k" data-page-node-id="YjFRVTboWCmB32k9McShEf">_build_skill_response</span>() → artifacts×2 + requires_confirmation
+</div>
+  <p data-page-node-id="HfSt8V2iq7zlmrEqjU5FcL">注意这里有个容易看漏的设计：<strong data-page-node-id="ExtyJt5g0KgX2UkG68nW2j">草稿正文先进 <code data-page-node-id="RFmwmsx4YEGR4c3dMaVAZF">LLMService</code> 流式生成，然后又把全文塞回 <code data-page-node-id="zfbtFoT76BsOeY7EBfMobJ">__draft_text</code> 交给 skill 脚本</strong>，由脚本负责切出「主题 / 正文 / 收件人」。模型管写，脚本管拆。</p>
+
+  <h2 id="s3" data-page-node-id="8jqNN8HBH1P8hQup8EbIzr"><span class="n" data-page-node-id="4YITWysHesQqDw2KnKEyre">04</span>第二轮：确认后怎么真正发出去</h2>
+  <div class="callchain" data-page-node-id="toTaZGMAY0UCpe2H78YNfD"><span class="k" data-page-node-id="KkB3gRJ1MJ2L0Gb3DpuE54">confirmAndSendEmail</span>()                    <span class="c" data-page-node-id="rkXOHbA0cLXa5fwmcVcTuW">// HRAgent.vue:1392</span>
+ ├─ <span class="k" data-page-node-id="byKJcTWC95Otctd6WTU4xT">validateEmailConfirmForm</span>()             <span class="c" data-page-node-id="IV7ZsaaUxE179DYoid3n54">// recipient / subject / body</span>
+ ├─ <span class="k" data-page-node-id="8l8yGFwYJYVQK2ILepPeIz">persistConversationMessage</span>('已确认邮件内容，请发送。')
+ ├─ <span class="k" data-page-node-id="qbBlODJA9lHoj8PNClMrhd">buildConfirmedEmailRequest</span>()           <span class="c" data-page-node-id="B0MrroAcxUGJgqkm8uyPp4">// action:'send_email' + 三项 + draft_text</span>
+ └─ <span class="k" data-page-node-id="Rsnauyk7NvLoxaGZsQDY93">runAgent</span>({message, confirmed_requirements}) → <span class="k" data-page-node-id="AvgO254eomSw4CKvn0GCge">graphChat</span>
+     └─ <span class="o" data-page-node-id="1zzktEcCFZCTUZGWcESivW">POST /agent/graph/chat</span>
+         └─ <span class="k" data-page-node-id="LAFNWZTGFLDDxNqFfHxhyK">graph.astream</span>(inputs 带 confirmed_requirements)
+             ├─ <span class="g" data-page-node-id="CnhGR4PTCCFxpgrpMeYMHt">route_intent</span>()
+             │   └─ <span class="k" data-page-node-id="AdxHQyapcMa1RCSgYgfNTz">resolve_intent_and_plan</span>()  <span class="c" data-page-node-id="2YQlALnF9dIlM3tK4Jhi9F">// reasoning.py:58</span>
+             │       ├─ action = "send_email"
+             │       ├─ <span class="k" data-page-node-id="U087MrCZVFZMmgzqiRX5ID">match_confirmation_action</span>("send_email")
+             │       │   → bundle(intent=email_notification)
+             │       └─ source = "confirmed_skill_action"
+             ├─ dest_node 仍是 "skill_draft"        <span class="c" data-page-node-id="SoMY1RgtPLLLSq0KHDbrSq">// 映射只看 intent 是否在 bundles</span>
+             ├─ <span class="g" data-page-node-id="C6XEnFkZm5Xskc6bDuSYJc">skill_draft_node</span>() → confirmed 非空 → <span class="k" data-page-node-id="EJi860jwOx7FSFYUyi5ct3">return {}</span>   <span class="c" data-page-node-id="9kEN31xPuiKqLPGhlEI4Rk">// 空转</span>
+             ├─ <span class="k" data-page-node-id="7c4Gby5TZl40mHbWxHOEJS">_after_skill_draft</span>() → "skill_send"
+             └─ <span class="g" data-page-node-id="5LdWkQMTZG2PJws6TERGqs">skill_send_node</span>()              <span class="c" data-page-node-id="c3gXuvLvcyxYhMbKGC7Gre">// nodes/skill.py:58</span>
+                 └─ <span class="k" data-page-node-id="wMMRMVLxNL7xhH5Fl3GHWn">_handle_skill_intent</span>(confirmed_requirements)
+                     ├─ resolve_phase：action 命中 confirmation_action → "send"
+                     ├─ phase.run(context) → <span class="k" data-page-node-id="AiEG8L7Wn7P3UHb0O6kheO">run_send_phase</span>()
+                     │   ├─ 校验 recipient / subject / body
+                     │   ├─ <span class="k" data-page-node-id="eF4EElCIdD9s6wxqEOCMoh">email_service.send_agent_email</span>()
+                     │   │   ├─ <span class="k" data-page-node-id="A6xIEqN93hINJyiMFA1Un9">_load_skill_mail_config</span>()   <span class="c" data-page-node-id="dEGDM60mTQYtEKFjxpX1FX">// 读 config.txt</span>
+                     │   │   └─ <span class="k" data-page-node-id="8AqSFAy1NYc62Ky4vgR3ub">_send_via_smtp</span>()              <span class="c" data-page-node-id="jIbIuJjEor5uTqt4Q9f0q7">// smtplib, timeout=20</span>
+                     │   └─ 成功 → status='submitted' / 拒收 → ValueError
+                     └─ <span class="k" data-page-node-id="B30R1GtAydDn2kI7rpqK66">_build_skill_response</span>() → artifact email_send_result
+</div>
+  <div class="note" data-page-node-id="z9IpqGl1abLDsaSRzPlJCQ">
+    <b data-page-node-id="LZZlFe8ly5ZtYC4oGGBT5U">最容易看错的一步：</b>确认轮的 <code data-page-node-id="5IYaEcjmHKf1NTWO8ek9R2">dest_node</code> 仍然是 <code data-page-node-id="zd8M4Lsfky7E0jNAXu6zOo">skill_draft</code>，不是 <code data-page-node-id="j0UzLz76vvnqzjVDatqB3g">skill_send</code>。因为映射规则只有一条——intent 在 bundles 里就进 draft。真正放行的是 <code data-page-node-id="TMfEgAg0NYJBJ69iHTGM9G">_after_skill_draft</code> 这条条件边。
+  </div>
+
+  <h2 id="s4" data-page-node-id="3xyeDkwlNjK32kiHx4ZPzU"><span class="n" data-page-node-id="HuD4E1kIY2bS6trl6AJuk2">05</span>SKILL 包是怎么被加载与执行的</h2>
+  <p data-page-node-id="m9SBBPusy86EUwKX14xgIz">这是「插件系统」的核心：一个 skill 就是 <code data-page-node-id="Koq2EEA07uUhWFhoYuW3TZ">backend/skills/</code> 下的一个目录，靠 manifest 声明阶段，靠 Python 脚本执行阶段。</p>
+  <table data-page-node-id="gdkwr8JjAGuVhKml1ei1KR">
+    <tr data-page-node-id="Eo5yEIb9syXGRhMpKEzk7U"><th data-page-node-id="YE1nivhLzKRhprMSilnakR">文件</th><th data-page-node-id="01BtuNZrvsHJoNM0yax0Zz">作用</th><th data-page-node-id="2oZemdrj5WYotxu9CvU65c">谁读它</th></tr>
+    <tr data-page-node-id="nXt7y7srEZwgJfgnrYwWta"><td class="mono" data-page-node-id="1KX9HPUlxsUybdJqdN1YEE">skill.json</td><td data-page-node-id="Wpau84ps3lczmq6OawaVZn">intent、phases、default_phase、confirmation_action、phase_scripts 映射</td><td data-page-node-id="QeMtRbBSxsMNAdgJENz09q"><code data-page-node-id="7YYtJD3C2Z89x4jiRmqjvl">AgentSkillDispatcher</code> 启动时扫描</td></tr>
+    <tr data-page-node-id="2hRafD1GtfIJyHTgBrCcn1"><td class="mono" data-page-node-id="oGZlUtz9NjR5JvSAe5CHx8">SKILL.md</td><td data-page-node-id="V7wH2dFOxtDAVKU1IpXaeK">给模型看的工作流说明，直接拼进草稿 prompt</td><td data-page-node-id="tClFtoXfOsTBMUWZtfvu1F"><code data-page-node-id="Fkbk0kWi4Dj7AnO8oe0lUm">load_skill_instructions()</code></td></tr>
+    <tr data-page-node-id="mxcJbEbUnInl1amGanips8"><td class="mono" data-page-node-id="k1NhKJWtWrIkiyco8No3CP">scripts/email_workflow.py</td><td data-page-node-id="Y4YYftq0N8Ps72lPZpEAkq">deterministic 逻辑：拆字段、校验、发信</td><td data-page-node-id="V2JliDesz4z9IV0FOP7jbR"><code data-page-node-id="j03Z6jWgYCToj39tfuh3bG">ScriptedSkillPhase.run()</code> 用 importlib 动态加载</td></tr>
+    <tr data-page-node-id="wBz7lNEpryhkFxc1WKprmK"><td class="mono" data-page-node-id="9Gp9DtWXMELfDy54ejh9bQ">config.txt</td><td data-page-node-id="2woaiOQVCuXcBvQe97bDEU">SMTP 服务器、发件邮箱、授权码</td><td data-page-node-id="TSS4Jf3RwvObt6FUqVUpjI"><code data-page-node-id="Fa44m8TzveLvy2UTzkTvNO">_load_skill_mail_config()</code></td></tr>
+  </table>
+  <div class="callchain" data-page-node-id="1jDZ0i3pcE3XjI06zNZmVq"><span class="k" data-page-node-id="BZyxV0MQOfsdnwKX9NX54O">build_default_skill_dispatcher</span>()          <span class="c" data-page-node-id="NaD4rK1Uy4TCBSpGWaszsJ">// 启动时扫 skills/ 目录</span>
+ └─ 每个含 skill.json 的目录 → <span class="k" data-page-node-id="pF79JLx9GhyBDSqXzROjgT">AgentSkillBundle</span>
+     ├─ metadata：intent / route / phases / confirmation_action
+     └─ phases：{"draft": ScriptedSkillPhase, "send": ScriptedSkillPhase}
+
+<span class="k" data-page-node-id="wiYUmsGd7lFvvf7flO6gDr">ScriptedSkillPhase</span>.<span class="k" data-page-node-id="KzYBA5tsGtIv3TKiMEotDH">run</span>(context)              <span class="c" data-page-node-id="FFrnBkTrYUNuyBhWhBBoi4">// agent_skills.py</span>
+ ├─ spec = importlib.util.spec_from_file_location(脚本路径)
+ ├─ module = 动态加载 → 取 <span class="k" data-page-node-id="3Bp8SCB3tAkWm3niMnChpH">run_draft_phase</span> / <span class="k" data-page-node-id="WkZku0L2ThTe9JWwnSlJQn">run_send_phase</span>
+ ├─ 传入 context：message / memory_context / confirmed_requirements /
+ │                 llm_service / email_service / user_id / confirmation_action
+ └─ 返回 dict：message / steps / artifacts / suggestions / requires_confirmation
+</div>
+  <div class="note" data-page-node-id="qKqlYmFYWFrwDKHabXgxy2">
+    <b data-page-node-id="40tuQj6a4YigSPNFF2ou6f">分工是清晰的：</b><code data-page-node-id="Rw6RUXMT6yLS4EooUGHANh">SKILL.md</code> 影响模型怎么写（软约束），<code data-page-node-id="tuEhf5HsDZWaCZZy7vUg8n">email_workflow.py</code> 决定字段怎么拆、什么时候拒绝（硬逻辑）。改文案只动 md，改流程要动 py。
+  </div>
+
+  <h2 id="s5" data-page-node-id="7ysZjJUaDWAbwlWYVGrU4B"><span class="n" data-page-node-id="YA6rx1JIcfqJKtCVCqMYZ0">06</span>数据与配置落点</h2>
+  <table data-page-node-id="14q96gVKB4Ex8BuAIRrcO9">
+    <tr data-page-node-id="YS69hgdCMyN06EvivF3SAb"><th data-page-node-id="s8mWIHj4BEWs0tTFEdX43Q">数据</th><th data-page-node-id="JkZpr3WMBwau1h7gbSEV8h">落点</th><th data-page-node-id="mLSxvCaKy39mfWJYOvsyL8">说明</th></tr>
+    <tr data-page-node-id="7hxNqYBK7RayHBVjr98tB1"><td data-page-node-id="otQNEPbrTio957AEv68ayO">会话 / 消息</td><td data-page-node-id="0qzUE1bF62R0PgkWbcorvi">PostgreSQL <code data-page-node-id="6uSNCv08dFXCThBINWdYV8">conversations</code> / <code data-page-node-id="cSxqRtLkhWtRjVaMB0SdS5">messages</code></td><td data-page-node-id="GWCDCsOy05LDph1UkxsrzQ">草稿轮与确认轮的用户消息都落库</td></tr>
+    <tr data-page-node-id="S30DUiVRR2nC0s6siEaoyh"><td data-page-node-id="OYXxTIppsrPVkOCFolJXMF">邮件草稿</td><td data-page-node-id="yvi4pL7agghLynJ7FDKn6E">不落库</td><td data-page-node-id="kgvvb6VhrveQLAYGtAL9r2">只在 <code data-page-node-id="8tvlcdJXPZmCNaaAkzYrTt">artifacts</code> 里回给前端</td></tr>
+    <tr data-page-node-id="OU3E0DRxafDd7ZwMyaI0LR"><td data-page-node-id="7MHRAZoG2EYrCyLQJD2IAh">发送结果</td><td data-page-node-id="XbiFeRysyEFJfqvAIkoH2j">不落库</td><td data-page-node-id="yIj1594PDAo6zSBAfJ21GH"><code data-page-node-id="QcyepG9vSz9UMSOmiSpweL">email_send_result</code> 只是响应，没有发送记录表</td></tr>
+    <tr data-page-node-id="XYigT9yFVxeLOzGDcmr54i"><td data-page-node-id="KU9E4mj212xLIqGYsMYLB3">SMTP 配置</td><td data-page-node-id="jgFLg4ldC9rDnDptVa3DhK">本地文件 <code data-page-node-id="CBa7ibxXFkX5jddEUvwb5s">skills/hr-agent-email/config.txt</code></td><td data-page-node-id="Sja7HxNIfkJfMIYQRCWS79">不走数据库，也不走环境变量</td></tr>
+    <tr data-page-node-id="vMB9CSlnbNmRZFXuE1R5xZ"><td data-page-node-id="LdZwQiVnUJ1n2lXzXy3N3A">图状态</td><td data-page-node-id="pvWGNOAkscimijgAHIsjpB">checkpoint 三张表</td><td data-page-node-id="2y9C7ed7Cw7k0keI2kBwiO">两轮共用同一 <code data-page-node-id="Y3bCRqWnTR17pGbh3y5AWe">thread_id</code></td></tr>
+  </table>
+  <div class="note" data-page-node-id="PlOYarVsNgMn7VTy8BXxDd">
+    <b data-page-node-id="sv4IvFn7DC3WYqaWqhN8ZX">实际影响：</b>没有发送记录表意味着「这封邮件到底发了没有」事后查不到，只能翻日志。要审计的话得补一张表，记录 thread_id、收件人、主题、发送时间、SMTP 返回。
+  </div>
+
+  <h2 id="s6" data-page-node-id="CiPCQIXIu7ocfKNuYgIAkO"><span class="n" data-page-node-id="mYeHIampbAuvvlaoD8zdsV">07</span>三条链路对照</h2>
+  <table data-page-node-id="QBtRkrN60wFpYULLugahtN">
+    <tr data-page-node-id="Jpif7dUT27fBVoVVoTK1M0"><th data-page-node-id="1tqccd04F2LHvia9A7KcOP">维度</th><th data-page-node-id="1E9ZtMUw0RvjeRNBB6YPub">JD 生成</th><th data-page-node-id="PZPczvtgXHs9Ffy72mFWLA">简历筛选</th><th data-page-node-id="VCAFj81iZEgNEyFwPzT1Lf">邮件发送</th></tr>
+    <tr data-page-node-id="Scrqh512HK7jft8BTd4aIt"><td data-page-node-id="1uBsTpSNx1BO49ZH9YOBox">确认机制</td><td data-page-node-id="Zu1TPtU3xFakOspcvvtAkh">interrupt + resume</td><td data-page-node-id="S6DWr5XkMbciRCadXyxjye">artifact + 专用端点</td><td data-page-node-id="JdisyeH0piR7Pp1EaV4wby">artifact + 同一 chat 端点</td></tr>
+    <tr data-page-node-id="iRdHqHioLJrkgWKYyGPfHf"><td data-page-node-id="Evwu6XJB7F4go9CM2GI8Uy">第二轮入参</td><td data-page-node-id="ielgcQHCrTiP841JtvPULz"><code data-page-node-id="zskY3rmo5k2kF3KvdrdsOw">Command(resume)</code></td><td data-page-node-id="QZFN1ECO3bPYCmg096G8RZ"><code data-page-node-id="BiT61Tw9y448CB04WWGseG">preset_intent</code></td><td data-page-node-id="st56h5uJxTOPA59j9OaHAS"><code data-page-node-id="SMFktQFrqcnefnulfv8ts5">confirmed_requirements</code></td></tr>
+    <tr data-page-node-id="zwrlC7SpRzAhdZrN4kgGh1"><td data-page-node-id="vm19Fv0klTSdJqoTwERBvd">路由是否决策</td><td data-page-node-id="WpK0y41G4i2sGHYoBWDQL6">是</td><td data-page-node-id="TvOSqsLx5t1YcZPF5iLRvW">否（preset 短路）</td><td data-page-node-id="IUKB1kZ0bb6iNsEjRnaOOJ">是（按 action 反查）</td></tr>
+    <tr data-page-node-id="v7272KnGw9RPtlN2mwGDAY"><td data-page-node-id="Ifb0VG5o9HDLyVZl9AlFqH">是否有暂停态</td><td data-page-node-id="CufrPtvUsDH8Cv5O3TczLC">有</td><td data-page-node-id="X0sBBIgSgc1CCVHC8vXXrS">无</td><td data-page-node-id="kyTvZ7gKgqsRaDF0HiRSTb">无</td></tr>
+    <tr data-page-node-id="PpmcMhdiSwCN8HkHSuHIJM"><td data-page-node-id="xvoYWLSUMWL4qKEdDeSDr6">落库位置</td><td data-page-node-id="Plk4a8DS3bM1YxMqOtJEHK">远程 HR 服务</td><td data-page-node-id="7QImtuZ1phvkaEFN6tJok2">本地 <code data-page-node-id="P6dIfsnjeGBkGHgvWEmGN5">resume_evaluations</code></td><td data-page-node-id="Qwzm3zXPg1Ee93dZvbMyWW">不落库（仅文件配置）</td></tr>
+  </table>
+
+  <h2 id="s7" data-page-node-id="LCYvFHHjWgnauD7IKg0mHr"><span class="n" data-page-node-id="TUbDte40eywa7IXwlFvHGT">08</span>排障对照</h2>
+  <table data-page-node-id="bvZVnIkSVAmJEygoqU1Tlu">
+    <tr data-page-node-id="6dRhCoFblOrSf0rGGswOJR"><th data-page-node-id="MIOBtK1ss4zxkY6Nvg0LDU">现象</th><th data-page-node-id="6LcEcpC6cBZCem918Cuauo">先看哪里</th></tr>
+    <tr data-page-node-id="XHKM8XL6ymL6MufAZ7Tflq"><td data-page-node-id="zkABG0LethFfWLG4QYpPXs">说「发邮件」却进了闲聊</td><td data-page-node-id="0iLHFrsuOKWffbfOsH0wMM">关键词是否命中 <code data-page-node-id="b4QUUzXqd8uMEXfnQDRCCE">keywords</code> 里的「发邮件 / 邮件通知」</td></tr>
+    <tr data-page-node-id="ubFsHJz6uRHrBElaHEFOe9"><td data-page-node-id="Ts84gSAS9stkGHYD5DCIeZ">草稿出来了，收件人是空的</td><td data-page-node-id="mLqCy7RIziDPfgG6UijlzV"><code data-page-node-id="NqyBA41Ye6uBbgOXKCGHml">EMAIL_PATTERN</code> 没从原文抓到邮箱，走 <code data-page-node-id="iS7sQ1j7o3ze3t6Z3GxVje">missing_fields</code></td></tr>
+    <tr data-page-node-id="bKSGEDodoxA54IAimZ37XV"><td data-page-node-id="UWSe3bVC6rcgJmiBGMHB9s">点发送又生成了一遍草稿</td><td data-page-node-id="AcZNdSeH2C3qUsvTq3CyaS"><code data-page-node-id="1hXJD8bvC391ctf8CLjx4P">confirmed_requirements</code> 没传，或 <code data-page-node-id="TvQ6nck7ECHu3jQxpvYyEy">action</code> 不等于 <code data-page-node-id="x1HL5Hc8jTfTcOHlni8jJp">send_email</code></td></tr>
+    <tr data-page-node-id="UYOLObQqb3InYFddBnx1UI"><td data-page-node-id="8ym6yetKOYxKr1a9EPisIf">提示「未找到邮箱配置文件」</td><td data-page-node-id="0CFsdMVLjbXxk4a2UQD7Wx"><code data-page-node-id="D14DHW1joehtT0HkBnPWwU">backend/skills/hr-agent-email/config.txt</code> 不存在</td></tr>
+    <tr data-page-node-id="zb9OgilWcGeVlZjmLGUEQ1"><td data-page-node-id="58JqtaesD6bMl0KDVcKxtL">发送卡十几秒</td><td data-page-node-id="Myxp1m6oZPLY545i0jHDVD"><code data-page-node-id="CCVmwWe5r8Yv2oV6mRsc8m">_send_via_smtp</code> 是同步 smtplib（timeout 20s），阻塞事件循环</td></tr>
+    <tr data-page-node-id="gMfCGE2ETQXci6nARxU69g"><td data-page-node-id="KMdmz1tgsvuaRWEnyzojtp">SMTP 拒收</td><td data-page-node-id="zZpRPff19UlrTB2TexhOCn">看 <code data-page-node-id="orFILCNRnL4O0mwx7jUPXp">ValueError</code> 里的 reason：地址错误 / 域名策略 / 发件信誉</td></tr>
+  </table>
+
+  <footer data-page-node-id="FBYTJ5suV2AF5Ni5gFcZVq">
+    代码位置：<code data-page-node-id="prmFKigXZRibkEvbKwkS1s">frontend/src/views/agent/HRAgent.vue</code> · <code data-page-node-id="or34cDIFFvDqoFvfw4tczY">app/agent/nodes/skill.py</code> · <code data-page-node-id="5ZxLKIBkYWCx2gSceT8KFz">app/agent/graph.py</code> · <code data-page-node-id="5j4GOnEQulawNumcLgv49j">app/agent/reasoning.py</code> · <code data-page-node-id="yC2JyeTNS6tDsijreu9SL3">app/agent/chains/core.py</code> · <code data-page-node-id="PHPsOheQ93TDPif8mdQOu4">app/services/{agent_skills,email_service}.py</code> · <code data-page-node-id="ztAGPK3kbLpVwAVJ8m8tLk">backend/skills/hr-agent-email/</code>
+  </footer>
+</main>
+</div>
+<script>
+const vp = document.getElementById('vp');
+const img = vp.querySelector('svg');
+function fit(){ img.style.width = '100%'; }
+function actual(){ img.style.width = '1620px'; img.style.maxWidth = 'none'; }
+const links = [...document.querySelectorAll('nav a')];
+const secs = links.map(a => document.querySelector(a.getAttribute('href')));
+function spy(){
+  const y = window.scrollY + 90;
+  let idx = 0;
+  secs.forEach((s,i)=>{ if(s && s.offsetTop <= y) idx = i; });
+  links.forEach((a,i)=>a.classList.toggle('on', i===idx));
+}
+window.addEventListener('scroll', spy, {passive:true});
+spy();
+</script>
+</body>
+</html>
