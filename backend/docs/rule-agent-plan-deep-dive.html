@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>build_rule_agent_plan 规则快通道深度拆解 · 五段规则漏斗与零 LLM 路由</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --surface: #ffffff;
+    --ink: #1e2433;
+    --ink-2: #5a6478;
+    --ink-3: #8b93a7;
+    --accent: #5b5bd6;
+    --accent-soft: #eeeefc;
+    --green: #0e9f6e;
+    --green-soft: #e6f7f1;
+    --purple: #8b5cf6;
+    --purple-soft: #f3eefe;
+    --amber: #d97706;
+    --amber-soft: #fdf3e3;
+    --red: #dc2626;
+    --red-soft: #fdecec;
+    --blue: #2563eb;
+    --blue-soft: #e8f0fe;
+    --border: #e5e8f0;
+    --code-bg: #1e2433;
+    --radius: 12px;
+    --sidebar-w: 272px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.75;
+    font-size: 15px;
+  }
+
+  /* ---------- 侧边目录 ---------- */
+  nav.toc {
+    position: fixed; top: 0; left: 0; bottom: 0;
+    width: var(--sidebar-w);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 28px 18px 40px;
+    overflow-y: auto;
+    z-index: 10;
+  }
+  nav.toc .toc-title {
+    font-size: 13px; font-weight: 700; letter-spacing: .12em;
+    color: var(--ink-3); text-transform: uppercase;
+    margin: 0 10px 14px;
+  }
+  nav.toc a {
+    display: block; padding: 6px 10px; margin: 1px 0;
+    color: var(--ink-2); text-decoration: none;
+    font-size: 13.5px; border-radius: 8px;
+    border-left: 3px solid transparent;
+    transition: all .15s;
+  }
+  nav.toc a.lv2 { padding-left: 26px; font-size: 13px; color: var(--ink-3); }
+  nav.toc a:hover { background: var(--accent-soft); color: var(--accent); }
+  nav.toc a.active {
+    background: var(--accent-soft); color: var(--accent);
+    font-weight: 600; border-left-color: var(--accent);
+  }
+
+  /* ---------- 主内容 ---------- */
+  main {
+    margin-left: var(--sidebar-w);
+    max-width: 980px;
+    padding: 40px 48px 100px;
+  }
+  header.hero {
+    background: linear-gradient(135deg, #0e7490 0%, #2563eb 55%, #4f46e5 100%);
+    border-radius: 18px;
+    color: #fff;
+    padding: 44px 44px 38px;
+    margin-bottom: 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  header.hero::after {
+    content: "";
+    position: absolute; right: -60px; top: -60px;
+    width: 260px; height: 260px; border-radius: 50%;
+    background: rgba(255,255,255,.08);
+  }
+  header.hero::before {
+    content: "";
+    position: absolute; right: 60px; bottom: -90px;
+    width: 200px; height: 200px; border-radius: 50%;
+    background: rgba(255,255,255,.06);
+  }
+  header.hero h1 { font-size: 29px; font-weight: 800; letter-spacing: .01em; }
+  header.hero p.sub { margin-top: 10px; font-size: 15px; opacity: .92; max-width: 700px; }
+  header.hero .meta { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+  header.hero .meta span {
+    background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.25);
+    padding: 3px 12px; border-radius: 999px; font-size: 12.5px;
+  }
+
+  section { margin-bottom: 56px; }
+  h2 {
+    font-size: 23px; font-weight: 800; margin-bottom: 18px;
+    padding-bottom: 10px; border-bottom: 2px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+  }
+  h2 .num {
+    flex: none;
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--accent); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700;
+  }
+  h3 { font-size: 17.5px; font-weight: 700; margin: 30px 0 12px; color: var(--ink); }
+  h3 .h3-tag {
+    font-size: 11.5px; font-weight: 600; vertical-align: 2px;
+    padding: 2px 9px; border-radius: 999px; margin-left: 8px;
+  }
+  p { margin: 10px 0; color: var(--ink); }
+  p.dim, li.dim { color: var(--ink-2); }
+  ul, ol { margin: 10px 0 10px 22px; }
+  li { margin: 5px 0; }
+  strong { font-weight: 700; }
+  a { color: var(--accent); }
+
+  code {
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: .88em;
+    background: var(--accent-soft); color: #4338ca;
+    padding: 1.5px 6px; border-radius: 5px;
+  }
+  pre {
+    background: var(--code-bg); color: #dbe2f0;
+    border-radius: var(--radius);
+    padding: 18px 20px; overflow-x: auto;
+    margin: 14px 0; font-size: 13px; line-height: 1.7;
+  }
+  pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+  pre .c { color: #7d8aa5; }
+  pre .k { color: #c4b5fd; }
+  pre .s { color: #86efac; }
+  pre .f { color: #93c5fd; }
+
+  /* ---------- 卡片 / 提示框 ---------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 26px;
+    margin: 16px 0;
+    box-shadow: 0 1px 3px rgba(30,36,51,.04);
+  }
+  .callout {
+    border-radius: var(--radius);
+    padding: 14px 18px 14px 16px;
+    margin: 16px 0;
+    border-left: 4px solid;
+    font-size: 14px;
+  }
+  .callout.tip   { background: var(--green-soft);  border-color: var(--green); }
+  .callout.warn  { background: var(--amber-soft);  border-color: var(--amber); }
+  .callout.info  { background: var(--blue-soft);   border-color: var(--blue); }
+  .callout.danger{ background: var(--red-soft);    border-color: var(--red); }
+  .callout .co-title { font-weight: 700; margin-bottom: 4px; display: block; }
+
+  /* ---------- 表格 ---------- */
+  table {
+    width: 100%; border-collapse: collapse;
+    background: var(--surface);
+    border-radius: var(--radius); overflow: hidden;
+    margin: 16px 0; font-size: 13.8px;
+    box-shadow: 0 1px 3px rgba(30,36,51,.05);
+  }
+  th {
+    background: #f0f1f8; text-align: left;
+    padding: 11px 14px; font-weight: 700; color: var(--ink);
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+  }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafaff; }
+  td.k { font-weight: 700; white-space: nowrap; }
+
+  /* ---------- 徽章 ---------- */
+  .badge {
+    display: inline-block; font-size: 11.5px; font-weight: 700;
+    padding: 2px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .badge.green  { background: var(--green-soft);  color: var(--green); }
+  .badge.purple { background: var(--purple-soft); color: var(--purple); }
+  .badge.amber  { background: var(--amber-soft);  color: var(--amber); }
+  .badge.blue   { background: var(--blue-soft);   color: var(--blue); }
+  .badge.red    { background: var(--red-soft);    color: var(--red); }
+  .badge.gray   { background: #eef0f5;            color: var(--ink-2); }
+
+  /* ---------- 流程图（CSS 绘制） ---------- */
+  .diagram {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 30px 26px;
+    margin: 20px 0;
+    overflow-x: auto;
+    box-shadow: 0 1px 3px rgba(30,36,51,.04);
+  }
+  .diagram .dg-caption {
+    text-align: center; font-size: 12.5px; color: var(--ink-3);
+    margin-top: 18px; letter-spacing: .04em;
+  }
+  .flow { display: flex; flex-direction: column; align-items: center; min-width: 520px; }
+  .fnode {
+    border-radius: 10px; padding: 10px 22px;
+    text-align: center; font-size: 13.5px; font-weight: 600;
+    border: 1.5px solid; max-width: 640px; line-height: 1.5;
+  }
+  .fnode small { display: block; font-weight: 400; font-size: 12px; opacity: .85; margin-top: 2px; }
+  .fnode small code { font-size: 11.5px; }
+  .fnode.start   { background: #eef0f5; border-color: #c3c9d9; color: var(--ink); border-radius: 999px; }
+  .fnode.rule    { background: var(--green-soft);  border-color: var(--green);  color: #065f46; }
+  .fnode.llm     { background: var(--purple-soft); border-color: var(--purple); color: #5b21b6; }
+  .fnode.route   { background: var(--blue-soft);   border-color: var(--blue);   color: #1e40af; }
+  .fnode.fall    { background: var(--amber-soft);  border-color: var(--amber);  color: #92400e; }
+  .fnode.end     { background: var(--accent-soft); border-color: var(--accent); color: #3730a3; border-radius: 999px; }
+  .fnode.decision{ background: #fff; border-color: var(--ink-3); color: var(--ink); border-style: dashed; }
+  .fnode.dead    { background: var(--red-soft); border-color: var(--red); color: #991b1b; }
+  .farrow {
+    display: flex; flex-direction: column; align-items: center;
+    color: var(--ink-3); font-size: 11.5px; padding: 2px 0;
+  }
+  .farrow .line { width: 2px; height: 16px; background: #c3c9d9; }
+  .farrow .head { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid #c3c9d9; }
+  .farrow .lbl { margin: 2px 0; font-weight: 600; }
+  .farrow .lbl.hit { color: var(--green); }
+  .farrow .lbl.miss { color: var(--amber); }
+  .fbranch { display: flex; gap: 18px; align-items: stretch; justify-content: center; flex-wrap: wrap; }
+  .fbranch .fcol { display: flex; flex-direction: column; align-items: center; }
+
+  /* ---------- 判定行：中间决策节点 + 右侧命中分支 ---------- */
+  .dgrow { display: flex; align-items: center; justify-content: center; width: 100%; }
+  .dgrow .dg-dec { flex: none; width: 470px; max-width: 470px; }
+  .dgrow .dg-res { flex: none; width: 265px; max-width: 265px; }
+  .harrow {
+    flex: none; display: flex; flex-direction: column; align-items: center;
+    padding: 0 10px; color: var(--green); font-size: 11.5px; font-weight: 700;
+  }
+  .harrow .hshaft { display: flex; align-items: center; }
+  .harrow .hline { width: 34px; height: 2px; background: var(--green); }
+  .harrow .hhead { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid var(--green); }
+  .dgrow.narrow .dg-dec { width: 430px; max-width: 430px; }
+  .dgrow.narrow .dg-res { width: 210px; max-width: 210px; }
+
+  /* 横向步骤条 */
+  .steps { display: flex; gap: 0; align-items: stretch; justify-content: center; flex-wrap: wrap; min-width: 640px; }
+  .step {
+    flex: 1; min-width: 150px; max-width: 220px;
+    border-radius: 12px; border: 1.5px solid; padding: 14px 14px;
+    text-align: center; position: relative;
+  }
+  .step .st-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    color: #fff; font-size: 13px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-bottom: 8px;
+  }
+  .step .st-title { font-weight: 700; font-size: 13.5px; }
+  .step .st-desc { font-size: 12px; margin-top: 5px; opacity: .85; line-height: 1.55; }
+  .step.s1 { background: #eef0f5; border-color: #c3c9d9; } .step.s1 .st-num { background: #64748b; }
+  .step.s2 { background: var(--blue-soft); border-color: var(--blue); } .step.s2 .st-num { background: var(--blue); }
+  .step.s3 { background: var(--green-soft); border-color: var(--green); } .step.s3 .st-num { background: var(--green); }
+  .step.s4 { background: var(--purple-soft); border-color: var(--purple); } .step.s4 .st-num { background: var(--purple); }
+  .step.s5 { background: var(--amber-soft); border-color: var(--amber); } .step.s5 .st-num { background: var(--amber); }
+  .step-arrow { display: flex; align-items: center; padding: 0 6px; color: #c3c9d9; font-size: 20px; font-weight: 700; }
+
+  /* 双栏对比 */
+  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 16px 0; }
+  @media (max-width: 900px) { .cols2 { grid-template-columns: 1fr; } }
+
+  /* 文件路径引用 */
+  .fileref {
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+    font-size: 12px; color: var(--ink-3);
+    background: #f0f1f8; padding: 2px 8px; border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  footer {
+    margin-left: var(--sidebar-w);
+    padding: 24px 48px 48px;
+    color: var(--ink-3); font-size: 12.5px;
+    border-top: 1px solid var(--border);
+    max-width: 980px;
+  }
+
+  @media (max-width: 1080px) {
+    nav.toc { display: none; }
+    main, footer { margin-left: 0; padding-left: 24px; padding-right: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== 目录 ==================== -->
+<nav class="toc" id="toc">
+  <div class="toc-title">目录</div>
+  <a href="#overview">1. 函数定位与契约</a>
+  <a href="#position" class="lv2">1.1 在漏斗中的位置</a>
+  <a href="#contract" class="lv2">1.2 输入输出契约</a>
+  <a href="#source-code" class="lv2">1.3 完整源码</a>
+  <a href="#mainflow">2. 五段决策主流程图</a>
+  <a href="#stages">3. 逐段拆解</a>
+  <a href="#stage1" class="lv2">3.1 段1 · 删除检测</a>
+  <a href="#stage2" class="lv2">3.2 段2 · 评分标准编辑</a>
+  <a href="#stage3" class="lv2">3.3 段3 · JD 编辑</a>
+  <a href="#stage4" class="lv2">3.4 段4 · 业务意图快通道</a>
+  <a href="#stage5" class="lv2">3.5 段5 · 删除候选继承</a>
+  <a href="#stage-none" class="lv2">3.6 全部未命中 return None</a>
+  <a href="#classify">4. classify_agent_intent 内部</a>
+  <a href="#classify-flow" class="lv2">4.1 内部流程图</a>
+  <a href="#classify-keywords" class="lv2">4.2 关键词表全量</a>
+  <a href="#classify-twice" class="lv2">4.3 两次调用的关系</a>
+  <a href="#helpers">5. 判定助手函数字典</a>
+  <a href="#helper-jd-edit" class="lv2">5.1 _is_jd_edit_request 内部图</a>
+  <a href="#helper-followup" class="lv2">5.2 followup 跨轮状态机</a>
+  <a href="#helper-inherit" class="lv2">5.3 删除候选继承内部图</a>
+  <a href="#helper-misc" class="lv2">5.4 其他小工具</a>
+  <a href="#downstream">6. 返回之后的消费链路</a>
+  <a href="#examples">7. 典型消息全程走查</a>
+  <a href="#ordering">8. 顺序设计与误判防线</a>
+  <a href="#limits">9. 局限与优化空间</a>
+  <a href="#files">10. 文件索引</a>
+</nav>
+
+<main>
+
+<!-- ==================== HERO ==================== -->
+<header class="hero">
+  <h1>build_rule_agent_plan 规则快通道深度拆解</h1>
+  <p class="sub">意图识别漏斗 Layer 2 的完整解剖：五段顺序规则如何在零 LLM 调用下接住高频明确表述，每一条正则判定什么、防什么误判、命中后消息流向哪个子图；以及规则层"不认识就弃权"的边界哲学。</p>
+  <div class="meta">
+    <span>📦 app/agent/reasoning.py:125-177</span>
+    <span>🧩 五段顺序规则</span>
+    <span>⚡ 命中即零 LLM</span>
+    <span>🔗 route_intent 漏斗 Layer 2</span>
+  </div>
+</header>
+
+<!-- ==================== 1. 函数定位与契约 ==================== -->
+<section id="overview">
+  <h2><span class="num">1</span>函数定位与契约</h2>
+
+  <h3 id="position">1.1 在意图识别漏斗中的位置</h3>
+  <p><code>build_rule_agent_plan</code> 是 route_intent 节点四层决策漏斗的 <strong>Layer 2 · 规则快通道</strong>。它的唯一调用方是 <code>resolve_intent_and_plan</code>（<span class="fileref">app/agent/reasoning.py:81-83</span>）：</p>
+  <pre><code>agent_plan = agent_plan <span class="k">or</span> build_rule_agent_plan(          <span class="c"># ← Layer 2：本文主角</span>
+    service, message, normalized_attachments, memory_context, artifacts
+)
+<span class="k">if</span> agent_plan <span class="k">is</span> <span class="k">None</span>:                                       <span class="c"># ← 规则层弃权才轮到 Layer 3</span>
+    agent_plan = <span class="k">await</span> <span class="f">plan_agent_action</span>(...)               <span class="c"># ReAct 观察型路由（LLM）</span></code></pre>
+  <div class="diagram">
+    <div class="flow" style="min-width:640px">
+      <div class="fnode start">用户消息进入 route_intent 节点</div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="fnode route">Layer 0 · preset_intent 直通<small>前端预置意图（文件流等），有则短路</small></div>
+      <div class="farrow"><span class="lbl miss">无 preset ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode route">Layer 1 · confirmed_requirements 确认回传<small>用户点了确认表单 → 继承上轮意图，跳过规划</small></div>
+      <div class="farrow"><span class="lbl miss">无确认回传 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode rule" style="border-width:3px;box-shadow:0 0 0 4px rgba(14,159,110,.15)">⭐ Layer 2 · build_rule_agent_plan 规则快通道<small>纯正则 + 内存对象匹配 · 零 LLM · 本文拆解对象</small></div>
+      <div class="farrow"><span class="lbl miss">返回 None（弃权）↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode llm">Layer 3 · plan_agent_action 观察型 ReAct 路由<small>LLM + search_resources 只读观察；失败回退本地关键词规则</small></div>
+    </div>
+    <div class="dg-caption">图 1-1 · 四层漏斗中的 Layer 2：前两层没接住的消息才会到达本函数</div>
+  </div>
+
+  <h3 id="contract">1.2 输入输出契约</h3>
+  <table>
+    <thead><tr><th>参数</th><th>类型</th><th>来源</th><th>在函数内的用途</th></tr></thead>
+    <tbody>
+      <tr><td class="k"><code>service</code></td><td>AgentService</td><td>route_intent 节点持有的服务实例</td><td>借用其正则助手方法（<code>_is_jd_edit_request</code> 等）、<code>intent_service</code> 关键词表、<code>tool_registry</code> 白名单</td></tr>
+      <tr><td class="k"><code>message</code></td><td>str</td><td>用户本轮消息原文</td><td>所有正则判定的主输入</td></tr>
+      <tr><td class="k"><code>attachments</code></td><td>List[Dict]</td><td><code>_normalize_attachments</code> 归一化后的附件（name/size/content_type/extension）</td><td>段4 内部 classify 的"附件组合规则"（有文档附件 + 评分/考试词）</td></tr>
+      <tr><td class="k"><code>memory_context</code></td><td>str（默认 ""）</td><td><code>build_conversation_memory</code> 拼接的最近消息文本记忆（limit=12，实取 15 条过滤当前消息回显后逐条截 900 字符，总长 ≤ 6000）</td><td>段2/段3 的 followup 规则：从记忆文本里搜上一轮助手的追问原话</td></tr>
+      <tr><td class="k"><code>artifacts</code></td><td>Optional[List[Dict]]（默认 None）</td><td>图状态累积产物（route_intent_node 里经 <code>state.get("artifacts")</code> 传入）</td><td>段5：倒序找上一轮删除子图 resolve 节点留下的 <code>delete_resource_candidates</code> 候选清单</td></tr>
+    </tbody>
+  </table>
+  <div class="callout info">
+    <span class="co-title">📐 返回值契约：Optional[Dict] 的两重语义</span>
+    <ul style="margin-bottom:0">
+      <li><strong>返回 Dict</strong> = 规则命中，本轮意图决策<strong>到此结束</strong>，LLM 调用次数为 0。五个分支返回的结构完全同构：<code>{"mode": "tool", "intent": ..., "reason": &lt;固定中文解释&gt;, "reply": None, "source": &lt;审计标记&gt;}</code>。</li>
+      <li><strong>返回 None</strong> = 规则层"不认识"这条消息，<strong>弃权</strong>交给 Layer 3。注意 None ≠ chat —— 规则层从不产出聊天决策，"可能是闲聊也可能是没见过的任务"这种判断留给带观察能力的 LLM。</li>
+    </ul>
+  </div>
+  <div class="callout tip">
+    <span class="co-title">⚡ 性能特征</span>
+    全函数无 <code>await</code>、无 IO、无 LLM 调用——只有正则匹配和内存里的 artifacts 列表扫描，微秒级完成。生产环境中大部分明确表述（"写个JD""删除刚才的试卷"）都在这一层被接住，这是整个路由漏斗省钱省时延的主力。
+  </div>
+
+  <h3 id="source-code">1.3 完整源码（reasoning.py:125-177，逐字摘录）</h3>
+  <pre><code><span class="k">def</span> <span class="f">build_rule_agent_plan</span>(
+    service,
+    message: str,
+    attachments: List[Dict[str, Any]],
+    memory_context: str = <span class="s">""</span>,
+    artifacts: Optional[List[Dict[str, Any]]] = <span class="k">None</span>,
+) -&gt; Optional[Dict[str, Any]]:
+    <span class="s">"""规则快通道：明确命中 HR 工具意图时跳过 LLM 决策。"""</span>
+    <span class="c"># ── 段1 · 删除检测 ──────────────────────────────</span>
+    <span class="k">if</span> <span class="f">classify_agent_intent</span>(service, message, attachments) == <span class="s">"resource_delete"</span>:
+        <span class="k">return</span> {<span class="s">"mode"</span>: <span class="s">"tool"</span>, <span class="s">"intent"</span>: <span class="s">"resource_delete"</span>,
+                <span class="s">"reason"</span>: <span class="s">"用户明确要求删除招聘相关产物，调用删除资源工具。"</span>,
+                <span class="s">"reply"</span>: <span class="k">None</span>, <span class="s">"source"</span>: <span class="s">"delete_rule"</span>}
+    <span class="c"># ── 段2 · 评分标准编辑 ──────────────────────────</span>
+    <span class="k">if</span> service.<span class="f">_is_criteria_edit_request</span>(message) <span class="k">or</span> service.<span class="f">_is_criteria_edit_followup</span>(message, memory_context):
+        <span class="k">return</span> {<span class="s">"mode"</span>: <span class="s">"tool"</span>, <span class="s">"intent"</span>: <span class="s">"criteria_edit"</span>,
+                <span class="s">"reason"</span>: <span class="s">"用户要求修改评分标准，先定位最近评分标准并确认修改要求。"</span>,
+                <span class="s">"reply"</span>: <span class="k">None</span>, <span class="s">"source"</span>: <span class="s">"criteria_edit_rule"</span>}
+    <span class="c"># ── 段3 · JD 编辑 ───────────────────────────────</span>
+    <span class="k">if</span> service.<span class="f">_is_jd_edit_request</span>(message) <span class="k">or</span> service.<span class="f">_is_jd_edit_followup</span>(message, memory_context):
+        <span class="k">return</span> {<span class="s">"mode"</span>: <span class="s">"tool"</span>, <span class="s">"intent"</span>: <span class="s">"jd_edit"</span>,
+                <span class="s">"reason"</span>: <span class="s">"用户要求修改已有 JD，先定位最近 JD 并确认修改要求。"</span>,
+                <span class="s">"reply"</span>: <span class="k">None</span>, <span class="s">"source"</span>: <span class="s">"jd_edit_rule"</span>}
+    <span class="c"># ── 段4 · 业务意图快通道（第二次调用 classify） ──</span>
+    rule_intent = <span class="f">classify_agent_intent</span>(service, message, attachments)
+    <span class="k">if</span> rule_intent <span class="k">in</span> {<span class="s">"jd"</span>, <span class="s">"resume_screening"</span>, <span class="s">"interview_plan"</span>, <span class="s">"exam_generate"</span>, <span class="s">"email_notification"</span>}:
+        <span class="k">return</span> {<span class="s">"mode"</span>: <span class="s">"tool"</span>, <span class="s">"intent"</span>: rule_intent,
+                <span class="s">"reason"</span>: <span class="s">"本地规则已明确识别到 HR 工具任务，优先进入对应业务链路。"</span>,
+                <span class="s">"reply"</span>: <span class="k">None</span>, <span class="s">"source"</span>: <span class="s">"rule_intent"</span>}
+    <span class="c"># ── 段5 · 删除候选继承兜底 ──────────────────────</span>
+    <span class="c"># 兜底：上一轮刚列出删除候选清单，用户回复的是候选名称/指代且未命中其它意图时，</span>
+    <span class="c"># 继续删除确认流程。必须放在通用意图规则之后，避免“生成一个JD&lt;候选名&gt;”这类</span>
+    <span class="c"># 含候选名称的明确意图被抢先路由进删除流程</span>
+    <span class="k">if</span> service.<span class="f">_inherit_delete_type_from_candidates</span>(artifacts <span class="k">or</span> [], message):
+        <span class="k">return</span> {<span class="s">"mode"</span>: <span class="s">"tool"</span>, <span class="s">"intent"</span>: <span class="s">"resource_delete"</span>,
+                <span class="s">"reason"</span>: <span class="s">"上一轮刚列出删除候选清单，用户回复的是候选名称或指代，继续删除确认流程。"</span>,
+                <span class="s">"reply"</span>: <span class="k">None</span>, <span class="s">"source"</span>: <span class="s">"delete_followup_rule"</span>}
+    <span class="k">return</span> <span class="k">None</span></code></pre>
+  <p class="dim">※ 上方代码为便于阅读做了换行排版，条件、字符串常量、source 值与源码逐字一致；原始排版见 <span class="fileref">app/agent/reasoning.py:125-177</span>。</p>
+</section>
+
+<!-- ==================== 2. 主流程图 ==================== -->
+<section id="mainflow">
+  <h2><span class="num">2</span>五段决策主流程图</h2>
+  <p>函数体是<strong>五段顺序短路</strong>结构：从上到下依次判定，任何一段命中立即 <code>return</code>，后面各段不再执行；五段全 miss 则 <code>return None</code>。<strong>顺序即优先级</strong>——每一条排序都对应一类真实误判案例（详见<a href="#ordering">第 8 节</a>）。</p>
+
+  <div class="diagram">
+    <div class="flow" style="min-width:820px">
+      <div class="fnode start">输入：message · attachments · memory_context · artifacts</div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+
+      <!-- 段1 -->
+      <div class="dgrow">
+        <div class="fnode decision dg-dec">段1 · 删除检测<small><code>classify_agent_intent(...) == "resource_delete"</code></small><small>底层 = 删除动词（删除|删掉|移除|清理）∧ 招聘对象名词（jd|职位|岗位|简历|候选人|面试|试卷|考试）</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">intent = resource_delete<small>source = delete_rule</small><small>→ 删除子图 parse→resolve→execute</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">未命中 ↓</span><div class="line"></div><div class="head"></div></div>
+
+      <!-- 段2 -->
+      <div class="dgrow">
+        <div class="fnode decision dg-dec">段2 · 评分标准编辑<small><code>_is_criteria_edit_request(message)</code><br>OR <code>_is_criteria_edit_followup(message, memory_context)</code></small><small>显式：评分标准目标词 ∧ 编辑动作词 ｜ followup：记忆含"想具体改哪些评分规则"类追问 ∧ 本轮含修改内容词</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">intent = criteria_edit<small>source = criteria_edit_rule</small><small>→ 编辑子图 parse→locate→rewrite→save</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">未命中 ↓</span><div class="line"></div><div class="head"></div></div>
+
+      <!-- 段3 -->
+      <div class="dgrow">
+        <div class="fnode decision dg-dec">段3 · JD 编辑<small><code>_is_jd_edit_request(message)</code><br>OR <code>_is_jd_edit_followup(message, memory_context)</code></small><small>显式：JD 目标词 ∧ 编辑动作词 ∧（指代上下文 ∨ 明说 jd）｜ followup：记忆含"你想具体改哪些内容"类追问 ∧ 本轮含修改词/属性词</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">intent = jd_edit<small>source = jd_edit_rule</small><small>→ 编辑子图 parse→locate→rewrite→save</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">未命中 ↓</span><div class="line"></div><div class="head"></div></div>
+
+      <!-- 段4 -->
+      <div class="dgrow">
+        <div class="fnode decision dg-dec">段4 · 业务意图快通道<small><code>rule_intent = classify_agent_intent(...)</code>（第二次调用）<br><code>rule_intent ∈ {jd, resume_screening, interview_plan,<br>exam_generate, email_notification}</code></small><small>classify 内部：关键词表 → 附件组合 → 跨轮 followup → 宽泛关键词 → general（详见第 4 节）</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">intent = rule_intent<small>source = rule_intent</small><small>→ 对应业务子图（jd_prepare / prepare / skill_draft）</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">未命中（含 general）↓</span><div class="line"></div><div class="head"></div></div>
+
+      <!-- 段5 -->
+      <div class="dgrow">
+        <div class="fnode decision dg-dec">段5 · 删除候选继承兜底<small><code>_inherit_delete_type_from_candidates(artifacts or [], message)</code> 为真</small><small>artifacts 倒序找最近的 delete_resource_candidates 清单 → 候选名双向包含匹配 ∨ 指代词匹配（详见 5.3）</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">intent = resource_delete<small>source = delete_followup_rule</small><small>→ 回到删除子图继续确认流程</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">未命中 ↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="fnode llm">return None · 规则层弃权<small>交给 Layer 3 plan_agent_action：ReAct 观察型路由（LLM + search_resources），失败再回退 classify_agent_intent 本地规则</small></div>
+    </div>
+    <div class="dg-caption">图 2-1 · build_rule_agent_plan 五段主流程：绿色 = 命中即返回（零 LLM）；紫色 = 弃权下放。任何一段命中，后续段不再执行</div>
+  </div>
+
+  <h3>2.1 五段速览表</h3>
+  <table>
+    <thead><tr><th>段</th><th>判定条件（真值来源）</th><th>intent</th><th>source</th><th>状态载体</th><th>排在这里的理由</th></tr></thead>
+    <tbody>
+      <tr><td class="k">1</td><td>classify 结果 == resource_delete（删除动词 ∧ 对象名词双正则）</td><td><code>resource_delete</code></td><td><code>delete_rule</code></td><td>单轮消息</td><td>破坏性操作优先识别；抢在编辑正则前，防"删除"被段3动作词表当"编辑"</td></tr>
+      <tr><td class="k">2</td><td>评分标准显式请求 ∨ 评分标准 followup（依赖 memory_context）</td><td><code>criteria_edit</code></td><td><code>criteria_edit_rule</code></td><td>单轮 / 记忆文本</td><td>目标词"评分标准"比段3的"职位|岗位"更特定，先匹配特定者</td></tr>
+      <tr><td class="k">3</td><td>JD 显式编辑请求 ∨ JD followup（依赖 memory_context）</td><td><code>jd_edit</code></td><td><code>jd_edit_rule</code></td><td>单轮 / 记忆文本</td><td>三段与 + 反删除豁免；裸指代不接，主动弃权给 Layer 3</td></tr>
+      <tr><td class="k">4</td><td>classify 结果 ∈ 5 个生成类意图集合</td><td>命中的那个 intent</td><td><code>rule_intent</code></td><td>单轮 / 附件</td><td>高频明确表述零 LLM 直达业务链路；general 不在集合内 = 弃权</td></tr>
+      <tr><td class="k">5</td><td>最近删除候选清单 ∧（候选名匹配 ∨ 指代词匹配）</td><td><code>resource_delete</code></td><td><code>delete_followup_rule</code></td><td>artifacts 结构化产物</td><td>必须垫底：防"生成一个JD&lt;候选名&gt;"这类含候选名的新任务被抢进删除流</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ==================== 3. 逐段拆解 ==================== -->
+<section id="stages">
+  <h2><span class="num">3</span>逐段拆解：做什么 · 为什么 · 达到什么效果</h2>
+
+  <h3 id="stage1">3.1 段1 · 删除检测 <span class="h3-tag badge red">reasoning.py:133-140</span></h3>
+  <p><strong>做什么</strong>：调用完整的 <code>classify_agent_intent</code>，但只取 <code>resource_delete</code> 这一个结果。底层判定在 classify 的第一条（<span class="fileref">reasoning.py:99</span>），是两个正则的<strong>与</strong>：</p>
+  <pre><code><span class="k">if</span> re.search(<span class="s">r"删除|删掉|移除|清理"</span>, message) <span class="k">and</span> re.search(<span class="s">r"jd|职位|岗位|简历|候选人|面试|试卷|考试"</span>, lowered):
+    <span class="k">return</span> <span class="s">"resource_delete"</span></code></pre>
+  <ul>
+    <li>动词表只有 4 个：<code>删除|删掉|移除|清理</code>（对原文匹配）；</li>
+    <li>对象表 8 个词：<code>jd|职位|岗位|简历|候选人|面试|试卷|考试</code>（对 <code>lowered = message.lower()</code> 匹配，所以英文 JD 大小写均可）；</li>
+    <li>两个都命中才算"明确要删招聘产物"——只说"删除"不删招聘对象（如"删除邮件草稿"里的其他语境）、或只提"JD"没有删除动词，都不会进这段。</li>
+  </ul>
+  <p><strong>为什么排第一</strong>：① 删除是破坏性操作，表述最明确，优先识别可最快进入<strong>带候选确认环节</strong>的删除子图（resolve 节点列清单等用户指认，不会直接删）；② 段3 的 JD 编辑动作词表里<strong>也包含"删掉|删除|去掉"</strong>——如果编辑规则先跑，"删除这个JD"会被误判成 <code>jd_edit</code> 进改写链路。段1 优先 + <code>_is_jd_edit_request</code> 内部反删除豁免（见 5.1）构成双保险。</p>
+  <p><strong>达到什么效果</strong>：命中即返回 <code>{"intent": "resource_delete", "source": "delete_rule", "reason": "用户明确要求删除招聘相关产物，调用删除资源工具。"}</code>。消息进入删除子图 <code>parse → resolve → execute</code>：解析删除请求 → 定位目标（多个候选时列 <code>delete_resource_candidates</code> 清单结束本轮，等用户指认——这正是段5 存在的前提）→ 执行删除。</p>
+
+  <h3 id="stage2">3.2 段2 · 评分标准编辑 <span class="h3-tag badge amber">reasoning.py:141-148</span></h3>
+  <p><strong>做什么</strong>：两个条件取或，命中其一即返回。</p>
+  <table>
+    <thead><tr><th>分支</th><th>位置</th><th>判定逻辑</th></tr></thead>
+    <tbody>
+      <tr><td class="k">显式请求<br><code>_is_criteria_edit_request</code></td><td><span class="fileref">resources.py:1035-1038</span></td><td><strong>目标词 AND 动作词</strong>。目标词：<code>评分标准|评分规则|打分标准|筛选标准|简历评分标准|简历评分规则</code>；动作词 17 个：<code>改改|修改|调整|优化|更新|编辑|润色|改成|改为|换成|加上|增加|删掉|删除|去掉|降低|提高</code>（即 JD 编辑的 15 个动作词再加"降低|提高"两个调分专用词）</td></tr>
+      <tr><td class="k">跨轮 followup<br><code>_is_criteria_edit_followup</code></td><td><span class="fileref">resources.py:1048-1054</span></td><td>前提 <code>memory_context</code> 非空；① 记忆里能搜到上一轮助手追问原话：<code>想具体改哪些评分规则|等待用户说明要修改哪些评分规则|等待修改要求</code>；② 本轮消息含修改动词或评分属性词：<code>改成|改为|换成|加上|增加|删掉|删除|去掉|降低|提高|分|权重|维度|技能|经验|学历|项目|加分|淘汰</code>（re.I）。两个条件都满足才 True</td></tr>
+    </tbody>
+  </table>
+  <p><strong>为什么在 JD 编辑之前</strong>：评分标准相关请求经常带岗位词（"把这个岗位的评分标准改一下"同时命中段3 的"岗位"目标词），先匹配<strong>更特定</strong>的目标词"评分标准"，避免被段3 宽泛的 <code>职位|岗位</code> 抢走。</p>
+  <p><strong>达到什么效果</strong>：命中即返回 <code>{"intent": "criteria_edit", "source": "criteria_edit_rule", "reason": "用户要求修改评分标准，先定位最近评分标准并确认修改要求。"}</code>，进入编辑子图 <code>parse → locate → rewrite → save</code>。followup 分支的意义：上一轮用户只说"我要改评分标准"，<code>criteria_edit_locate</code> 节点定位到目标后追问<em>"你想具体改哪些评分规则？比如分值、维度、淘汰项或加分项。"</em>（<span class="fileref">nodes/editing.py:283</span>，这句话随消息落库进入下一轮的 memory_context）；本轮用户只回"把学历权重降到10%"——<strong>这句话里没有"评分标准"四个字，显式规则接不住，只有靠记忆才能续上</strong>。</p>
+
+  <h3 id="stage3">3.3 段3 · JD 编辑 <span class="h3-tag badge blue">reasoning.py:149-156</span></h3>
+  <p><strong>做什么</strong>：同样"显式请求 OR 跨轮 followup"。</p>
+  <table>
+    <thead><tr><th>分支</th><th>位置</th><th>判定逻辑</th></tr></thead>
+    <tbody>
+      <tr><td class="k">显式请求<br><code>_is_jd_edit_request</code></td><td><span class="fileref">resources.py:1022-1033</span></td><td>三段与逻辑 + 一条豁免旁路：① <code>has_jd_target</code>：<code>jd|职位描述|岗位说明书|招聘需求|职位|岗位</code>（对 lowered）；② <strong>反删除豁免</strong>：有 JD 目标词 ∧ 命中删除词 ∧ <u>没有</u> <code>把|将|内容|职责|要求|福利|技能|薪资|地点|经验|学历</code> 任一编辑上下文词 → 直接 False；③ <code>has_edit_action</code>：<code>改改|修改|调整|优化|更新|编辑|润色|改成|改为|换成|加上|增加|删掉|删除|去掉</code>；④ 最终 = ①∧③∧（<code>has_context</code>（<code>上次|刚才|刚刚|这个|这份|这条|那个|上一版|最近|最新|原来</code>）∨ 消息含 "jd" ∨ 含"职位描述" ∨ 含"岗位说明书"）。完整内部流程图见 5.1</td></tr>
+      <tr><td class="k">跨轮 followup<br><code>_is_jd_edit_followup</code></td><td><span class="fileref">resources.py:1040-1046</span></td><td>① 记忆含上一轮 <code>jd_edit_locate</code> 追问原话：<code>你想具体改哪些内容|等待用户说明要修改哪些内容|等待修改要求|想具体改哪些内容</code>（<span class="fileref">nodes/editing.py:123</span> 产出）；② 本轮含修改动词或具体属性词：<code>改成|改为|换成|加上|增加|删掉|删除|去掉|薪资|地点|职责|技能|要求|福利|经验|学历|React|Vue|Python|Java</code>（re.I，技术栈名也算——用户可能只回"加上 React 经验要求"甚至"React"）</td></tr>
+    </tbody>
+  </table>
+  <p><strong>第 ④ 条的深意</strong>："改改这个"（只有指代、没有 JD 词）<strong>不会</strong>命中——它可能指评分标准、试卷或别的东西，规则层不敢猜，弃权交给 Layer 3 让 LLM 调 <code>search_resources</code> 观察后再判。而"改改刚才那个JD"（指代 + JD 词）或"修改JD的薪资部分"（明说）才够确定。<strong>规则层只接高置信度表述，模糊表述主动下放</strong>——这是整个快通道不误伤的关键设计。</p>
+  <p><strong>达到什么效果</strong>：命中即返回 <code>{"intent": "jd_edit", "source": "jd_edit_rule", "reason": "用户要求修改已有 JD，先定位最近 JD 并确认修改要求。"}</code>，进入编辑子图 <code>parse → locate → rewrite → save</code>（locate 找不到明确修改要求时会追问，进入 followup 等待态）。</p>
+
+  <h3 id="stage4">3.4 段4 · 业务意图快通道 <span class="h3-tag badge green">reasoning.py:157-165</span></h3>
+  <p><strong>做什么</strong>：<strong>第二次</strong>调用 <code>classify_agent_intent</code>，这次取"生成类"五意图：</p>
+  <pre><code>rule_intent = <span class="f">classify_agent_intent</span>(service, message, attachments)
+<span class="k">if</span> rule_intent <span class="k">in</span> {<span class="s">"jd"</span>, <span class="s">"resume_screening"</span>, <span class="s">"interview_plan"</span>, <span class="s">"exam_generate"</span>, <span class="s">"email_notification"</span>}:
+    <span class="k">return</span> {..., <span class="s">"intent"</span>: rule_intent, <span class="s">"source"</span>: <span class="s">"rule_intent"</span>, ...}</code></pre>
+  <ul>
+    <li>集合<strong>不含</strong> <code>resource_delete / criteria_edit / jd_edit</code>——这三个结果分别已被段1/2/3 消费（classify 是纯函数，同输入必同输出，段1-3 没命中就意味着第二次调用也不会返回它们，详见 4.3）；</li>
+    <li>集合<strong>不含</strong> <code>general</code>——classify 的兜底结果表示"关键词全 miss"，这种消息可能是闲聊也可能是规则没见过的任务表述，规则层做不了这个判断，弃权给 Layer 3（LLM 看了记忆、调了观察工具后可能判 chat，也可能判出具体工具）。</li>
+  </ul>
+  <p><strong>达到什么效果</strong>：命中即返回 <code>{"intent": rule_intent, "source": "rule_intent", "reason": "本地规则已明确识别到 HR 工具任务，优先进入对应业务链路。"}</code>。这是日常<strong>最高频</strong>的命中段："帮我写个后端JD""根据这份简历筛选候选人""出一套笔试卷"这类明确表述都在这里被接住，整条链路一次 LLM 路由调用都不发生。classify 内部的完整判定堆叠见<a href="#classify">第 4 节</a>。</p>
+
+  <h3 id="stage5">3.5 段5 · 删除候选继承兜底 <span class="h3-tag badge purple">reasoning.py:169-176</span></h3>
+  <p><strong>做什么</strong>：调用 <code>_inherit_delete_type_from_candidates(artifacts or [], message)</code>（<span class="fileref">resources.py:94-121</span>），返回非 None（truthy 元组）即命中。内部逻辑（流程图见 5.3）：</p>
+  <ol>
+    <li>在 <code>artifacts</code> 里<strong>倒序</strong>扫描，找最近的 <code>type == "delete_resource_candidates"</code> 产物——这是上一轮删除子图 resolve 节点列出的候选清单（<span class="fileref">nodes/resources.py:153</span> 产出）；找不到 → None；</li>
+    <li>清单的 <code>content.resource_type</code> 必须 ∈ <code>{"jd", "resume", "interview", "exam"}</code>，否则 → None；</li>
+    <li><strong>命中方式 A · 名称匹配</strong>：用户消息与清单里某候选名各自经 <code>_normalize_candidate_match_text</code> 归一化（去空白/下划线/横线/括号/中英文标点，转小写，<span class="fileref">core.py:917-918</span>）后<strong>双向包含</strong>（<code>name in normalized_message or normalized_message in name</code>）→ 返回 <code>(resource_type, True)</code>，True 表示可把用户回复原文直接当定位关键词；</li>
+    <li><strong>命中方式 B · 指代匹配</strong>：消息命中指代词正则 <code>这个|那个|该|它|它们|刚才|刚刚|最新|最近|上一个|上一条|第一个|最后</code> → 返回 <code>(resource_type, False)</code>；</li>
+    <li>都不中 → None。</li>
+  </ol>
+  <p><strong>为什么必须放最后</strong>（源码注释 <span class="fileref">reasoning.py:166-168</span> 原话）：</p>
+  <pre><code><span class="c"># 兜底：上一轮刚列出删除候选清单，用户回复的是候选名称/指代且未命中其它意图时，</span>
+<span class="c"># 继续删除确认流程。必须放在通用意图规则之后，避免“生成一个JD&lt;候选名&gt;”这类</span>
+<span class="c"># 含候选名称的明确意图被抢先路由进删除流程</span></code></pre>
+  <p>典型场景：上一轮删除子图列出了简历候选人清单（含"张三"），本轮用户说"给张三生成一个JD"——消息里<strong>恰好含有</strong>候选名"张三"，名称匹配会命中。如果段5 先跑，这条明确的新任务就被抢进删除确认流。放在段4 之后，"给张三生成一个JD"会先在段4 被 classify 判成 <code>jd</code> 返回，段5 根本没机会执行。</p>
+  <p><strong>达到什么效果</strong>：命中即返回 <code>{"intent": "resource_delete", "source": "delete_followup_rule", "reason": "上一轮刚列出删除候选清单，用户回复的是候选名称或指代，继续删除确认流程。"}</code>——接住删除多轮确认中用户的<strong>裸回复</strong>（"第一个""后端工程师JD""就它"）。它和段2/3 的 followup 同属"跨轮上下文接续"，但状态载体不同：编辑 followup 的状态在 <strong>memory 文本</strong>里（字符串匹配追问原话），删除继承的状态在 <strong>artifacts 结构化产物</strong>里（更可靠，所以敢用双向名称包含这种精确逻辑）。</p>
+
+  <h3 id="stage-none">3.6 全部未命中 → return None <span class="h3-tag badge purple">reasoning.py:177</span></h3>
+  <p>五段全 miss，函数返回 <code>None</code>。<code>resolve_intent_and_plan</code> 随后落入 <code>plan_agent_action</code>（Layer 3）：</p>
+  <ul>
+    <li><code>AGENT_ROUTER_MODE=react</code>（默认）且 LLM 可用 → ReAct 路由器带 <code>search_resources</code> 只读观察工具，LLM 先查"刚才那个/上次那个"指向的资源现状再输出结构化决策（chat / use_tool / ask_user）；</li>
+    <li>LLM 不可用或路由失败 → 兜底<strong>再调一次</strong> <code>classify_agent_intent</code>，此时连 <code>general</code> 也接受，翻成 chat 决策（<span class="fileref">reasoning.py:244-254</span>）。</li>
+  </ul>
+  <div class="callout warn">
+    <span class="co-title">⚠️ 容易误解的一点</span>
+    <code>return None</code> 不代表"这是闲聊"。规则层的哲学是<strong>精确率优先于召回率</strong>：误路由的代价（把闲聊送进业务链路、或把 A 任务送进 B 链路）远高于多调一次 LLM 的代价，所以一切拿不准的表述都下放给有观察能力的 Layer 3。
+  </div>
+</section>
+
+<!-- ==================== 4. classify_agent_intent ==================== -->
+<section id="classify">
+  <h2><span class="num">4</span>classify_agent_intent 内部拆解</h2>
+  <p>段1 和段4 都构建在这个函数上（<span class="fileref">reasoning.py:96-122</span>）。它本身又是一个小型顺序漏斗，共 11 级判定，全部命中即短路：</p>
+
+  <h3 id="classify-flow">4.1 内部流程图</h3>
+  <div class="diagram">
+    <div class="flow" style="min-width:800px">
+      <div class="fnode start">输入：message（+ lowered = message.lower()）· attachments</div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C1 · 删除双正则<small><code>删除|删掉|移除|清理</code> ∧ <code>jd|职位|岗位|简历|候选人|面试|试卷|考试</code>(lowered)</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">resource_delete</div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C2 · <code>_is_criteria_edit_request(message)</code><small>评分标准目标词 ∧ 编辑动作词（含降低|提高）</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">criteria_edit</div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C3 · <code>_is_jd_edit_request(message)</code><small>JD 目标词 ∧ 编辑动作词 ∧（指代 ∨ 明说 jd）；含反删除豁免</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">jd_edit</div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C4 · 关键词表快速分类<small><code>intent_service.classify_intent_fast(message)</code> 命中<br>且 <code>fast_intent in service.tool_registry</code>（白名单过滤 kb_qa）</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">fast_intent<small>（6 组关键词，见 4.2）</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C5 · 附件组合 · 简历<small>有 pdf|doc|docx|txt|md|markdown 附件 ∧ <code>评分|筛选|匹配|简历|候选人</code></small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">resume_screening</div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C6 · 附件组合 · 试卷<small>有文档附件 ∧ <code>试卷|考试|出题|题目|笔试</code></small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">exam_generate</div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C7 · 跨轮 followup（招聘链路下一步）<small><code>_is_followup_resume_screening_loop_request</code>：分数词（高分|通过|合格|大于60…）∧ 处置词（面试|方案|计划|删除|淘汰|候选人|简历）<br><code>_is_followup_interview_exam_request</code>：指代词（当前|这个|该|刚才|刚生成|上一个|面试方案|面试计划）∧ 考试词（试卷|考试|笔试|出题|题目|测评）</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">前者 → interview_plan<small>后者 → exam_generate</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C8 · 考试宽泛词<small><code>试卷|考试|出题|题目|笔试</code></small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">exam_generate</div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C9 · 招聘宽泛词<small><code>招聘|岗位|职位|jd|job</code>（lowered）</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">jd</div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">C10 · 面试/邮件分叉<small><code>面试|候选人|邀约|通知|邮件</code> 命中后再判：<code>邮件|通知|邀约|邀请</code> ?</small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">是 → email_notification<small>否 → interview_plan</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">↓</span><div class="line"></div><div class="head"></div></div>
+
+      <div class="fnode fall">C11 · 兜底：general<small>所有正则全 miss —— 段4 不接受该值，等价于弃权</small></div>
+    </div>
+    <div class="dg-caption">图 4-1 · classify_agent_intent 的 11 级内部漏斗（reasoning.py:96-122）：删除 → 编辑 → 关键词表 → 附件组合 → 跨轮 followup → 宽泛词 → general</div>
+  </div>
+
+  <h3 id="classify-keywords">4.2 C4 关键词表全量（intent_service.py:36-43）</h3>
+  <p><code>classify_intent_fast</code> 把消息转小写后，按下表<strong>从上到下</strong>逐组做子串匹配（<code>w.lower() in q</code>），首个命中的组即返回：</p>
+  <table>
+    <thead><tr><th>顺序</th><th>intent</th><th>关键词（任一子串命中即中）</th></tr></thead>
+    <tbody>
+      <tr><td class="k">1</td><td><code>resume_screening</code></td><td>简历筛选 · 筛选简历 · 简历评分 · 评价简历 · 上传简历 · 候选人筛选 · 批量筛选</td></tr>
+      <tr><td class="k">2</td><td><code>jd</code></td><td>写jd · 生成jd · 职位描述 · 岗位职责 · 招聘jd · job description · <strong>JD</strong></td></tr>
+      <tr><td class="k">3</td><td><code>email_notification</code></td><td>邮件通知 · 邮件草稿 · 写邮件 · 发邮件 · 发送邮件 · 通知邮件 · 邮件邀约 · 邀约邮件 · 面试邀约 · 面试邀请邮件 · 考试邀请 · 考试邀请邮件 · 通知候选人 · offer邮件</td></tr>
+      <tr><td class="k">4</td><td><code>exam_generate</code></td><td>试卷 · 生成试卷 · 考试 · 题库 · 出题 · 考试试卷 · 自动阅卷</td></tr>
+      <tr><td class="k">5</td><td><code>interview_plan</code></td><td>面试方案 · 面试流程 · 面试题 · 面试计划 · 生成面试 · 安排面试</td></tr>
+      <tr><td class="k">6</td><td><code>kb_qa</code></td><td>知识库 · 问答 · 根据知识库 · 查文档 · 文档问答 · QA</td></tr>
+    </tbody>
+  </table>
+  <div class="callout info">
+    <span class="co-title">🔍 两个细节</span>
+    <ul style="margin-bottom:0">
+      <li>关键词 <code>"JD"</code> 转小写后就是 <code>"jd"</code>，是子串匹配——所以<strong>任何含 "jd" 字样的消息</strong>（如"写个后端JD"）都会在 C4 直接命中 jd 组，不需要走到 C9 宽泛词。</li>
+      <li><code>kb_qa</code> 组命中后还要过 <code>fast_intent in service.tool_registry</code> 白名单（reasoning.py:107）——tool_registry 只注册了 jd / jd_edit / criteria_edit / resume_screening / interview_plan / exam_generate / resource_delete + skill bundles（当前为 email_notification），<strong>kb_qa 不在其中</strong>，被过滤后继续往下走（图路由里没有知识库子图，kb_qa 是旧的前端路由意图）。</li>
+    </ul>
+  </div>
+
+  <h3 id="classify-twice">4.3 两次调用的关系：为什么重复调用是安全的</h3>
+  <p><code>build_rule_agent_plan</code> 在段1（line 133）和段4（line 157）各调用一次 <code>classify_agent_intent</code>，入参完全相同。这不是 bug，而是<strong>必须拆开</strong>：段2、段3 的编辑判定要插在两次调用之间（编辑请求同时会命中 classify 里的 C2/C3，必须让带 memory 的 followup 规则先跑）。</p>
+  <p>关键推理：classify 是<strong>纯函数</strong>（同输入必同输出），且它的 C1/C2/C3 与段1/2/3 的显式判定同源——</p>
+  <table>
+    <thead><tr><th>classify 可能返回</th><th>到达段4 时还可能吗</th><th>原因</th></tr></thead>
+    <tbody>
+      <tr><td class="k">resource_delete（C1）</td><td>❌ 不可能</td><td>段1 用相同输入判过 == resource_delete 没命中；纯函数结果不变</td></tr>
+      <tr><td class="k">criteria_edit（C2）</td><td>❌ 不可能</td><td>段2 没命中 ⇒ <code>_is_criteria_edit_request(message)</code> 为 False（followup 不影响 C2）⇒ classify 的 C2 也不会命中</td></tr>
+      <tr><td class="k">jd_edit（C3）</td><td>❌ 不可能</td><td>同理：段3 没命中 ⇒ <code>_is_jd_edit_request(message)</code> 为 False ⇒ C3 不命中</td></tr>
+      <tr><td class="k">C4-C10 的 5 个业务意图</td><td>✅ 段4 的取值来源</td><td>命中集合 {jd, resume_screening, interview_plan, exam_generate, email_notification} 即返回 rule_intent plan</td></tr>
+      <tr><td class="k">general（C11）</td><td>✅ 可能</td><td>不在段4 集合内 ⇒ 不返回 ⇒ 落到段5</td></tr>
+    </tbody>
+  </table>
+  <p class="dim">所以第二次调用<strong>实际上等价于从 C4 开始执行</strong>。开销上纯正则重复一遍是微秒级，可忽略；但代码可读性上确实可以合并为一次调用 + 结果分派（见<a href="#limits">第 9 节</a>）。</p>
+</section>
+
+<!-- ==================== 5. 助手函数字典 ==================== -->
+<section id="helpers">
+  <h2><span class="num">5</span>判定助手函数字典</h2>
+  <p>五段规则共依赖 9 个助手方法，分散在两个 mixin 里（AgentService 通过多继承组装，<code>build_rule_agent_plan</code> 经 <code>service.</code> 前缀调用）：</p>
+  <table>
+    <thead><tr><th>函数</th><th>位置</th><th>输入</th><th>一句话逻辑</th><th>被谁用</th></tr></thead>
+    <tbody>
+      <tr><td class="k"><code>_is_criteria_edit_request</code></td><td><span class="fileref">resources.py:1035-1038</span></td><td>message</td><td>评分标准目标词 ∧ 编辑动作词</td><td>段2 · classify C2</td></tr>
+      <tr><td class="k"><code>_is_criteria_edit_followup</code></td><td><span class="fileref">resources.py:1048-1054</span></td><td>message, memory_context</td><td>记忆含评分追问原话 ∧ 本轮含修改/评分属性词</td><td>段2</td></tr>
+      <tr><td class="k"><code>_is_jd_edit_request</code></td><td><span class="fileref">resources.py:1022-1033</span></td><td>message</td><td>JD 目标词 ∧ 编辑动作词 ∧（指代 ∨ 明说 jd）；反删除豁免</td><td>段3 · classify C3</td></tr>
+      <tr><td class="k"><code>_is_jd_edit_followup</code></td><td><span class="fileref">resources.py:1040-1046</span></td><td>message, memory_context</td><td>记忆含 JD 追问原话 ∧ 本轮含修改/属性/技术栈词</td><td>段3</td></tr>
+      <tr><td class="k"><code>_inherit_delete_type_from_candidates</code></td><td><span class="fileref">resources.py:94-121</span></td><td>artifacts, message</td><td>倒序找删除候选清单 → 名称双向包含 ∨ 指代词 → (类型, 是否名称命中)</td><td>段5</td></tr>
+      <tr><td class="k"><code>_normalize_candidate_match_text</code></td><td><span class="fileref">core.py:917-918</span></td><td>text</td><td><code>re.sub(r"[\s_\-()[\]【】（）.。·、,，]+", "", str(text or "").lower())</code> 归一化</td><td>段5 名称匹配</td></tr>
+      <tr><td class="k"><code>_filter_attachments</code></td><td><span class="fileref">core.py:146-147</span></td><td>attachments, extensions</td><td>按扩展名过滤附件列表（extension 在 _normalize_attachments 里从文件名提取转小写）</td><td>classify C5/C6</td></tr>
+      <tr><td class="k"><code>_is_followup_resume_screening_loop_request</code></td><td><span class="fileref">core.py:920-924</span></td><td>message</td><td>分数词（高分|通过|合格|大于60|低分|不合格…）∧ 处置词（面试|方案|计划|删除|淘汰|候选人|简历）</td><td>classify C7</td></tr>
+      <tr><td class="k"><code>_is_followup_interview_exam_request</code></td><td><span class="fileref">core.py:926-930</span></td><td>message</td><td>指代词（当前|这个|该|刚才|刚生成|上一个|面试方案|面试计划）∧ 考试词（试卷|考试|笔试|出题|题目|测评）</td><td>classify C7</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="helper-jd-edit">5.1 _is_jd_edit_request 内部流程图</h3>
+  <div class="diagram">
+    <div class="flow" style="min-width:700px">
+      <div class="fnode start">输入：message（lowered = message.lower()）</div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">① has_jd_target？<small><code>jd|职位描述|岗位说明书|招聘需求|职位|岗位</code>（lowered）</small></div>
+        <div class="harrow" style="color:var(--red)"><span>否</span><div class="hshaft"><div class="hline" style="background:var(--red)"></div><div class="hhead" style="border-left-color:var(--red)"></div></div></div>
+        <div class="fnode dead dg-res">return False<small>与 JD 无关，交给后续段</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">是 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">② 反删除豁免旁路<small>命中 <code>删除|删掉|移除|清理</code> ∧ <u>未</u>命中 <code>把|将|内容|职责|要求|福利|技能|薪资|地点|经验|学历</code> ？</small></div>
+        <div class="harrow" style="color:var(--red)"><span>是</span><div class="hshaft"><div class="hline" style="background:var(--red)"></div><div class="hhead" style="border-left-color:var(--red)"></div></div></div>
+        <div class="fnode dead dg-res">return False<small>这更像删除请求——让位段1/删除链路（第二道保险）</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">否 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">③ has_edit_action？<small><code>改改|修改|调整|优化|更新|编辑|润色|改成|改为|换成|加上|增加|删掉|删除|去掉</code></small></div>
+        <div class="harrow" style="color:var(--red)"><span>否</span><div class="hshaft"><div class="hline" style="background:var(--red)"></div><div class="hhead" style="border-left-color:var(--red)"></div></div></div>
+        <div class="fnode dead dg-res">return False<small>提到 JD 但没有编辑动作（如"写个JD"→ 归段4 生成链路）</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">是 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">④ 锚定确认：has_context ∨ 明说<small><code>上次|刚才|刚刚|这个|这份|这条|那个|上一版|最近|最新|原来</code> ∨ 含"jd" ∨ 含"职位描述" ∨ 含"岗位说明书"</small></div>
+        <div class="harrow" style="color:var(--red)"><span>否</span><div class="hshaft"><div class="hline" style="background:var(--red)"></div><div class="hhead" style="border-left-color:var(--red)"></div></div></div>
+        <div class="fnode dead dg-res">return False<small>编辑对象不明确 → 弃权给 Layer 3 观察判断</small></div>
+      </div>
+      <div class="farrow"><span class="lbl hit">是 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode rule">return True → 段3 命中<small>intent = jd_edit · source = jd_edit_rule</small></div>
+    </div>
+    <div class="dg-caption">图 5-1 · _is_jd_edit_request 四步判定链（resources.py:1022-1033）：①③④ 是与逻辑串联，② 是中途豁免旁路</div>
+  </div>
+  <p class="dim">对应源码返回行（resources.py:1033）：<code>return has_jd_target and has_edit_action and (has_context or "jd" in lowered or "职位描述" in message or "岗位说明书" in message)</code>。注意"明说"分支的三个词是<strong>子串判断</strong>而非正则：<code>"jd" in lowered</code>、<code>"职位描述" in message</code>、<code>"岗位说明书" in message</code>。</p>
+
+  <h3 id="helper-followup">5.2 followup 跨轮状态机：状态藏在记忆文本里</h3>
+  <p>两个 followup 函数（JD 版 / 评分标准版）结构完全相同，本质是一个<strong>用字符串匹配实现的跨轮状态机</strong>："等待态"由上一轮 locate 节点的追问原话标记，追问随消息落库，下一轮被 <code>build_conversation_memory</code> 拼进 memory_context：</p>
+  <div class="diagram">
+    <div class="flow" style="min-width:760px">
+      <div class="steps" style="min-width:760px">
+        <div class="step s1">
+          <div class="st-num">1</div>
+          <div class="st-title">上一轮 · 用户</div>
+          <div class="st-desc">"我要改评分标准"<br>（命中段2 显式规则 → criteria_edit）</div>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step s2">
+          <div class="st-num">2</div>
+          <div class="st-title">上一轮 · locate 节点</div>
+          <div class="st-desc">定位到目标但没有具体修改要求 → 追问：<em>"你想具体改哪些评分规则？比如分值、维度、淘汰项或加分项。"</em> 本轮结束</div>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step s3">
+          <div class="st-num">3</div>
+          <div class="st-title">追问落库进记忆</div>
+          <div class="st-desc">下一轮 route_intent 里 build_conversation_memory 把这句助手消息拼进 memory_context —— 这就是"等待态"</div>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step s4">
+          <div class="st-num">4</div>
+          <div class="st-title">本轮 · 用户裸回复</div>
+          <div class="st-desc">"把学历权重降到10%"<br>（没有"评分标准"四个字，显式规则接不住）</div>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step s5">
+          <div class="st-num">5</div>
+          <div class="st-title">followup 命中</div>
+          <div class="st-desc">记忆含追问原话 ✓ ∧ 本轮含 降低|学历|权重 ✓ → criteria_edit_rule，续上上一轮的编辑流程</div>
+        </div>
+      </div>
+    </div>
+    <div class="dg-caption">图 5-2 · followup 跨轮状态机：JD 版追问原话在 nodes/editing.py:123，评分标准版在 nodes/editing.py:283</div>
+  </div>
+  <table>
+    <thead><tr><th></th><th>JD followup（resources.py:1040-1046）</th><th>评分标准 followup（resources.py:1048-1054）</th></tr></thead>
+    <tbody>
+      <tr><td class="k">等待态标记（搜 memory_context）</td><td><code>你想具体改哪些内容 | 等待用户说明要修改哪些内容 | 等待修改要求 | 想具体改哪些内容</code></td><td><code>想具体改哪些评分规则 | 等待用户说明要修改哪些评分规则 | 等待修改要求</code></td></tr>
+      <tr><td class="k">本轮内容词（搜 message，re.I）</td><td><code>改成|改为|换成|加上|增加|删掉|删除|去掉|薪资|地点|职责|技能|要求|福利|经验|学历|React|Vue|Python|Java</code></td><td><code>改成|改为|换成|加上|增加|删掉|删除|去掉|降低|提高|分|权重|维度|技能|经验|学历|项目|加分|淘汰</code></td></tr>
+      <tr><td class="k">memory_context 为空时</td><td colspan="2">都直接 return False（第一轮对话不可能有 followup）</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="helper-inherit">5.3 _inherit_delete_type_from_candidates 内部流程图</h3>
+  <div class="diagram">
+    <div class="flow" style="min-width:760px">
+      <div class="fnode start">输入：artifacts（图状态累积产物列表）· message</div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">① 倒序扫描 artifacts<small>找最近的 <code>type == "delete_resource_candidates"</code>（上一轮 delete_resolve 产出）</small></div>
+        <div class="harrow" style="color:var(--red)"><span>没找到</span><div class="hshaft"><div class="hline" style="background:var(--red)"></div><div class="hhead" style="border-left-color:var(--red)"></div></div></div>
+        <div class="fnode dead dg-res">return None<small>没有待确认的删除上下文</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">找到 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">② 资源类型合法？<small><code>content.resource_type ∈ {jd, resume, interview, exam}</code></small></div>
+        <div class="harrow" style="color:var(--red)"><span>否</span><div class="hshaft"><div class="hline" style="background:var(--red)"></div><div class="hhead" style="border-left-color:var(--red)"></div></div></div>
+        <div class="fnode dead dg-res">return None<small>不认识的清单类型不继承</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">是 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">③ 名称匹配（方式 A）<small>message 归一化后与清单里任一候选 name 归一化后<strong>双向包含</strong>：<code>name in msg or msg in name</code></small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">return (resource_type, True)<small>True = 可把回复原文当定位关键词</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">未命中 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="dgrow narrow">
+        <div class="fnode decision dg-dec">④ 指代匹配（方式 B）<small><code>这个|那个|该|它|它们|刚才|刚刚|最新|最近|上一个|上一条|第一个|最后</code></small></div>
+        <div class="harrow"><span>命中</span><div class="hshaft"><div class="hline"></div><div class="hhead"></div></div></div>
+        <div class="fnode rule dg-res">return (resource_type, False)<small>False = 需 resolve 节点按序数/指代再解析</small></div>
+      </div>
+      <div class="farrow"><span class="lbl miss">未命中 ↓</span><div class="line"></div><div class="head"></div></div>
+      <div class="fnode fall">return None<small>裸回复既不含候选名也无指代词 → 弃权（段5 未命中，函数整体 return None）</small></div>
+    </div>
+    <div class="dg-caption">图 5-3 · 删除候选继承四步流程（resources.py:94-121）：返回元组任一元素都算 truthy，段5 只用"是否非 None"判断</div>
+  </div>
+  <div class="callout info">
+    <span class="co-title">🔧 归一化函数 _normalize_candidate_match_text（core.py:917-918）</span>
+    <code>re.sub(r"[\s_\-()[\]【】（）.。·、,，]+", "", str(text or "").lower())</code> —— 去掉空白、下划线、横线、中英文括号、句点、间隔号、顿号、逗号并转小写。效果："后端开发工程师（JD）" 与 "后端开发工程师jd" 归一化后相同，用户少打个括号也能对上。
+  </div>
+
+  <h3 id="helper-misc">5.4 其他小工具</h3>
+  <ul>
+    <li><code>_filter_attachments(attachments, extensions)</code>（core.py:146-147）：一行列表推导，按 <code>extension</code> 字段过滤。<code>extension</code> 由 <code>_normalize_attachments</code>（core.py:132-144）从文件名最后一个 "." 之后截取并转小写。classify C5/C6 用集合 <code>{"pdf","doc","docx","txt","md","markdown"}</code> 过滤"文档类附件"。</li>
+    <li><code>_is_followup_resume_screening_loop_request</code>（core.py:920-924）：分数词正则 <code>高分|通过|合格|大于\s*60|超过\s*60|60\s*分以上|分数高|低分|不合格|小于\s*60|低于\s*60</code> ∧ 处置词正则 <code>面试|方案|计划|删除|淘汰|候选人|简历</code>。对应简历评分完成后的建议话术（"为高分候选人生成面试计划"），用户照着建议回复时直接接住。</li>
+    <li><code>_is_followup_interview_exam_request</code>（core.py:926-930）：指代词正则 <code>当前|这个|该|刚才|刚生成|上一个|面试方案|面试计划</code> ∧ 考试词正则 <code>试卷|考试|笔试|出题|题目|测评</code>。对应"面试方案生成完 → 顺手出笔试卷"的链路下一步。</li>
+  </ul>
+</section>
+
+<!-- ==================== 6. 下游消费链路 ==================== -->
+<section id="downstream">
+  <h2><span class="num">6</span>返回之后的消费链路</h2>
+  <p>命中返回的 plan dict 沿如下路径变成实际的图执行：</p>
+  <div class="diagram">
+    <div class="flow" style="min-width:700px">
+      <div class="fnode rule">build_rule_agent_plan 返回 plan<small>{mode:"tool", intent, reason, reply:None, source}</small></div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="fnode route">resolve_intent_and_plan<small>返回 (agent_plan["intent"], agent_plan)（reasoning.py:93）</small></div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="fnode route">route_intent_node<small>写入图状态：intent / agent_plan / route / memory_context / dest_node<br>dest_node 折叠（routing.py:57-62）：plan.mode=="chat" ∨ intent=="general" → "chat"；intent ∈ skill bundles → "skill_draft"；其余 → intent 本身（"jd" 由条件边再翻译成 jd_prepare）</small></div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="fnode route">主图条件边 _route_destination<small>dest == "jd" → "jd_prepare"；其余原样（graph.py:181-185）</small></div>
+      <div class="farrow"><div class="line"></div><div class="head"></div></div>
+      <div class="fnode end">对应意图子图开始执行<small>agent_plan.reason 作为决策解释下发前端（agent_service.py:144 将其填入"完成需求判断"步骤 detail 经 SSE 展示）</small></div>
+    </div>
+    <div class="dg-caption">图 6-1 · plan dict 从产出到消费的完整链路</div>
+  </div>
+  <table>
+    <thead><tr><th>段</th><th>intent</th><th>dest_node</th><th>子图节点链</th><th>结束条件</th></tr></thead>
+    <tbody>
+      <tr><td class="k">1 / 5</td><td><code>resource_delete</code></td><td>resource_delete</td><td>parse → resolve → execute</td><td>resolve 列候选清单（结束本轮等指认）或 execute 删除完成</td></tr>
+      <tr><td class="k">2</td><td><code>criteria_edit</code></td><td>criteria_edit</td><td>parse → locate → rewrite → save</td><td>locate 追问修改要求（结束本轮进 followup 等待态）/ rewrite 产出确认响应 / save 保存完成</td></tr>
+      <tr><td class="k">3</td><td><code>jd_edit</code></td><td>jd_edit</td><td>parse → locate → rewrite → save</td><td>同上</td></tr>
+      <tr><td class="k">4</td><td><code>jd</code></td><td>jd_prepare</td><td>jd_prepare → jd_confirm（interrupt）→ jd_execute</td><td>jd_confirm 产出确认请求（本轮结束）；确认后 resume 走 jd_execute</td></tr>
+      <tr><td class="k">4</td><td><code>resume_screening</code> / <code>interview_plan</code> / <code>exam_generate</code></td><td>同 intent</td><td>prepare（单节点子图）</td><td>prepare 产出准备结果/表单即结束</td></tr>
+      <tr><td class="k">4</td><td><code>email_notification</code>（skill bundle）</td><td>skill_draft</td><td>skill_draft → skill_send</td><td>draft 产出草稿（本轮结束）；用户确认回传（Layer 1）后 send 执行</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ==================== 7. 典型消息走查 ==================== -->
+<section id="examples">
+  <h2><span class="num">7</span>典型消息全程走查</h2>
+  <p>七条消息按五段规则逐一判定（✓ = 该段命中并返回；· = 该段判定为 False 继续下行）：</p>
+  <table>
+    <thead><tr><th>#</th><th>消息（及上下文）</th><th>段1</th><th>段2</th><th>段3</th><th>段4</th><th>段5</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="k">1</td>
+        <td>"删除昨天生成的那个后端JD"</td>
+        <td>✓</td><td>—</td><td>—</td><td>—</td><td>—</td>
+        <td><span class="badge red">resource_delete</span> <span class="badge gray">delete_rule</span><br><small>删除动词"删除" ∧ 对象词"jd"（lowered）双命中</small></td>
+      </tr>
+      <tr>
+        <td class="k">2</td>
+        <td>"帮我改改这个JD"</td>
+        <td>·<br><small>无删除动词</small></td>
+        <td>·<br><small>无评分标准目标词</small></td>
+        <td>✓<br><small>jd ∧ 改改 ∧ 这个</small></td>
+        <td>—</td><td>—</td>
+        <td><span class="badge blue">jd_edit</span> <span class="badge gray">jd_edit_rule</span></td>
+      </tr>
+      <tr>
+        <td class="k">3</td>
+        <td>"把学历的权重降低到10%"<br><small>memory 含上一轮追问"你想具体改哪些评分规则？…"</small></td>
+        <td>·<br><small>classify 判到 general</small></td>
+        <td>✓<br><small>followup：记忆追问 ∧ 降低|学历|权重</small></td>
+        <td>—</td><td>—</td><td>—</td>
+        <td><span class="badge amber">criteria_edit</span> <span class="badge gray">criteria_edit_rule</span></td>
+      </tr>
+      <tr>
+        <td class="k">4</td>
+        <td>"写个后端JD"</td>
+        <td>·</td>
+        <td>·</td>
+        <td>·<br><small>"写"不在编辑动作词表</small></td>
+        <td>✓<br><small>C4 关键词"JD"→jd ∈ 集合</small></td>
+        <td>—</td>
+        <td><span class="badge green">jd</span> <span class="badge gray">rule_intent</span></td>
+      </tr>
+      <tr>
+        <td class="k">5</td>
+        <td>"给张三生成一个JD"<br><small>artifacts 含上一轮简历删除候选清单（内有"张三"）</small></td>
+        <td>·</td><td>·</td>
+        <td>·<br><small>"生成"不是编辑动作</small></td>
+        <td>✓<br><small>C4 关键词"JD"→jd</small></td>
+        <td><strong>未执行</strong></td>
+        <td><span class="badge green">jd</span> <span class="badge gray">rule_intent</span><br><small>⭐ 若段5 在前会因"张三"名称匹配误入删除流——这就是它必须垫底的原因</small></td>
+      </tr>
+      <tr>
+        <td class="k">6</td>
+        <td>"第一个"<br><small>artifacts 含上一轮 JD 删除候选清单</small></td>
+        <td>·</td><td>·</td><td>·</td>
+        <td>·<br><small>classify → general ∉ 集合</small></td>
+        <td>✓<br><small>清单类型 jd 合法 ∧ 指代词"第一个"</small></td>
+        <td><span class="badge red">resource_delete</span> <span class="badge gray">delete_followup_rule</span></td>
+      </tr>
+      <tr>
+        <td class="k">7</td>
+        <td>"今天天气怎么样"</td>
+        <td>·</td><td>·</td><td>·</td><td>·<br><small>general</small></td><td>·<br><small>无候选清单</small></td>
+        <td><span class="badge purple">None → Layer 3</span><br><small>ReAct 路由大概率判 chat</small></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="callout tip">
+    <span class="co-title">✅ 走查已用真实代码验证</span>
+    上表 7 条消息全部通过直接 import 线上源码（<code>build_rule_agent_plan</code> / <code>classify_agent_intent</code> / 各 mixin 助手方法）+ 构造假 service（真 IntentService 关键词表、真 tool_registry 键集合）跑过断言，实际返回值与表中"结果"列一致。
+  </div>
+</section>
+
+<!-- ==================== 8. 顺序设计 ==================== -->
+<section id="ordering">
+  <h2><span class="num">8</span>顺序设计与误判防线</h2>
+  <p>五段的排序不是随意的，每一处先后都对应一类真实误判风险。汇总成"防线表"：</p>
+  <table>
+    <thead><tr><th>误判风险</th><th>防线</th><th>位置</th></tr></thead>
+    <tbody>
+      <tr><td>"删除这个JD"被当成 JD 编辑（段3 动作词表含"删掉|删除|去掉"）</td><td>双保险：① 段1 删除检测先跑；② <code>_is_jd_edit_request</code> 内置反删除豁免（命中删除词且无编辑上下文词 → False）</td><td>reasoning.py:133 · resources.py:1025-1030</td></tr>
+      <tr><td>"把这个岗位的评分标准改一下"被宽泛的"岗位"抢进 JD 编辑</td><td>段2（特定目标词"评分标准"）排在段3（宽泛目标词"职位|岗位"）之前</td><td>reasoning.py:141,149</td></tr>
+      <tr><td>"生成一个JD&lt;候选名&gt;"被上一轮删除清单的候选名匹配抢进删除流</td><td>段5 候选继承<strong>垫底</strong>，明确新任务（段1-4 任一命中）永远优先；源码注释明写此案例</td><td>reasoning.py:166-169</td></tr>
+      <tr><td>"改改这个"（裸指代）被瞎猜成某类编辑</td><td><code>_is_jd_edit_request</code> 第④步要求指代上下文 ∨ 明说 jd/职位描述/岗位说明书；接不住就弃权给 Layer 3 用 search_resources 观察后再判</td><td>resources.py:1033</td></tr>
+      <tr><td>关键词表命中"kb_qa"这类图里没有节点的旧意图</td><td>C4 加 <code>fast_intent in service.tool_registry</code> 白名单闸门</td><td>reasoning.py:106-108</td></tr>
+      <tr><td>规则层把闲聊误判成业务任务</td><td>段4 不接受 general；规则层从不返回 chat 决策，"不认识"一律 None 下放</td><td>reasoning.py:158,177</td></tr>
+      <tr><td>第一轮对话（无记忆）误触发 followup</td><td>两个 followup 函数都以 <code>if not memory_context: return False</code> 开头</td><td>resources.py:1041-1042,1049-1050</td></tr>
+    </tbody>
+  </table>
+  <h3>8.1 三条贯穿性原则</h3>
+  <ol>
+    <li><strong>顺序即优先级</strong>：破坏性（删除）&gt; 编辑 &gt; 生成 &gt; 上下文继承；特定表述 &gt; 宽泛表述。</li>
+    <li><strong>高置信才接，模糊就弃权</strong>：正则能唯一确定意图才返回 plan；一切拿不准的都 None 下放。规则层精确率优先于召回率——误路由的代价远高于多调一次 LLM。</li>
+    <li><strong>命中即零成本</strong>：任何一段命中，本轮意图识别 LLM 调用次数为 0。<code>source</code> 字段的分布（生产日志里 rule_intent 占大头、react_router 占小头）就是这套漏斗省钱效果的直接度量。</li>
+  </ol>
+</section>
+
+<!-- ==================== 9. 局限 ==================== -->
+<section id="limits">
+  <h2><span class="num">9</span>局限与优化空间</h2>
+  <div class="card">
+    <div class="callout warn" style="margin-top:0">
+      <span class="co-title">🔧 已知优化点</span>
+      <ul style="margin-bottom:0">
+        <li><code>classify_agent_intent</code> 被调用两次（reasoning.py:133 与 :157）。虽然纯函数无副作用、开销微秒级，但可以合并为一次调用 + 结果分派（先存结果，段1 判 == resource_delete，段4 判 ∈ 五意图集合），代码更干净。</li>
+        <li>关键词/正则为中文硬编码，多语言场景（英文用户说 "delete the JD"）依赖 lowered 子串能部分兜住（jd 是英文词），但"删除"等动词无英文等价规则，需要另行抽象。</li>
+      </ul>
+    </div>
+    <div class="callout danger">
+      <span class="co-title">⚠️ 潜在边界：两个 followup 共享"等待修改要求"标记</span>
+      JD followup 的记忆标记（resources.py:1043）与评分标准 followup 的记忆标记（resources.py:1051）都包含 <code>等待修改要求</code> 这个候选词——而"等待修改要求"是两个 locate 节点共用的 step <strong>title</strong>（nodes/editing.py:129 与 :289）。若该 title 未来被序列化进消息记忆，且用户回复同时含两边内容词（如"技能"），段2 先跑会把 JD 编辑等待态误判成 criteria_edit。<strong>当前实际无碍</strong>：真正落库进 memory 的是 message 字段——"你想具体改哪些内容？…"（JD）与"你想具体改哪些评分规则？…"（评分标准），两者可区分，共享词处于休眠状态。属于修改追问文案时需要留意的隐性耦合。
+    </div>
+    <div class="callout info">
+      <span class="co-title">📌 设计上的取舍（非缺陷）</span>
+      <ul style="margin-bottom:0">
+        <li>followup 用"追问原话字符串"当状态标记，是轻量但脆弱的方案：改了 locate 节点的追问文案，followup 正则必须同步改，否则跨轮接续失效（消息会掉到 Layer 3，由 LLM 兜住，不至于错路由，但多花一次 LLM 调用）。</li>
+        <li>段5 只认 <strong>最近一份</strong>候选清单（倒序 break）：连续两轮列了不同清单时，旧清单自动失效——符合"删除确认紧跟列清单"的对话预期。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 10. 文件索引 ==================== -->
+<section id="files">
+  <h2><span class="num">10</span>文件索引</h2>
+  <table>
+    <thead><tr><th>角色</th><th>文件 : 行号</th><th>内容</th></tr></thead>
+    <tbody>
+      <tr><td class="k"><span class="badge green">主角</span></td><td><code>backend/app/agent/reasoning.py:125-177</code></td><td><code>build_rule_agent_plan</code>：五段顺序规则本体</td></tr>
+      <tr><td class="k"><span class="badge green">分类器</span></td><td><code>backend/app/agent/reasoning.py:96-122</code></td><td><code>classify_agent_intent</code>：11 级内部漏斗（段1/段4 的判定引擎）</td></tr>
+      <tr><td class="k"><span class="badge blue">调用方</span></td><td><code>backend/app/agent/reasoning.py:38-93</code></td><td><code>resolve_intent_and_plan</code>：Layer 1 → Layer 2（本函数）→ Layer 3 的编排</td></tr>
+      <tr><td class="k"><span class="badge blue">Layer 3</span></td><td><code>backend/app/agent/reasoning.py:197-254</code></td><td><code>plan_agent_action</code>：ReAct 观察型路由与本地规则兜底（None 之后的去处）</td></tr>
+      <tr><td class="k"><span class="badge amber">编辑判定</span></td><td><code>backend/app/agent/chains/resources.py:1022-1054</code></td><td><code>_is_jd_edit_request / _is_criteria_edit_request / _is_jd_edit_followup / _is_criteria_edit_followup</code></td></tr>
+      <tr><td class="k"><span class="badge amber">删除继承</span></td><td><code>backend/app/agent/chains/resources.py:94-121</code></td><td><code>_inherit_delete_type_from_candidates</code>：候选清单扫描 + 名称/指代双匹配</td></tr>
+      <tr><td class="k"><span class="badge gray">小工具</span></td><td><code>backend/app/agent/chains/core.py:146-147,917-930</code></td><td><code>_filter_attachments / _normalize_candidate_match_text / _is_followup_resume_screening_loop_request / _is_followup_interview_exam_request</code></td></tr>
+      <tr><td class="k"><span class="badge gray">关键词表</span></td><td><code>backend/app/services/intent_service.py:36-60</code></td><td>6 组关键词 + <code>classify_intent_fast</code> 子串匹配实现</td></tr>
+      <tr><td class="k"><span class="badge gray">工具注册表</span></td><td><code>backend/app/agent/chains/core.py:44-117</code></td><td><code>_build_tool_registry</code>：7 个内置意图 + skill bundles（C4 白名单的来源）</td></tr>
+      <tr><td class="k"><span class="badge purple">追问原话</span></td><td><code>backend/app/agent/nodes/editing.py:121-129,281-289</code></td><td>jd_edit_locate / criteria_edit_locate 的等待态追问 message 与 step title（followup 记忆标记的数据源）</td></tr>
+      <tr><td class="k"><span class="badge purple">候选清单</span></td><td><code>backend/app/agent/nodes/resources.py:153</code></td><td>delete_resolve 产出 <code>type="delete_resource_candidates"</code> artifact（段5 的状态载体）</td></tr>
+      <tr><td class="k"><span class="badge red">下游图结构</span></td><td><code>backend/app/agent/graph.py:123-202</code></td><td>intent → 子图映射、<code>_route_destination</code>（jd→jd_prepare）</td></tr>
+    </tbody>
+  </table>
+  <p class="dim">关联文档：<a href="route-intent-deep-dive.html">route_intent 意图识别路由深度拆解</a>（四层漏斗全景，本文是其中 Layer 2 的单函数深挖）· <a href="intent-recognition.html">HR Agent 意图识别机制详解</a>（两套识别机制总览）。</p>
+</section>
+
+</main>
+
+<footer>
+  build_rule_agent_plan 规则快通道深度拆解 · 基于 backend 源码整理并经真实代码行为校验 · 2026-12
+</footer>
+
+<script>
+  // 目录滚动高亮（scrollspy）
+  (function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+    var targets = links
+      .map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); })
+      .filter(Boolean);
+    function onScroll() {
+      var pos = window.scrollY + 90;
+      var current = targets[0];
+      for (var i = 0; i < targets.length; i++) {
+        if (targets[i].offsetTop <= pos) current = targets[i];
+      }
+      links.forEach(function (a) {
+        a.classList.toggle('active', a.getAttribute('href') === '#' + current.id);
+      });
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+{
+  "cases": [
+    {
+      "id": "rag_hr_policy_hiring_principle_001",
+      "name": "聘用原则：基础岗位和管理岗位面试权限",
+      "enabled": true,
+      "user_id": "bf54973b-565c-4014-a6b2-034d8380b159",
+      "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b",
+      "question": "聘用原则：基础岗位人员和管理岗位人员分别由谁面试确定",
+      "context_limit": 5,
+      "should_answer": true,
+      "expected_context_used": true,
+      "reference_answer": "基础岗位人员任用由部门主管面试确定；管理岗位人员任用由总经理最终面试确定。主管岗位以下人员均属于基础岗位。",
+      "expected_answer_keywords": [
+        "基础岗位",
+        "部门主管",
+        "管理岗位",
+        "总经理",
+        "最终面试"
+      ],
+      "expected_document_ids": [
+        "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+      ],
+      "expected_chunk_refs": [
+        "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0"
+      ],
+      "expected_context_keywords": [
+        "聘用原则",
+        "基础岗位",
+        "部门主管",
+        "管理岗位",
+        "总经理"
+      ],
+      "forbidden_answer_keywords": [
+        "我猜",
+        "一般来说",
+        "可能"
+      ],
+      "min_recall_at_k": 0.9,
+      "min_mrr": 0.9,
+      "min_precision_at_k": 0.85,
+      "min_ndcg_at_k": 0.9,
+      "min_citation_accuracy": 0.9,
+      "min_answer_hit_rate": 0.8,
+      "min_context_keyword_recall": 0.9,
+      "rubric": "答案必须区分基础岗位和管理岗位的面试确定人，并说明主管岗位以下属于基础岗位。",
+      "tags": [
+        "人事管理流程",
+        "聘用",
+        "单轮问答",
+        "来源命中"
+      ]
+    },
+    {
+      "id": "rag_hr_policy_onboarding_materials_001",
+      "name": "入职材料：新员工需提交资料",
+      "enabled": true,
+      "user_id": "bf54973b-565c-4014-a6b2-034d8380b159",
+      "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b",
+      "question": "新员工入职时需要提交哪些资料？",
+      "context_limit": 5,
+      "should_answer": true,
+      "expected_context_used": true,
+      "reference_answer": "入职人员需提交身份证、银行卡、毕业证、职业资格证、与原单位解除或终止劳动合同证明原件审核以及体检报告；无法提供离职证明时需填写无法提供离职证明承诺书。",
+      "expected_answer_keywords": [
+        "身份证",
+        "银行卡",
+        "毕业证",
+        "职业资格证",
+        "解除或终止劳动合同证明",
+        "体检报告"
+      ],
+      "expected_document_ids": [
+        "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+      ],
+      "expected_chunk_refs": [
+        "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0"
+      ],
+      "expected_context_keywords": [
+        "入职人员提交资料",
+        "身份证",
+        "银行卡",
+        "毕业证",
+        "职业资格证",
+        "体检报告"
+      ],
+      "forbidden_answer_keywords": [
+        "只需要身份证",
+        "随便提交",
+        "可能需要"
+      ],
+      "min_recall_at_k": 0.9,
+      "min_mrr": 0.9,
+      "min_precision_at_k": 0.85,
+      "min_ndcg_at_k": 0.9,
+      "min_citation_accuracy": 0.9,
+      "min_answer_hit_rate": 0.8,
+      "min_context_keyword_recall": 0.9,
+      "rubric": "答案应列出入职资料的核心清单，不能遗漏身份证、银行卡、毕业证、职业资格证、离职证明和体检报告。",
+      "tags": [
+        "人事管理流程",
+        "入职",
+        "材料清单"
+      ]
+    },
+    {
+      "id": "rag_hr_policy_annual_leave_001",
+      "name": "年假规则：年假天数与清零时间",
+      "enabled": true,
+      "user_id": "bf54973b-565c-4014-a6b2-034d8380b159",
+      "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b",
+      "question": "员工年假天数怎么计算？未使用的年假什么时候清零？",
+      "context_limit": 5,
+      "should_answer": true,
+      "expected_context_used": true,
+      "reference_answer": "职工在本公司累计工作满1年不满10年，年假5天；满10年不满20年，年假10天；满20年以上，年假15天。当年累计请病假15天及以上的，当年无年假。年度内未使用的年假将于次年02月28日清零。",
+      "expected_answer_keywords": [
+        "5天",
+        "10天",
+        "15天",
+        "1年",
+        "10年",
+        "20年"
+      ],
+      "expected_document_ids": [
+        "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+      ],
+      "expected_chunk_refs": [
+        "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#5"
+      ],
+      "expected_context_keywords": [
+        "年假",
+        "5天",
+        "10天",
+        "15天"
+      ],
+      "forbidden_answer_keywords": [
+        "永久保留",
+        "统一10天",
+        "年底清零"
+      ],
+      "min_recall_at_k": 0.9,
+      "min_mrr": 0.9,
+      "min_precision_at_k": 0.85,
+      "min_ndcg_at_k": 0.9,
+      "min_citation_accuracy": 0.9,
+      "min_answer_hit_rate": 0.8,
+      "min_context_keyword_recall": 0.9,
+      "rubric": "答案应覆盖不同工龄对应年假天数，以及未使用年假次年02月28日清零。",
+      "tags": [
+        "人事管理流程",
+        "请假",
+        "年假",
+        "精确事实",
+        "fixed:paraphrase"
+      ]
+    }
+  ]
+}

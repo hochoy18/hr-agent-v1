@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>简历筛选链路深度校验与库内多对多匹配设计 · HR Agent</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#ecfdf5',
+        primaryBorderColor: '#059669',
+        primaryTextColor: '#064e3b',
+        lineColor: '#0d9488',
+        secondaryColor: '#eff6ff',
+        tertiaryColor: '#f8fafc',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif',
+        fontSize: '14px'
+      },
+      flowchart: { curve: 'basis', htmlLabels: true }
+    });
+    window.addEventListener('load', function () {
+      mermaid.run({ querySelector: '.mermaid' })
+        .then(function () { document.body.classList.add('mermaid-done'); })
+        .catch(function (e) { console.warn('mermaid render error', e); document.body.classList.add('no-mermaid'); });
+    });
+  } else {
+    document.addEventListener('DOMContentLoaded', function () { document.body.classList.add('no-mermaid'); });
+  }
+</script>
+<style>
+:root{
+  --bg:#f1f5f9; --card:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --brand:#0d9488; --brand-dark:#065f46; --accent:#2563eb;
+  --ok:#059669; --ok-bg:#ecfdf5; --warn:#d97706; --warn-bg:#fffbeb; --bad:#dc2626; --bad-bg:#fef2f2;
+  --info:#2563eb; --info-bg:#eff6ff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.75;font-size:15px}
+.hero{background:linear-gradient(135deg,#065f46 0%,#0d9488 55%,#0e7490 100%);color:#fff;padding:46px 32px 40px}
+.hero .wrap{max-width:1200px;margin:0 auto}
+.hero .kicker{font-size:13px;letter-spacing:.18em;opacity:.85;text-transform:uppercase}
+.hero h1{font-size:30px;font-weight:800;margin:10px 0 12px;line-height:1.35}
+.hero .sub{font-size:15px;opacity:.92;max-width:900px}
+.hero .chips{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+.hero .chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:3px 13px;font-size:12.5px}
+.layout{max-width:1200px;margin:26px auto 80px;display:grid;grid-template-columns:270px 1fr;gap:26px;padding:0 24px}
+.toc{position:sticky;top:18px;align-self:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 14px;max-height:calc(100vh - 36px);overflow:auto}
+.toc h3{font-size:13px;color:var(--muted);letter-spacing:.1em;margin:0 8px 10px}
+.toc a{display:block;padding:5px 10px;border-radius:8px;color:#334155;text-decoration:none;font-size:13.5px;border-left:3px solid transparent}
+.toc a.lv2{padding-left:24px;font-size:12.8px;color:#64748b}
+.toc a:hover{background:#f0fdfa;color:var(--brand-dark)}
+.toc a.active{background:#ecfdf5;color:var(--brand-dark);border-left-color:var(--brand);font-weight:600}
+.content{min-width:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:30px 32px;margin-bottom:22px}
+h2{font-size:21px;font-weight:800;margin-bottom:6px;padding-bottom:10px;border-bottom:2px solid #e2e8f0;color:#0f172a}
+h2 .no{color:var(--brand);margin-right:8px}
+h3{font-size:16.5px;font-weight:700;margin:26px 0 10px;color:#134e4a}
+h4{font-size:14.5px;font-weight:700;margin:18px 0 8px;color:#334155}
+p{margin:8px 0}
+ul,ol{margin:8px 0 8px 22px}
+li{margin:4px 0}
+.lead{color:var(--muted);font-size:14px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+th{background:#f0fdfa;color:#134e4a;text-align:left;padding:9px 11px;border:1px solid #d7e5e0;font-weight:700;white-space:nowrap}
+td{padding:8px 11px;border:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:#fafcfb}
+code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:5px;padding:1px 6px;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;color:#0f172a}
+.fileref{display:inline-block;background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;border-radius:6px;padding:0 7px;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12px;white-space:nowrap}
+pre.code{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:16px 18px;overflow:auto;font-size:12.8px;line-height:1.7;margin:12px 0;font-family:"SF Mono",Menlo,Consolas,monospace}
+pre.code .c{color:#64748b}
+pre.code .k{color:#7dd3fc}
+pre.code .s{color:#86efac}
+pre.code .f{color:#fbbf24}
+.callout{border-radius:10px;padding:13px 16px;margin:14px 0;font-size:13.8px;border:1px solid;border-left-width:5px}
+.callout .t{font-weight:800;margin-bottom:4px}
+.callout.info{background:var(--info-bg);border-color:#bfdbfe;border-left-color:var(--info)}
+.callout.warn{background:var(--warn-bg);border-color:#fde68a;border-left-color:var(--warn)}
+.callout.ok{background:var(--ok-bg);border-color:#a7f3d0;border-left-color:var(--ok)}
+.callout.bad{background:var(--bad-bg);border-color:#fecaca;border-left-color:var(--bad)}
+.kcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:16px 0}
+.kcard{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:#fbfdfe}
+.kcard .kt{font-weight:800;font-size:14.5px;margin-bottom:6px}
+.kcard .tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 10px;margin-bottom:8px}
+.tag.ok{background:var(--ok-bg);color:var(--ok);border:1px solid #a7f3d0}
+.tag.bad{background:var(--bad-bg);color:var(--bad);border:1px solid #fecaca}
+.tag.info{background:var(--info-bg);color:var(--info);border:1px solid #bfdbfe}
+figure.fig{border:1px solid var(--line);border-radius:12px;background:#fbfefd;padding:20px 16px 14px;margin:18px 0;overflow:hidden}
+figure.fig .mermaid{display:flex;justify-content:center;overflow-x:auto;padding:6px 4px;font-family:"SF Mono",Menlo,Consolas,monospace}
+figure.fig .mermaid svg{max-width:100%;height:auto}
+figure.fig figcaption{text-align:center;font-size:12.8px;color:var(--muted);margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+figure.fig figcaption b{color:#134e4a}
+body.no-mermaid figure.fig .mermaid{white-space:pre-wrap;text-align:left;font-size:12px;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px}
+body.no-mermaid figure.fig::before{content:"⚠ Mermaid CDN 未加载，下方显示可编辑的图源码（联网后刷新即渲染为图）";display:block;font-size:12.5px;color:var(--warn);margin-bottom:10px}
+.pill{display:inline-block;background:#f0fdfa;border:1px solid #99f6e4;color:#115e59;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:600;margin:1px 2px}
+.pill.red{background:var(--bad-bg);border-color:#fecaca;color:var(--bad)}
+.pill.amber{background:var(--warn-bg);border-color:#fde68a;color:#92400e}
+.pill.blue{background:var(--info-bg);border-color:#bfdbfe;color:var(--info)}
+.footer{max-width:1200px;margin:0 auto;padding:0 24px 60px;color:var(--muted);font-size:12.8px;text-align:center}
+.footer a{color:var(--brand)}
+@media (max-width:960px){.layout{grid-template-columns:1fr}.toc{position:static;max-height:none}}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="wrap">
+    <div class="kicker">HR Agent · Backend Deep Dive</div>
+    <h1>📄 简历筛选链路深度校验与库内多对多匹配设计</h1>
+    <p class="sub">对照 LangGraph 源码逐行校验"上传简历 → 手选 JD → 评分"的现状链路，论证"一句话驱动库内简历 × JD 多对多筛选"为何当前做不到（两类死路 · 四个缺口），并给出贴合现有架构的 talent_match 增量设计方案。</p>
+    <div class="chips">
+      <span class="chip">🧭 6 张 Mermaid 可编辑图</span>
+      <span class="chip">📌 40+ 源码行号锚点</span>
+      <span class="chip">🧩 四缺口分析</span>
+      <span class="chip">🏗 talent_match 设计 + 落地清单</span>
+      <span class="chip">📅 2026-12-01</span>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+<nav class="toc">
+  <h3>目录</h3>
+  <a href="#sec1">1 · 结论速览</a>
+  <a href="#sec2">2 · 现状校验：图内真实链路</a>
+  <a href="#sec2-1" class="lv2">2.1 两段式链路总览</a>
+  <a href="#sec2-2" class="lv2">2.2 第一段：chat 轮 prepare</a>
+  <a href="#sec2-3" class="lv2">2.3 第二段：exec 轮直通</a>
+  <a href="#sec2-4" class="lv2">2.4 两个常见误解修正</a>
+  <a href="#sec3">3 · 已有的匹配积木</a>
+  <a href="#sec3-1" class="lv2">3.1 事实上的简历库</a>
+  <a href="#sec3-2" class="lv2">3.2 邮件自动匹配三级漏斗</a>
+  <a href="#sec3-3" class="lv2">3.3 chat 只读工具面</a>
+  <a href="#sec4">4 · 缺口分析：能不能做到</a>
+  <a href="#sec4-1" class="lv2">4.1 两类死路走查</a>
+  <a href="#sec4-2" class="lv2">4.2 四个结构性缺口</a>
+  <a href="#sec4-3" class="lv2">4.3 成本约束：N×M 爆炸</a>
+  <a href="#sec5">5 · 设计方案：talent_match</a>
+  <a href="#sec5-1" class="lv2">5.1 设计原则</a>
+  <a href="#sec5-2" class="lv2">5.2 数据层</a>
+  <a href="#sec5-3" class="lv2">5.3 服务层 · 两级漏斗</a>
+  <a href="#sec5-4" class="lv2">5.4 图层接线</a>
+  <a href="#sec5-5" class="lv2">5.5 两轮交互时序</a>
+  <a href="#sec5-6" class="lv2">5.6 前端契约</a>
+  <a href="#sec5-7" class="lv2">5.7 chat 工具面增强</a>
+  <a href="#sec6">6 · 关键取舍说明</a>
+  <a href="#sec7">7 · 落地清单</a>
+  <a href="#sec8">8 · 文件索引</a>
+</nav>
+
+<main class="content">
+
+<!-- ==================== 1 ==================== -->
+<section id="sec1">
+  <h2><span class="no">1</span>结论速览</h2>
+  <div class="kcards">
+    <div class="kcard">
+      <span class="tag ok">✅ 现状校验</span>
+      <div class="kt">你的理解基本正确，补两处修正</div>
+      <p style="font-size:13.5px">现状确实是"上传简历 → 匹配 JD → 评分"，但：① <b>JD 不是 Agent 匹配的，是用户在前端表单手选的</b>（1 JD : N 简历单向）；② <b>评分不发生在意图路由链路里</b>——chat 轮只输出引导，真正评分在绕过 route_intent 的 preset 直通 exec 流式轮。</p>
+    </div>
+    <div class="kcard">
+      <span class="tag bad">❌ 能不能</span>
+      <div class="kt">一句话驱动库内 N×M 筛选：目前做不到</div>
+      <p style="font-size:13.5px">两种典型说法分别走向<b>两类死路</b>：说法含"筛选简历"→ 正确意图但 prepare 节点只会回"请先上传简历"；说法含"JD/岗位"→ 被子串匹配<b>误路由进 JD 生成链</b>。背后是 4 个结构性缺口 + N×M 精评成本爆炸约束。</p>
+    </div>
+    <div class="kcard">
+      <span class="tag info">🧭 怎么做</span>
+      <div class="kt">talent_match 增量设计，不发明新框架</div>
+      <p style="font-size:13.5px">复用两个已验证模式：<b>响应式确认</b>（skill/jd/delete 链同款两轮交互）+ <b>流式 exec 节点</b>（resume_exec 同款 SSE 事件契约）。新增 4 个服务方法（计划解析/粗筛/存量精评/漏斗编排）+ 1 对图节点，核心是<b>两级漏斗</b>压住 LLM 成本。</p>
+    </div>
+  </div>
+  <div class="callout info">
+    <div class="t">📐 关于本文的图</div>
+    全部 6 张图使用 <b>Mermaid</b> 绘制，图源码以文本形式内嵌在页面 <code>&lt;pre class="mermaid"&gt;</code> 中，<b>直接改源码即可重渲染</b>（联网打开时自动渲染为 SVG；离线时显示源码文本，不影响阅读与编辑）。所有代码结论均已按行号对照源码逐条校验。
+  </div>
+</section>
+
+<!-- ==================== 2 ==================== -->
+<section id="sec2">
+  <h2><span class="no">2</span>现状校验：LangGraph 里简历筛选的真实链路</h2>
+  <p class="lead">先回答"现在的代码到底是怎么跑的"。结论：整个流程被切成互不相通的两段，<b>图内（意图链路）从头到尾没有发生过一次评分</b>。</p>
+
+  <h3 id="sec2-1">2.1 两段式链路总览</h3>
+  <figure class="fig">
+    <pre class="mermaid">
+flowchart TD
+    subgraph SG1["第一段 · chat 轮（图内：只引导，不评分）"]
+        A["用户：帮我筛选简历"] --> B["route_intent&lt;br/&gt;Layer 2 关键词命中 resume_screening&lt;br/&gt;（intent_service.py:37）"]
+        B --> C["resume_screening 单步 prepare 子图&lt;br/&gt;（graph.py:108-120）"]
+        C --> D{"本条消息带&lt;br/&gt;简历附件？"}
+        D -->|"有"| E["resume_upload_request artifact&lt;br/&gt;提示：请选择用于匹配的 JD&lt;br/&gt;（agent_service.py:160-180）"]
+        D -->|"无"| F["引导语：请先上传简历&lt;br/&gt;（agent_service.py:183-201）"]
+        E --> G(["END · 本轮结束，零评分发生"])
+        F --> G
+    end
+    subgraph SG2["第二段 · exec 轮（绕过 route_intent，前端表单直通）"]
+        H["前端收齐 job_description_id + files&lt;br/&gt;POST /agent/resume-screen/stream&lt;br/&gt;（agent.py:102-131）"] --> I["preset_intent = resume_exec&lt;br/&gt;直通 resume_exec_node&lt;br/&gt;（files.py:30-40）"]
+        I --> J["stream_resume_screening&lt;br/&gt;逐份 evaluate_resume 评分&lt;br/&gt;（agent_service.py:599-734）"]
+        J --> K["Dify 评分 → 落库 resume_evaluations&lt;br/&gt;按分排序 + 闭环建议 artifact&lt;br/&gt;（core.py:932-963）"]
+    end
+    G -. "用户在 UI 手动选 JD、重新提交文件" .-> H
+    </pre>
+    <figcaption><b>图 2-1</b> · 简历筛选两段式链路：chat 轮（图内引导）与 exec 轮（表单直通执行）之间靠"人肉搬运"衔接</figcaption>
+  </figure>
+
+  <h3 id="sec2-2">2.2 第一段：chat 轮 prepare 节点——只引导，不执行</h3>
+  <p><span class="fileref">graph.py:108-120</span> 把 <code>resume_screening</code> 编译成<b>单节点子图</b>（START → prepare → END），节点 <span class="fileref">planning.py:45-53</span> 只是转调 <code>_handle_resume_screening_chat</code>（<span class="fileref">agent_service.py:150-201</span>）：</p>
+  <table>
+    <tr><th>分支</th><th>条件</th><th>返回内容</th><th>行号</th></tr>
+    <tr>
+      <td><b>有简历附件</b></td>
+      <td><code>_filter_attachments(..., RESUME_ATTACHMENT_EXTENSIONS)</code> 非空（<span class="fileref">agent_service.py:158</span>）</td>
+      <td>"已识别到 N 份简历附件，下一步请选择用于匹配的 JD" + <code>resume_upload_request</code> artifact（<code>content={requires_job_description: True, file_count: N}</code>）+ steps（upload 已完成 / select_jd 进行中 / evaluate 等待）</td>
+      <td><span class="fileref">160-180</span></td>
+    </tr>
+    <tr>
+      <td><b>无附件</b></td>
+      <td>—</td>
+      <td>引导语："…当前消息里还没有简历附件。请先在底部消息框点击'上传文件'…" + 全 pending 的 steps + 同款 artifact（带 accepted_formats）</td>
+      <td><span class="fileref">183-201</span></td>
+    </tr>
+  </table>
+  <p>前端拿到 <code>resume_upload_request</code> 后切换到上传/选 JD 的专用 UI 模式（<span class="fileref">HRAgent.vue:1167</span>：<code>intent === 'resume_screening' &amp;&amp; artifactTypes.includes('resume_upload_request') → 'resume_upload'</code>）。<b>本轮到此为止</b>——注意 steps 里那个 <code>evaluate</code> 步骤永远停在 pending，它只是给前端画的"预告"。</p>
+
+  <h3 id="sec2-3">2.3 第二段：exec 轮——preset 直通，绕过意图路由</h3>
+  <p>真正的评分发生在一条<b>专用 HTTP 通道</b>上，和 route_intent 的四层决策漏斗完全无关：</p>
+  <ol>
+    <li><b>端点收参</b>：<code>POST /agent/resume-screen/stream</code>（<span class="fileref">agent.py:102-131</span>）。<code>job_description_id: UUID = Form(...)</code> 是<b>必填表单项</b>（<span class="fileref">agent.py:104</span>）——JD 由用户在 UI 选定；文件数上限 20 份（<span class="fileref">agent.py:113</span>）。</li>
+    <li><b>图直通</b>：以 <code>preset_intent="resume_exec"</code> 进图（<span class="fileref">agent.py:126</span>），route_intent 看到 preset 直接放行（Layer 0），条件边映射到 <code>resume_exec</code> 节点（<span class="fileref">graph.py:40-44, 157</span>）。文件与 jd_id 经 <code>RunnableConfig["configurable"]</code> 传入，<b>不进 checkpoint</b>（<span class="fileref">files.py:3-6</span>）。</li>
+    <li><b>逐份评分</b>：<code>resume_exec_node</code>（<span class="fileref">files.py:30-40</span>）→ <code>stream_resume_screening</code>（<span class="fileref">agent_service.py:599-734</span>）for 循环逐份调 <code>evaluate_resume(file_content, filename, job_description_id)</code>（<span class="fileref">agent_service.py:657-663</span>），单份失败有 try/except 标 <code>failed</code> 不中断批次（<span class="fileref">675-683</span>）。</li>
+    <li><b>闭环收尾</b>：结果按分排序 → <code>_build_resume_screening_loop_summary(threshold=60)</code>（<span class="fileref">core.py:932-963</span>）产出高分/低分候选人摘要 + <code>resume_screening_followup</code> artifact，支撑后续"为高分候选人生成面试计划 / 删除低分候选人"的跨轮跟进（<span class="fileref">core.py:970+</span>）。</li>
+  </ol>
+
+  <h3 id="sec2-4">2.4 对两个常见误解的修正</h3>
+  <table>
+    <tr><th>常见理解</th><th>代码现实</th><th>证据</th></tr>
+    <tr>
+      <td>"用简历去<b>匹配</b>相对应的 JD"</td>
+      <td>chat/exec 链路里<b>不存在匹配动作</b>。jd_id 是端点必填表单项，人选的。系统里唯一的"简历→JD 自动匹配"（<code>_match_best_jd</code>）只服务邮件收简历入库路径，图够不到它（见 §3.2）</td>
+      <td><span class="fileref">agent.py:104</span> / <span class="fileref">resume_evaluation_service.py:302</span></td>
+    </tr>
+    <tr>
+      <td>"LangGraph 意图链路负责评分"</td>
+      <td>意图链路（prepare 子图）只产出<b>引导性响应</b>；评分在 preset 直通的 exec 流式轮，且该轮<b>不做任何意图决策</b></td>
+      <td><span class="fileref">planning.py:45-53</span> / <span class="fileref">agent.py:126</span></td>
+    </tr>
+  </table>
+</section>
+
+<!-- ==================== 3 ==================== -->
+<section id="sec3">
+  <h2><span class="no">3</span>已有的匹配积木：代码里已经有什么</h2>
+  <p class="lead">设计新能力前先盘点存量——有三块积木已经存在，但都没有接进 LangGraph 的对话链路。</p>
+
+  <h3 id="sec3-1">3.1 ResumeEvaluation 表 = 事实上的简历库</h3>
+  <p>系统没有独立的 Resume 实体。<b>简历库就是评分表 <code>resume_evaluations</code> 的副产品</b>（<span class="fileref">models/resume_evaluation.py:20-78</span>），每次评分落一行：</p>
+  <table>
+    <tr><th>字段</th><th>行号</th><th>对多对多设计的价值</th></tr>
+    <tr><td><code>resume_content</code>（Text，解析后简历全文）</td><td><span class="fileref">L33</span></td><td>⭐ 核心资产：<b>重新评分不需要重新上传文件</b>，文本已在库里</td></tr>
+    <tr><td><code>candidate_position / work_years / education_level / school</code></td><td><span class="fileref">L37-42</span></td><td>结构化特征，可直接做<b>零成本粗筛</b></td></tr>
+    <tr><td><code>total_score / evaluation_metrics</code>（JSON 分维度得分）</td><td><span class="fileref">L45-46</span></td><td>已有评分可作为排序先验 / 免重复精评</td></tr>
+    <tr><td><code>job_description_id</code>（必填外键）</td><td><span class="fileref">L70</span></td><td>⚠ 一行绑定一个 JD：同一简历投两个 JD 会存两行，当"人才库"用需<b>去重</b></td></tr>
+    <tr><td><code>file_path / file_type / file_size</code></td><td><span class="fileref">L28-30</span></td><td>原始文件仍可回溯</td></tr>
+  </table>
+
+  <h3 id="sec3-2">3.2 邮件自动入库路径：系统里唯一的"简历→JD 匹配"</h3>
+  <p><code>evaluate_resume_auto</code>（<span class="fileref">resume_evaluation_service.py:174-208</span>）服务于"邮件收简历、无 JD 输入"场景：先 <code>_match_best_jd</code> 挑出<b>最佳的一个</b> JD（<span class="fileref">L194</span>），再走常规评分。匹配器内部是一个三级降级漏斗（<span class="fileref">L302-430</span>）：</p>
+  <figure class="fig">
+    <pre class="mermaid">
+flowchart TD
+    A["evaluate_resume_auto&lt;br/&gt;无 JD 输入 · 邮件投递场景&lt;br/&gt;（resume_evaluation_service.py:174-208）"] --> B["_match_best_jd(subject, resume_text)&lt;br/&gt;（L302-430）"]
+    B --> C["_fetch_jds 拉全量 JD&lt;br/&gt;当前用户没有 → 逐个试其他本地用户（≤10 人）&lt;br/&gt;（L314-333 ⚠ 多租户口径较松）"]
+    C --> D{"主题含「简历-」？&lt;br/&gt;（格式：简历-职位-姓名）"}
+    D -->|"是"| E["级① 职位名双向包含匹配&lt;br/&gt;失败再 _fuzzy_match_jd 模糊匹配&lt;br/&gt;（L346-377）"]
+    E -->|"命中"| Z["返回 (jd_id, jd_owner_user_id)"]
+    E -.->|"未命中，落入级②"| F
+    D -->|"否"| F["级② LLM 匹配（L388-410）&lt;br/&gt;JD 列表 JSON ≤12000 字符 + 简历前 8000 字符&lt;br/&gt;要求直接输出 jd id 或 None"]
+    F -->|"成功"| Z
+    F -->|"异常"| G["级③ 关键词打分兜底（L413-423）&lt;br/&gt;Java/Python/前端/后端/AI/算法/产品/测试&lt;br/&gt;简历×JD 共现计数 → argmax"]
+    G --> Z
+    Z --> H["evaluate_resume(file_content, jd_id)&lt;br/&gt;常规评分流程"]
+    </pre>
+    <figcaption><b>图 3-1</b> · 邮件自动匹配三级漏斗——方向是 <b>1 份简历 → 最佳 1 个 JD</b>，与多对多需求方向相反，但证明"LLM 做简历×JD 匹配"在本项目已可行</figcaption>
+  </figure>
+  <div class="callout warn">
+    <div class="t">⚠ 复用前必须知道的两个限制</div>
+    ① 它是 <b>1→best-of-N</b> 单次选择，不是 N×M 批量匹配；② 当前用户没有 JD 时会<b>遍历其他本地用户的 JD</b>（<span class="fileref">L314-333</span>）——多租户边界较松，talent_match 设计里不应照搬这个回退。
+  </div>
+
+  <h3 id="sec3-3">3.3 chat ReAct 只读工具面</h3>
+  <p>chat 节点的 create_agent ReAct 循环挂了 4 个只读查询工具（<span class="fileref">chat_tools.py:26-83</span>）：<code>list_job_descriptions</code> / <code>list_resume_evaluations</code> / <code>list_interview_plans</code> / <code>list_exams</code>。它们能回答"我有哪些 JD / 评分记录"，但文件头注释明确了边界：<b>"删除、发送等动作不在 chat agent 能力内，仍由主图意图节点处理"</b>（<span class="fileref">chat_tools.py:5</span>）。也就是说：现状下 LLM 能"看见"库里的简历和 JD，却<b>没有任何工具能对它们发起匹配评分</b>。</p>
+</section>
+
+<!-- ==================== 4 ==================== -->
+<section id="sec4">
+  <h2><span class="no">4</span>缺口分析：一句自然语言能不能触发库内 N×M 筛选？</h2>
+  <p class="lead">答案：<b>不能</b>。而且不同的措辞会掉进不同的死路——下面每一条都按真实代码逐行走查过。</p>
+
+  <h3 id="sec4-1">4.1 两类死路走查（逐行核实）</h3>
+  <figure class="fig">
+    <pre class="mermaid">
+flowchart TD
+    A["用户一句话（无附件）：&lt;br/&gt;「从系统已有的简历和岗位描述里帮我做多对多匹配筛选」"] --> B["route_intent → Layer 2&lt;br/&gt;classify_agent_intent&lt;br/&gt;（reasoning.py:96-122）"]
+    B --> C{"C4 关键词表 · 子串匹配&lt;br/&gt;按组顺序扫描，命中即返回&lt;br/&gt;（intent_service.py:45-60）"}
+    C -->|"措辞含「筛选简历/简历筛选」"| D["intent = resume_screening ✓ 意图正确"]
+    C -->|"措辞含「JD」→ 小写子串 jd 命中 jd 组&lt;br/&gt;（intent_service.py:38）"| E["intent = jd&lt;br/&gt;⚠ 误路由进 JD 生成链"]
+    C -->|"纯口语全部 miss"| J["Layer 3 ReAct 观察路由&lt;br/&gt;最好情况仍落回同一 prepare 或 chat"]
+    D --> F["resume_screening_prepare&lt;br/&gt;无附件 → 请先上传简历&lt;br/&gt;（agent_service.py:183-201）"]
+    E --> G["jd_prepare → jd_confirm&lt;br/&gt;开始向用户确认 JD 生成需求&lt;br/&gt;业务完全跑偏"]
+    J --> K["chat 节点只读工具&lt;br/&gt;只能罗列 JD / 评分记录&lt;br/&gt;（chat_tools.py:26-83）"]
+    F --> H(["死路 A · 意图对了&lt;br/&gt;但链路只认上传文件"])
+    G --> I(["死路 B · 意图错了&lt;br/&gt;进了 JD 生成确认流程"])
+    K --> L(["死路 C · 能看不能动&lt;br/&gt;无法触发匹配评分"])
+    style E fill:#fee2e2,stroke:#dc2626
+    style I fill:#fee2e2,stroke:#dc2626
+    style H fill:#fef3c7,stroke:#d97706
+    style L fill:#fef3c7,stroke:#d97706
+    </pre>
+    <figcaption><b>图 4-1</b> · 同一诉求的三种措辞、三类死路——即便意图判对（死路 A），prepare 节点也没有"查库"分支</figcaption>
+  </figure>
+  <table>
+    <tr><th>措辞</th><th>命中路径</th><th>终态</th></tr>
+    <tr>
+      <td>A：「帮我<b>筛选简历</b>，就用系统里已有的候选人和岗位匹配」</td>
+      <td>C4 第 1 组子串「筛选简历」命中（<span class="fileref">intent_service.py:37</span>）→ resume_screening ∈ tool_registry（<span class="fileref">reasoning.py:106-108</span>）→ Layer 2 快通道放行（<span class="fileref">reasoning.py:158</span>）</td>
+      <td><span class="pill amber">死路 A</span> prepare 节点无附件分支 → "请先上传简历"引导语，<b>库里明明有简历却要求重新上传</b></td>
+    </tr>
+    <tr>
+      <td>B：「从系统已有的简历和创建的岗位描述<b>JD</b>进行多对多的匹配筛选」</td>
+      <td>C4 第 1 组无连续子串命中 → 第 2 组「JD」经 <code>lower()</code> 子串匹配命中（<span class="fileref">intent_service.py:38, 45-60</span>）；即使不写 JD 二字，C9 宽泛词「岗位」也会兜到同一结果（<span class="fileref">reasoning.py:118-119</span>）</td>
+      <td><span class="pill red">死路 B</span> intent=jd → 进 JD 生成确认链，<b>业务完全跑偏</b></td>
+    </tr>
+    <tr>
+      <td>C：「把库里的人和各岗位对一对，挑合适的」</td>
+      <td>C4/C5/C7-C10 全 miss → general 或 Layer 3 ReAct 观察路由</td>
+      <td><span class="pill amber">死路 C</span> chat 只读工具可罗列数据，<b>无执行能力</b></td>
+    </tr>
+  </table>
+
+  <h3 id="sec4-2">4.2 四个结构性缺口</h3>
+  <table>
+    <tr><th>#</th><th>缺口</th><th>位置</th><th>说明</th></tr>
+    <tr><td>1</td><td><b>路由死路</b></td><td><span class="fileref">agent_service.py:183-201</span></td><td>prepare 节点只有"有附件/无附件"两个分支，没有"查库"分支；引导语硬编码为要求上传</td></tr>
+    <tr><td>2</td><td><b>无存量评分入口</b></td><td><span class="fileref">resume_evaluation_service.py:52-61</span></td><td><code>evaluate_resume</code> 签名强制 <code>file_content: bytes</code>；没有"拿已落库的 <code>resume_content</code> 对新 JD 重新评分"的方法（尽管下游 <code>_call_dify_evaluation</code> 本来就吃纯文本，<span class="fileref">L563-577</span>）</td></tr>
+    <tr><td>3</td><td><b>无 N×M 编排器</b></td><td>—</td><td><code>_match_best_jd</code> 是 1→best-of-1 单次 LLM 调用；"pair 生成 → 批量评分 → 分组排名"的多对多编排完全不存在</td></tr>
+    <tr><td>4</td><td><b>exec 通道写死文件流</b></td><td><span class="fileref">files.py:30-40 / agent.py:104</span></td><td><code>resume_exec</code> 的参数契约就是 FormData 的 files + 单个 jd_id，没有"按库内条件筛选"的入口</td></tr>
+  </table>
+
+  <h3 id="sec4-3">4.3 成本约束：为什么不能"每对都让 LLM 评一遍"</h3>
+  <ul>
+    <li><b>量级</b>：10 个 JD × 100 份库内简历 = <b>1000 个 pair</b>。精评走 Dify 工作流（<code>_call_dify_evaluation</code>），每次要注入简历全文（邮件路径的先例是 <code>resume_text[:8000]</code>，<span class="fileref">resume_evaluation_service.py:399</span>）——千次调用的时延与费用都不可接受。</li>
+    <li><b>prompt 容量先例</b>：现有 <code>_match_best_jd</code> 的 JD 列表 JSON 已经被迫截断到 12000 字符（<span class="fileref">L397-399</span>）——"把所有东西塞进一次调用"的模式在 N×M 下会先撞墙。</li>
+    <li><b>结论</b>：任何多对多设计<b>必须带两级漏斗</b>——便宜的粗筛把 pair 集合压到 top-K，昂贵的 Dify 精评只跑 top-K。这不是优化项，是可行性前提。</li>
+  </ul>
+</section>
+
+<!-- ==================== 5 ==================== -->
+<section id="sec5">
+  <h2><span class="no">5</span>设计方案：talent_match 库内多对多匹配</h2>
+  <p class="lead">目标能力：用户一句话 →（计划确认）→ 库内简历 × 库内 JD 批量匹配评分 → 按 JD 分组的候选人排名。以下按数据层 → 服务层 → 图层 → 契约给出增量设计。</p>
+
+  <h3 id="sec5-1">5.1 设计原则：只复用，不发明</h3>
+  <table>
+    <tr><th>原则</th><th>复用的既有模式</th><th>出处</th></tr>
+    <tr><td>两轮"响应式确认"</td><td>skill 链 draft→确认回传→send、jd 链 prepare→confirm、delete 链候选清单→继承确认，全部是"计划 artifact + requires_confirmation + 同线程新消息回传"</td><td><span class="fileref">nodes/skill.py</span> / <span class="fileref">graph.py:188-202</span></td></tr>
+    <tr><td>确认回传直通执行</td><td>Layer 1 用 <code>confirmed_requirements.action</code> 反查意图、跳过重新规划</td><td><span class="fileref">reasoning.py:58-69</span></td></tr>
+    <tr><td>流式 exec 事件契约</td><td>progress / delta / artifact / final 四类 SSE 事件 + <code>_emit_generator</code> 经 stream writer 透传</td><td><span class="fileref">agent_service.py:599-734 / legacy.py:66-76</span></td></tr>
+    <tr><td>chat 保持只读</td><td>执行类能力一律走意图节点，不给 ReAct 挂写操作工具</td><td><span class="fileref">chat_tools.py:5</span></td></tr>
+  </table>
+
+  <h3 id="sec5-2">5.2 数据层：先做一个决定</h3>
+  <table>
+    <tr><th>方案</th><th>做法</th><th>取舍</th></tr>
+    <tr><td><b>v1 · 复用评分表</b>（推荐先行）</td><td>直接把 <code>resume_evaluations</code> 当人才库：按 <code>user_id</code> 查全部行，用 <code>resume_content</code> 重新评分；同一简历多行按 file hash / candidate_name+联系方式去重出"人才视图"</td><td>✅ 零迁移、当周可落地；⚠ 语义上"一行=一次评分"而非"一行=一个人"，去重逻辑要仔细</td></tr>
+    <tr><td>v2 · 独立 Resume 实体</td><td>新建人才库表，评分记录外键指向它；上传即入库、评分是库上操作</td><td>✅ 模型干净、天然支持一简历多评；⚠ 迁移成本大，牵动上传/邮件入库/exec 全链路——第一版不值得</td></tr>
+  </table>
+
+  <h3 id="sec5-3">5.3 服务层：4 个新方法 + 两级漏斗</h3>
+  <table>
+    <tr><th>方法（建议挂在 ResumeEvaluationService 或独立 TalentMatchService）</th><th>职责</th><th>复用什么</th></tr>
+    <tr><td><code>plan_talent_match(user_id, instruction) → ScreeningPlan</code></td><td>LLM 解析自然语言指令 → <code>{jd_ids:[...], resume_filter:{岗位/年限/学历/关键词}, top_k}</code>；候选集先用现有 list 查询收窄再让 LLM 挑</td><td>list_job_descriptions / get_evaluation_history 查询逻辑（<span class="fileref">chat_tools.py:34, 46</span>）</td></tr>
+    <tr><td><code>coarse_match(jd, resume_row) → float</code></td><td>粗筛打分：结构化字段规则（应聘岗位×JD 标题、年限、学历）+ 可选 embedding 相似度；<b>零 LLM 或廉价 LLM</b></td><td>库内已存字段（<span class="fileref">models L37-42</span>）；思路同 _match_best_jd 级③关键词打分（<span class="fileref">L413-423</span>）</td></tr>
+    <tr><td><code>evaluate_existing_resume(resume_content, job_description_id)</code></td><td><b>补上缺口 2</b>：跳过文件解析，直接对已落库文本评分并新建评分行</td><td><code>_call_dify_evaluation(resume_text=...)</code>（<span class="fileref">L563-577</span>）+ <code>_save_evaluation_result</code>（<span class="fileref">L775-799</span>）——改动最小的一个方法</td></tr>
+    <tr><td><code>run_talent_match_screening(plan) → AsyncGenerator</code></td><td>漏斗编排 + 流式事件产出（progress/delta/final），封顶保护：单次 ≤5 JD × ≤20 简历，超出则计划轮建议用户收窄</td><td>事件契约照抄 <code>stream_resume_screening</code>（<span class="fileref">agent_service.py:599-734</span>），含逐 pair try/except 标 failed</td></tr>
+  </table>
+  <figure class="fig">
+    <pre class="mermaid">
+flowchart LR
+    A["全量 pair&lt;br/&gt;N JD × M 简历&lt;br/&gt;例：10 × 100 = 1000 对"] --> B["级① 粗筛（便宜）&lt;br/&gt;coarse_match：结构化字段规则&lt;br/&gt;岗位/年限/学历 + 可选 embedding"]
+    B --> C["pair 候选集&lt;br/&gt;封顶 ≤ 5 JD × 20 简历&lt;br/&gt;≈ 最多 100 次精评"]
+    C --> D["级② 精评（昂贵）&lt;br/&gt;evaluate_existing_resume&lt;br/&gt;复用 Dify 评分链，逐 pair 流式推进度"]
+    D --> E["按 JD 分组排名&lt;br/&gt;top-K + 匹配理由&lt;br/&gt;→ talent_match_results artifact"]
+    style A fill:#fee2e2,stroke:#dc2626
+    style C fill:#fef3c7,stroke:#d97706
+    style E fill:#d1fae5,stroke:#059669
+    </pre>
+    <figcaption><b>图 5-1</b> · 两级漏斗：1000 对 → 粗筛压到 ≤100 对 → 只对头部 pair 花钱精评</figcaption>
+  </figure>
+
+  <h3 id="sec5-4">5.4 图层：新意图 talent_match 的接线</h3>
+  <figure class="fig">
+    <pre class="mermaid">
+flowchart TD
+    A["route_intent"] -->|"Layer 2 新关键词组命中 talent_match&lt;br/&gt;（组序必须排在 jd 组之前）"| B["talent_match prepare 子图（新增）&lt;br/&gt;单节点，planning.py 同款"]
+    A -.->|"确认回传 action=run_talent_match&lt;br/&gt;Layer 1 action 反查（扩展注册表）"| X["talent_exec 节点（新增）&lt;br/&gt;files.py 同款 exec 直通"]
+    B --> C["plan_talent_match&lt;br/&gt;LLM 解析指令 → JD 集合 × 简历过滤条件"]
+    C --> D["talent_match_request artifact&lt;br/&gt;计划预览 · requires_confirmation=true"]
+    D --> E(["END · 等用户确认"])
+    E -. "前端把确认载荷作为同线程新消息回传" .-> A
+    X --> F["run_talent_match_screening&lt;br/&gt;两级漏斗 · 流式 progress/delta"]
+    F --> G["talent_match_results artifact&lt;br/&gt;每个 JD 下的候选人排名 + 理由"]
+    G --> H(["END"])
+    style B fill:#d1fae5,stroke:#059669
+    style X fill:#d1fae5,stroke:#059669
+    </pre>
+    <figcaption><b>图 5-2</b> · 主图新增两个绿色节点，其余全部复用现有 route_intent / 条件边 / SSE 机制</figcaption>
+  </figure>
+  <h4>接线清单（全部是现有模式的复制）</h4>
+  <ol>
+    <li><b>关键词</b>：<span class="fileref">intent_service.py:37</span> 关键词表新增 <code>("talent_match", ["人才库", "简历库", "已有的简历", "库里的候选人", "存量简历"])</code>——<b>组必须插在 jd 组之前</b>（classify_intent_fast 按组序首中即返，否则含"JD"的措辞仍会被 jd 组截胡，正是图 4-1 死路 B 的成因）。</li>
+    <li><b>工具注册</b>：<code>_build_tool_registry</code>（<span class="fileref">core.py:44-117</span>）加 talent_match 的 AgentToolSpec——C4 有白名单闸门（<code>fast_intent in tool_registry</code>，<span class="fileref">reasoning.py:107</span>），不注册则关键词永远不生效。</li>
+    <li><b>快通道集合</b>：<span class="fileref">reasoning.py:158</span> 的五意图集合扩成六个（加 <code>"talent_match"</code>），Layer 2 才会真正返回该 plan。</li>
+    <li><b>Layer 1 扩展</b>：确认回传的反查目前只问 skill_dispatcher（<span class="fileref">reasoning.py:60</span>）。建议泛化成 action 注册表：<code>{"run_talent_match": "talent_match", **skill confirmation_actions}</code>，命中则直通，不再默认落 jd。</li>
+    <li><b>节点</b>：<span class="fileref">planning.py</span> 加 <code>talent_match_prepare</code>（转调 plan + 确认 artifact）；新文件 <code>nodes/talent.py</code> 加 <code>talent_exec_node</code>（<code>_emit_generator</code> 包 <code>run_talent_match_screening</code>，参数从 <code>state["confirmed_requirements"]</code> 读取——与 skill_send 同款，无需新 HTTP 端点）。</li>
+    <li><b>图</b>：<span class="fileref">graph.py</span> prepare 子图挂入 <code>_compile_planning_subgraphs</code> 同款循环；talent_exec 加进 EXEC_NODES；条件边映射表（<span class="fileref">L144-161</span>）加一行。</li>
+  </ol>
+
+  <h3 id="sec5-5">5.5 两轮交互时序</h3>
+  <figure class="fig">
+    <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as 用户/前端
+    participant R as route_intent
+    participant P as talent_match prepare（新）
+    participant X as talent_exec（新）
+    participant S as ResumeEvaluationService
+
+    rect rgb(236, 253, 245)
+    Note over U,S: 第 1 轮 · 计划轮
+    U->>R: 「用库里已有的简历匹配后端相关岗位，筛选高分候选人」
+    R->>P: intent=talent_match（Layer 2 新关键词组命中）
+    P->>S: plan_talent_match(user_id, instruction)
+    S-->>P: ScreeningPlan：jd_ids × resume_filter × top_k
+    P-->>U: talent_match_request artifact（计划预览 · 待确认 · END）
+    end
+    rect rgb(239, 246, 255)
+    Note over U,S: 第 2 轮 · 确认执行轮
+    U->>R: 确认回传 confirmed_requirements.action = run_talent_match
+    R->>X: Layer 1 action 反查 → 直通 exec（跳过 prepare）
+    X->>S: run_talent_match_screening(plan)
+    loop 两级漏斗（每 pair 推进度）
+        S-->>X: 粗筛进度（SSE progress）
+        S-->>X: 精评分数增量（SSE delta）
+    end
+    X-->>U: final：talent_match_results（按 JD 排名 + 匹配理由）
+    end
+    </pre>
+    <figcaption><b>图 5-3</b> · 两轮闭环——与 skill 链（draft→确认→send）同构，前端零新协议</figcaption>
+  </figure>
+
+  <h3 id="sec5-6">5.6 前端契约（artifact / 回传载荷）</h3>
+  <table>
+    <tr><th>载荷</th><th>方向</th><th>内容</th></tr>
+    <tr><td><code>talent_match_request</code> artifact</td><td>后端 → 前端（计划轮）</td><td><code>{jd_candidates:[{id,title}], resume_summary:{total, matched}, match_strategy, pair_estimate, requires_confirmation:true}</code>；missing_fields 机制照旧（如库内无简历 → 提示先走上传链路）</td></tr>
+    <tr><td>确认回传</td><td>前端 → 后端（同线程新消息）</td><td><code>confirmed_requirements = {action:"run_talent_match", jd_ids:[...], resume_filter:{...}, top_k}</code>——直接回传计划轮给出的载荷，与邮件链同构——<code>_build_send_request</code> 回传载荷即携带 <code>"action": confirmation_action</code>（值 <code>send_email</code> 来自 skill.json，<span class="fileref">email_workflow.py:34-40</span>）</td></tr>
+    <tr><td><code>talent_match_results</code> artifact</td><td>后端 → 前端（执行轮 final）</td><td><code>[{jd_id, jd_title, ranked:[{resume_id, candidate_name, score, reason}]}]</code> + 沿用 threshold=60 的高/低分闭环建议（<span class="fileref">core.py:932-963</span> 可直接复用）</td></tr>
+    <tr><td>UI 模式</td><td>前端</td><td>仿 <code>resume_upload_request → 'resume_upload'</code> 模式切换（<span class="fileref">HRAgent.vue:1167</span>），新增 talent_match 确认卡片（可勾选/取消 JD、调 top_k）</td></tr>
+  </table>
+
+  <h3 id="sec5-7">5.7 chat 工具面增强（可选）</h3>
+  <p>给 <code>CHAT_TOOLS</code> 追加只读 <code>list_talent_pool</code>（库内去重简历概览：人数、岗位分布、最近入库时间），让 chat 节点能回答"我库里都有谁"。<b>执行仍然走意图节点</b>——保持 <span class="fileref">chat_tools.py:5</span> 声明的"chat 只读"边界不破。</p>
+</section>
+
+<!-- ==================== 6 ==================== -->
+<section id="sec6">
+  <h2><span class="no">6</span>关键取舍说明</h2>
+  <table>
+    <tr><th>取舍</th><th>选择</th><th>理由</th></tr>
+    <tr><td>确认制 vs ReAct 直接执行</td><td><b>确认制</b></td><td>N×M 筛选有真金白银的 LLM 成本 + 批量落库副作用，和 delete 链一样应先展示计划（选了哪些 JD、命中多少简历、预计评多少 pair）再执行；且 artifact + requires_confirmation 是现成契约，前端几乎零新协议</td></tr>
+    <tr><td>粗筛用什么</td><td><b>结构化字段规则优先，embedding 可选</b></td><td>candidate_position/work_years/education_level 已在库里，零成本；_match_best_jd 级③的关键词共现打分（L413-423）证明规则粗筛在本项目够用。全 LLM 粗筛 = 把成本问题原样搬家</td></tr>
+    <tr><td>新意图 vs 扩展 resume_screening</td><td><b>新意图 talent_match</b></td><td>resume_screening 的 prepare/exec 契约被文件流端点占用（agent.py:102-131），往里塞"查库"分支会让同一个意图有两种参数形态；新意图对现有链路零侵入，关键词组独立可控</td></tr>
+    <tr><td>做成 skill 包 vs 图节点</td><td><b>图节点</b>（留 skill 后路）</td><td>批量流式评分的形态更接近 resume_exec（SSE 进度 + 落库），而非 skill 的"外置脚本 + draft/send 两 phase"；若未来想把匹配策略做成可热插拔的外置脚本，再迁到 skill 包机制也不冲突</td></tr>
+    <tr><td>v1 数据模型</td><td><b>复用 resume_evaluations + 去重视图</b></td><td>见 §5.2；独立 Resume 实体是正确但昂贵的重构，不应阻塞能力上线</td></tr>
+    <tr><td>路由误判防线</td><td><b>关键词组序 + 白名单双闸</b></td><td>talent_match 组必须排在 jd 组之前（否则死路 B 的「JD」子串截胡依旧）；同时 C4 的 tool_registry 白名单（reasoning.py:107）保证忘注册时宁可落 Layer 3 也不误判</td></tr>
+  </table>
+</section>
+
+<!-- ==================== 7 ==================== -->
+<section id="sec7">
+  <h2><span class="no">7</span>落地清单（按依赖顺序）</h2>
+  <table>
+    <tr><th>#</th><th>文件</th><th>改动</th><th>量级</th></tr>
+    <tr><td>1</td><td><span class="fileref">app/services/resume_evaluation_service.py</span></td><td>新增 <code>evaluate_existing_resume</code>（复用 _call_dify_evaluation + _save_evaluation_result）</td><td><span class="pill">小</span></td></tr>
+    <tr><td>2</td><td><span class="fileref">同上 或 新建 talent_match_service.py</span></td><td>新增 <code>plan_talent_match</code> / <code>coarse_match</code> / <code>run_talent_match_screening</code>（事件契约对齐 stream_resume_screening）</td><td><span class="pill amber">中</span></td></tr>
+    <tr><td>3</td><td><span class="fileref">app/services/intent_service.py:37</span></td><td>关键词表插入 talent_match 组（jd 组之前）</td><td><span class="pill">小</span></td></tr>
+    <tr><td>4</td><td><span class="fileref">app/agent/chains/core.py:44-117</span></td><td>tool_registry 注册 talent_match AgentToolSpec</td><td><span class="pill">小</span></td></tr>
+    <tr><td>5</td><td><span class="fileref">app/agent/reasoning.py:158</span></td><td>Layer 2 快通道集合加 talent_match；<span class="fileref">L58-69</span> Layer 1 action 反查泛化为注册表</td><td><span class="pill">小</span></td></tr>
+    <tr><td>6</td><td><span class="fileref">app/agent/nodes/planning.py</span></td><td>新增 <code>talent_match_prepare</code> 节点</td><td><span class="pill">小</span></td></tr>
+    <tr><td>7</td><td><span class="fileref">app/agent/nodes/talent.py</span>（新建）</td><td><code>talent_exec_node</code>：_emit_generator 包漏斗生成器，参数读 confirmed_requirements</td><td><span class="pill">小</span></td></tr>
+    <tr><td>8</td><td><span class="fileref">app/agent/graph.py</span></td><td>prepare 子图 + EXEC_NODES + 条件边映射表各加一行</td><td><span class="pill">小</span></td></tr>
+    <tr><td>9</td><td><span class="fileref">frontend/src/views/agent/HRAgent.vue</span></td><td>talent_match_request 确认卡片 + 回传载荷组装（仿 resume_upload 模式）</td><td><span class="pill amber">中</span></td></tr>
+    <tr><td>10</td><td><span class="fileref">app/agent/tools/chat_tools.py</span></td><td>（可选）只读 <code>list_talent_pool</code></td><td><span class="pill">小</span></td></tr>
+  </table>
+  <div class="callout ok">
+    <div class="t">✅ 验收路径</div>
+    上线后用图 4-1 的三条措辞回归：A/B/C 三种说法都应命中 talent_match（或至少不再误入 jd 链）；计划轮 artifact 正确列出 JD×简历预估；确认后 SSE 逐 pair 推进度；final 排名与手工抽样评分一致；库内无简历时走 missing_fields 引导而非报错。
+  </div>
+</section>
+
+<!-- ==================== 8 ==================== -->
+<section id="sec8">
+  <h2><span class="no">8</span>文件索引</h2>
+  <table>
+    <tr><th>文件</th><th>关键位置</th><th>本文引用点</th></tr>
+    <tr><td><span class="fileref">backend/app/services/agent_service.py</span></td><td>150-201 / 599-734</td><td>_handle_resume_screening_chat 两分支；stream_resume_screening 逐份评分与闭环收尾</td></tr>
+    <tr><td><span class="fileref">backend/app/agent/nodes/planning.py</span></td><td>45-53</td><td>resume_screening_prepare 单节点转调</td></tr>
+    <tr><td><span class="fileref">backend/app/agent/nodes/files.py</span></td><td>30-40</td><td>resume_exec_node preset 直通执行</td></tr>
+    <tr><td><span class="fileref">backend/app/api/v1/endpoints/agent.py</span></td><td>102-131</td><td>/agent/resume-screen/stream：jd_id 必填表单（L104）、≤20 份（L113）、preset_intent（L126）</td></tr>
+    <tr><td><span class="fileref">backend/app/agent/graph.py</span></td><td>40-44 / 108-120 / 144-161</td><td>EXEC_NODES、planning 单步子图、条件边映射表</td></tr>
+    <tr><td><span class="fileref">backend/app/services/intent_service.py</span></td><td>37-43 / 45-60</td><td>关键词组（resume_screening 7 词、jd 组含「JD」）；classify_intent_fast 子串匹配</td></tr>
+    <tr><td><span class="fileref">backend/app/agent/reasoning.py</span></td><td>58-79 / 96-122 / 158</td><td>Layer 1 action 反查；classify_agent_intent 11 级漏斗（C4 白名单 L107、C9 宽泛词 L118）；Layer 2 快通道集合</td></tr>
+    <tr><td><span class="fileref">backend/app/services/resume_evaluation_service.py</span></td><td>52-61 / 174-208 / 302-430 / 563+ / 775+</td><td>evaluate_resume 签名；evaluate_resume_auto；_match_best_jd 三级漏斗；_call_dify_evaluation；_save_evaluation_result</td></tr>
+    <tr><td><span class="fileref">backend/app/models/resume_evaluation.py</span></td><td>20-78</td><td>resume_content（L33）、候选人结构化字段（L37-42）、job_description_id（L70）</td></tr>
+    <tr><td><span class="fileref">backend/app/agent/tools/chat_tools.py</span></td><td>5 / 26-83</td><td>chat 只读边界声明；CHAT_TOOLS 四工具</td></tr>
+    <tr><td><span class="fileref">backend/app/agent/chains/core.py</span></td><td>932-963 / 970+</td><td>_build_resume_screening_loop_summary（threshold=60）；followup 动作解析</td></tr>
+    <tr><td><span class="fileref">backend/app/agent/nodes/legacy.py</span></td><td>66-76</td><td>_emit_generator：流式事件透传契约</td></tr>
+    <tr><td><span class="fileref">frontend/src/views/agent/HRAgent.vue</span></td><td>1167</td><td>resume_upload_request → resume_upload UI 模式切换</td></tr>
+  </table>
+  <p style="margin-top:14px;font-size:13px;color:var(--muted)">相关专题：<a href="route-intent-deep-dive.html">route_intent 意图路由深度拆解</a> · <a href="rule-agent-plan-deep-dive.html">build_rule_agent_plan 规则快通道</a> · <a href="files-exec-nodes.html">文件流 exec 节点</a> · <a href="intent-recognition.html">意图识别全景</a></p>
+</section>
+
+</main>
+</div>
+
+<div class="footer">
+  HR Agent 后端源码机制专题 · 本页 6 张图均为 Mermaid 源码内嵌，可直接编辑重渲染 · 内容已按行号对照源码两轮校验 · 2026-12-01
+</div>
+
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var items = [];
+  links.forEach(function (a) {
+    var id = a.getAttribute('href').slice(1);
+    var t = document.getElementById(id);
+    if (t) items.push({ a: a, t: t });
+  });
+  function onScroll() {
+    var cur = items[0];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].t.getBoundingClientRect().top <= 130) cur = items[i];
+    }
+    links.forEach(function (a) { a.classList.remove('active'); });
+    if (cur) cur.a.classList.add('active');
+  }
+  document.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>

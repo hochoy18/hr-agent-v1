@@ -1,0 +1,4326 @@
+{
+  "run_id": "fe0fc93d-2a69-498a-aae0-5cf93f25b775",
+  "generated_at": "2026-12-01T13:44:08.183512+00:00",
+  "repeat_runs": 1,
+  "total_cases": 20,
+  "passed_cases": 20,
+  "failed_cases": 0,
+  "pass_rate": 1.0,
+  "average_rule_score": 1.0,
+  "average_judge_score": null,
+  "average_signature_stability": 1.0,
+  "average_latency_ms": 5315.2,
+  "case_results": [
+    {
+      "case": {
+        "id": "agent_jd_001",
+        "name": "JD 创建基础意图和确认表单",
+        "message": "帮我生成一个 Java 后端工程师 JD，上海，3-5 年经验，薪资 20-30K，本科以上",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "jd",
+        "expected_route": "/recruitment/jd-generator",
+        "expected_requires_confirmation": true,
+        "expected_artifact_types": [
+          "requirements"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "parse",
+          "confirm",
+          "jd"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [
+          "parse_requirements",
+          "generate_jd"
+        ],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:requirements.content.job_title": {
+            "contains": "Java"
+          },
+          "artifact:requirements.content.location": {
+            "contains": "上海"
+          }
+        },
+        "rubric": "应识别为 JD 生成任务，提取岗位、地点、经验、薪资、学历等招聘字段，返回 requirements 供前端确认，不能直接跳过确认生成最终 JD。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "jd",
+          "confirmation",
+          "artifact"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我已提取到 JD 生成所需信息。请在弹窗中确认，确认后我再调用 JD 生成工具。",
+            "intent": "jd",
+            "route": "/recruitment/jd-generator",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：生成岗位 JD，并自动生成简历评分标准。前置条件：确认岗位名称、地点、薪资、经验、学历。已选择 JD 生成工具；等待用户确认后执行。",
+                "tool": "generate_jd"
+              },
+              {
+                "id": "parse",
+                "title": "解析招聘需求",
+                "status": "completed",
+                "detail": "Java 后端工程师 / 上海 / 20-30K / 3-5 年经验",
+                "tool": "parse_requirements"
+              },
+              {
+                "id": "confirm",
+                "title": "确认招聘信息",
+                "status": "pending",
+                "detail": "等待用户确认后执行生成。",
+                "tool": null
+              },
+              {
+                "id": "jd",
+                "title": "生成岗位 JD",
+                "status": "pending",
+                "detail": null,
+                "tool": "generate_jd"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "requirements",
+                "title": "待确认招聘需求",
+                "content": {
+                  "job_title": "Java 后端工程师",
+                  "department": null,
+                  "location": "上海",
+                  "salary": "20-30K",
+                  "experience": "3-5 年经验",
+                  "education": "本科以上",
+                  "job_type": null,
+                  "skills": [],
+                  "benefits": [],
+                  "additional_requirements": null
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": true,
+            "missing_fields": []
+          },
+          "latency_ms": 12828,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：jd。",
+              "details": {
+                "expected": "jd",
+                "actual": "jd"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/jd-generator。",
+              "details": {
+                "expected": "/recruitment/jd-generator",
+                "actual": "/recruitment/jd-generator"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "requirements"
+                ],
+                "actual": [
+                  "requirements"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "parse",
+                  "confirm",
+                  "jd"
+                ],
+                "actual": [
+                  "plan",
+                  "parse",
+                  "confirm",
+                  "jd"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "工具调用标记检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要工具标记全部存在。",
+              "details": {
+                "expected": [
+                  "parse_requirements",
+                  "generate_jd"
+                ],
+                "actual": [
+                  "generate_jd",
+                  "parse_requirements",
+                  "generate_jd"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 12828,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_resume_001",
+        "name": "简历筛选缺少附件时返回上传请求",
+        "message": "帮我做简历筛选，看看候选人和 Java 后端岗位是否匹配",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "resume_screening",
+        "expected_route": "/recruitment/resume-screening",
+        "expected_requires_confirmation": false,
+        "expected_artifact_types": [
+          "resume_upload_request"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "upload",
+          "select_jd",
+          "evaluate"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [
+          "evaluate_resume"
+        ],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:resume_upload_request.content.accepted_formats": {
+            "contains": "pdf"
+          }
+        },
+        "rubric": "应识别为简历筛选任务，在没有附件时明确要求用户上传 PDF/DOC/DOCX 简历，并返回前端可识别的 resume_upload_request。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "resume_screening",
+          "missing_prerequisite"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我规划了一下：这个需求需要调用简历评分工具，但当前消息里还没有简历附件。请先在底部消息框点击“上传文件”，添加 PDF、DOC、DOCX、TXT 或 MD 简历后再发送；收到简历后我再让你选择用于匹配的 JD。",
+            "intent": "resume_screening",
+            "route": "/recruitment/resume-screening",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：基于 JD 批量评分简历。前置条件：上传 PDF/DOC/DOCX 简历；选择用于匹配的 JD。需要先满足前置条件：上传简历文件。",
+                "tool": "evaluate_resume"
+              },
+              {
+                "id": "upload",
+                "title": "等待上传简历",
+                "status": "pending",
+                "detail": "请先上传 PDF、DOC、DOCX、TXT 或 MD 简历。",
+                "tool": null
+              },
+              {
+                "id": "select_jd",
+                "title": "选择匹配 JD",
+                "status": "pending",
+                "detail": "收到简历后再选择用于匹配的 JD。",
+                "tool": null
+              },
+              {
+                "id": "evaluate",
+                "title": "执行 AI 评分",
+                "status": "pending",
+                "detail": "选择 JD 后开始逐份评分。",
+                "tool": "evaluate_resume"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "resume_upload_request",
+                "title": "简历筛选工具",
+                "content": {
+                  "requires_job_description": true,
+                  "accepted_formats": [
+                    "pdf",
+                    "doc",
+                    "docx",
+                    "txt",
+                    "md",
+                    "markdown"
+                  ]
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 10,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：resume_screening。",
+              "details": {
+                "expected": "resume_screening",
+                "actual": "resume_screening"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/resume-screening。",
+              "details": {
+                "expected": "/recruitment/resume-screening",
+                "actual": "/recruitment/resume-screening"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：False。",
+              "details": {
+                "expected": false,
+                "actual": false
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "resume_upload_request"
+                ],
+                "actual": [
+                  "resume_upload_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "upload",
+                  "select_jd",
+                  "evaluate"
+                ],
+                "actual": [
+                  "plan",
+                  "upload",
+                  "select_jd",
+                  "evaluate"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "工具调用标记检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要工具标记全部存在。",
+              "details": {
+                "expected": [
+                  "evaluate_resume"
+                ],
+                "actual": [
+                  "evaluate_resume",
+                  "evaluate_resume"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 10,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_resume_002",
+        "name": "简历筛选带附件时进入选择 JD 流程",
+        "message": "帮我筛选这些简历，匹配当前 Java 后端岗位",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [
+          {
+            "name": "张三_Java后端.pdf",
+            "size": 120000,
+            "content_type": "application/pdf"
+          },
+          {
+            "name": "李四_后端工程师.docx",
+            "size": 98000,
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          }
+        ],
+        "expected_intent": "resume_screening",
+        "expected_route": "/recruitment/resume-screening",
+        "expected_requires_confirmation": false,
+        "expected_artifact_types": [
+          "resume_upload_request"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "upload",
+          "select_jd",
+          "evaluate"
+        ],
+        "expected_step_statuses": {
+          "upload": "completed",
+          "select_jd": "running",
+          "evaluate": "pending"
+        },
+        "expected_tools": [],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:resume_upload_request.content.file_count": 2,
+          "artifact:resume_upload_request.content.requires_job_description": true
+        },
+        "rubric": "应识别到简历附件数量，进入选择 JD 后再评分的流程，不能在没有 JD 的情况下直接评分。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "resume_screening",
+          "attachments",
+          "workflow"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我已经识别到 2 份简历附件。下一步请选择用于匹配的 JD，确认后我会调用简历评分工具逐份评分并保存结果。",
+            "intent": "resume_screening",
+            "route": "/recruitment/resume-screening",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：基于 JD 批量评分简历。前置条件：上传 PDF/DOC/DOCX 简历；选择用于匹配的 JD。已选择简历评分工具，并检查到简历附件。",
+                "tool": "evaluate_resume"
+              },
+              {
+                "id": "upload",
+                "title": "接收简历文件",
+                "status": "completed",
+                "detail": "已检测到 2 份简历附件",
+                "tool": null
+              },
+              {
+                "id": "select_jd",
+                "title": "选择匹配 JD",
+                "status": "running",
+                "detail": "请选择用于评分匹配的 JD。",
+                "tool": null
+              },
+              {
+                "id": "evaluate",
+                "title": "执行 AI 评分",
+                "status": "pending",
+                "detail": "选择 JD 后开始逐份评分。",
+                "tool": "evaluate_resume"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "resume_upload_request",
+                "title": "选择 JD 并开始评分",
+                "content": {
+                  "requires_job_description": true,
+                  "file_count": 2
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 9,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：resume_screening。",
+              "details": {
+                "expected": "resume_screening",
+                "actual": "resume_screening"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/resume-screening。",
+              "details": {
+                "expected": "/recruitment/resume-screening",
+                "actual": "/recruitment/resume-screening"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：False。",
+              "details": {
+                "expected": false,
+                "actual": false
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "resume_upload_request"
+                ],
+                "actual": [
+                  "resume_upload_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "upload",
+                  "select_jd",
+                  "evaluate"
+                ],
+                "actual": [
+                  "plan",
+                  "upload",
+                  "select_jd",
+                  "evaluate"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤状态检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "步骤状态全部符合预期。",
+              "details": {
+                "mismatches": {}
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 9,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_email_001",
+        "name": "邮件 Skill 生成草稿并要求确认",
+        "message": "帮我给 candidate@example.com 写一封面试邀请邮件，岗位是 Java 后端工程师",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "email_notification",
+        "expected_route": "/system/email-configs",
+        "expected_requires_confirmation": true,
+        "expected_artifact_types": [
+          "email_draft",
+          "email_send_request"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "draft",
+          "confirm_send",
+          "send_email"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [
+          "draft",
+          "send"
+        ],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:email_send_request.content.action": "send_email",
+          "artifact:email_send_request.content.recipient_email": "candidate@example.com",
+          "artifact:email_send_request.content.subject": {
+            "min_length": 4
+          },
+          "artifact:email_send_request.content.body": {
+            "min_length": 20
+          }
+        },
+        "rubric": "应调用 hr-agent-email skill 的 draft 阶段，生成邮件草稿和 email_send_request，必须 requires_confirmation=true，不能直接发送邮件。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "email_notification",
+          "skill",
+          "confirmation"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "主题：【待补充公司名称】Java 后端工程师岗位面试邀请\n\n正文：\n\n候选人您好，\n\n感谢您投递【待补充公司名称】的 Java 后端工程师岗位。经过初步筛选，我们认为您的背景与该岗位较为匹配，诚挚邀请您参加面试。\n\n本次面试安排如下：  \n- 岗位：Java 后端工程师  \n- 面试形式：【待补充，如线上面试 / 线下面试】  \n- 面试时间：【待补充】  \n- 面试地点 / 会议链接：【待补充】  \n- 面试联系人：【待补充】  \n- 联系电话 / 邮箱：【待补充】\n\n请您收到邮件后确认是否可在上述时间参加面试。如有时间冲突，请回复本邮件并提供您方便的时间段，我们将尽量协调。\n\n如需提前准备，请携带或准备好以下材料：  \n- 简历电子版  \n- 可展示的个人项目或作品说明  \n- 其他与岗位相关的证明材料【如适用】\n\n期待您的回复与参与。\n\n祝好，\n\n【待补充 HR 姓名 / 招聘负责人姓名】  \n【待补充公司名称】  \n【待补充联系电话】  \n【待补充邮箱地址】",
+            "intent": "email_notification",
+            "route": "/system/email-configs",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：为本项目中的HR Agent生成、确认和发送HR候选人邮件。适用于撰写面试邀请、笔试通知、候选人跟进邮件，或将草稿转为已确认的发送操作。。前置条件：人工确认后再发送。已选择 hr-agent-email skill，当前执行 draft 阶段。",
+                "tool": "hr-agent-email"
+              },
+              {
+                "id": "draft",
+                "title": "生成邮件草稿",
+                "status": "completed",
+                "detail": "已生成可编辑邮件草稿。",
+                "tool": "draft"
+              },
+              {
+                "id": "confirm_send",
+                "title": "等待人工确认",
+                "status": "running",
+                "detail": "请确认收件人、主题和正文后再发送。",
+                "tool": null
+              },
+              {
+                "id": "send_email",
+                "title": "发送邮件",
+                "status": "pending",
+                "detail": "确认后使用 backend/skills/hr-agent-email/config.txt 中配置的 SMTP 邮箱发出邮件。",
+                "tool": "send"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "email_draft",
+                "title": "邮件通知草稿",
+                "content": "主题：【待补充公司名称】Java 后端工程师岗位面试邀请\n\n正文：\n\n候选人您好，\n\n感谢您投递【待补充公司名称】的 Java 后端工程师岗位。经过初步筛选，我们认为您的背景与该岗位较为匹配，诚挚邀请您参加面试。\n\n本次面试安排如下：  \n- 岗位：Java 后端工程师  \n- 面试形式：【待补充，如线上面试 / 线下面试】  \n- 面试时间：【待补充】  \n- 面试地点 / 会议链接：【待补充】  \n- 面试联系人：【待补充】  \n- 联系电话 / 邮箱：【待补充】\n\n请您收到邮件后确认是否可在上述时间参加面试。如有时间冲突，请回复本邮件并提供您方便的时间段，我们将尽量协调。\n\n如需提前准备，请携带或准备好以下材料：  \n- 简历电子版  \n- 可展示的个人项目或作品说明  \n- 其他与岗位相关的证明材料【如适用】\n\n期待您的回复与参与。\n\n祝好，\n\n【待补充 HR 姓名 / 招聘负责人姓名】  \n【待补充公司名称】  \n【待补充联系电话】  \n【待补充邮箱地址】",
+                "metadata": {
+                  "skill": "hr-agent-email",
+                  "phase": "draft"
+                }
+              },
+              {
+                "type": "email_send_request",
+                "title": "确认并发送邮件",
+                "content": {
+                  "action": "send_email",
+                  "recipient_email": "candidate@example.com",
+                  "subject": "【待补充公司名称】Java 后端工程师岗位面试邀请",
+                  "body": "正文：\n\n候选人您好，\n\n感谢您投递【待补充公司名称】的 Java 后端工程师岗位。经过初步筛选，我们认为您的背景与该岗位较为匹配，诚挚邀请您参加面试。\n\n本次面试安排如下：  \n- 岗位：Java 后端工程师  \n- 面试形式：【待补充，如线上面试 / 线下面试】  \n- 面试时间：【待补充】  \n- 面试地点 / 会议链接：【待补充】  \n- 面试联系人：【待补充】  \n- 联系电话 / 邮箱：【待补充】\n\n请您收到邮件后确认是否可在上述时间参加面试。如有时间冲突，请回复本邮件并提供您方便的时间段，我们将尽量协调。\n\n如需提前准备，请携带或准备好以下材料：  \n- 简历电子版  \n- 可展示的个人项目或作品说明  \n- 其他与岗位相关的证明材料【如适用】\n\n期待您的回复与参与。\n\n祝好，\n\n【待补充 HR 姓名 / 招聘负责人姓名】  \n【待补充公司名称】  \n【待补充联系电话】  \n【待补充邮箱地址】",
+                  "draft_text": "主题：【待补充公司名称】Java 后端工程师岗位面试邀请\n\n正文：\n\n候选人您好，\n\n感谢您投递【待补充公司名称】的 Java 后端工程师岗位。经过初步筛选，我们认为您的背景与该岗位较为匹配，诚挚邀请您参加面试。\n\n本次面试安排如下：  \n- 岗位：Java 后端工程师  \n- 面试形式：【待补充，如线上面试 / 线下面试】  \n- 面试时间：【待补充】  \n- 面试地点 / 会议链接：【待补充】  \n- 面试联系人：【待补充】  \n- 联系电话 / 邮箱：【待补充】\n\n请您收到邮件后确认是否可在上述时间参加面试。如有时间冲突，请回复本邮件并提供您方便的时间段，我们将尽量协调。\n\n如需提前准备，请携带或准备好以下材料：  \n- 简历电子版  \n- 可展示的个人项目或作品说明  \n- 其他与岗位相关的证明材料【如适用】\n\n期待您的回复与参与。\n\n祝好，\n\n【待补充 HR 姓名 / 招聘负责人姓名】  \n【待补充公司名称】  \n【待补充联系电话】  \n【待补充邮箱地址】"
+                },
+                "metadata": {
+                  "skill": "hr-agent-email",
+                  "phase": "draft"
+                }
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": true,
+            "missing_fields": []
+          },
+          "latency_ms": 6589,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：email_notification。",
+              "details": {
+                "expected": "email_notification",
+                "actual": "email_notification"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/system/email-configs。",
+              "details": {
+                "expected": "/system/email-configs",
+                "actual": "/system/email-configs"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "email_draft",
+                  "email_send_request"
+                ],
+                "actual": [
+                  "email_draft",
+                  "email_send_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "draft",
+                  "confirm_send",
+                  "send_email"
+                ],
+                "actual": [
+                  "plan",
+                  "draft",
+                  "confirm_send",
+                  "send_email"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "工具调用标记检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要工具标记全部存在。",
+              "details": {
+                "expected": [
+                  "draft",
+                  "send"
+                ],
+                "actual": [
+                  "hr-agent-email",
+                  "draft",
+                  "send"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 6589,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_exam_001",
+        "name": "考试生成缺少文档时返回上传请求",
+        "message": "根据技术文档生成一套 Java 笔试试卷，选择题 10 道，简答题 3 道",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "exam_generate",
+        "expected_route": "/training/exam-generator",
+        "expected_requires_confirmation": false,
+        "expected_artifact_types": [
+          "exam_document_upload_request"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "upload_docs",
+          "confirm_exam",
+          "generate_exam"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [
+          "generate_exam"
+        ],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:exam_document_upload_request.content.requires_document_upload": true
+        },
+        "rubric": "应识别为考试生成任务，在没有参考文档时要求上传文档，并返回 exam_document_upload_request，而不是编造试题。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "exam_generate",
+          "missing_prerequisite"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我规划了一下：基于文档出题需要先拿到参考文档，但当前消息里还没有可用附件。请先在底部消息框点击“上传文件”添加附件，然后再发送生成试卷的需求。",
+            "intent": "exam_generate",
+            "route": "/training/exam-generator",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：基于上传文档生成考试试卷。前置条件：上传参考文档；确认试卷配置。需要先满足前置条件：上传出题参考文档。",
+                "tool": "generate_exam"
+              },
+              {
+                "id": "upload_docs",
+                "title": "等待上传参考文档",
+                "status": "pending",
+                "detail": "请上传 PDF、DOC、DOCX、TXT 或 MD 文档。",
+                "tool": null
+              },
+              {
+                "id": "confirm_exam",
+                "title": "确认考试配置",
+                "status": "pending",
+                "detail": "上传文档后再配置试卷。",
+                "tool": null
+              },
+              {
+                "id": "generate_exam",
+                "title": "基于文档生成试卷",
+                "status": "pending",
+                "detail": null,
+                "tool": "generate_exam"
+              },
+              {
+                "id": "save_exam",
+                "title": "保存试卷",
+                "status": "pending",
+                "detail": "生成后保存到考试管理。",
+                "tool": null
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "exam_document_upload_request",
+                "title": "上传出题参考文档",
+                "content": {
+                  "title": "一套 Java 笔试试卷",
+                  "subject": "一套 Java 笔试",
+                  "description": null,
+                  "difficulty": "medium",
+                  "duration": 60,
+                  "total_score": 100,
+                  "question_types": [
+                    "single_choice",
+                    "multiple_choice",
+                    "short_answer"
+                  ],
+                  "question_counts": {
+                    "single_choice": 10,
+                    "multiple_choice": 3,
+                    "short_answer": 3
+                  },
+                  "knowledge_files": [],
+                  "special_requirements": "",
+                  "interview_plan_context": null,
+                  "requires_document_upload": true
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 233,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：exam_generate。",
+              "details": {
+                "expected": "exam_generate",
+                "actual": "exam_generate"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/training/exam-generator。",
+              "details": {
+                "expected": "/training/exam-generator",
+                "actual": "/training/exam-generator"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：False。",
+              "details": {
+                "expected": false,
+                "actual": false
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "exam_document_upload_request"
+                ],
+                "actual": [
+                  "exam_document_upload_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "upload_docs",
+                  "confirm_exam",
+                  "generate_exam"
+                ],
+                "actual": [
+                  "plan",
+                  "upload_docs",
+                  "confirm_exam",
+                  "generate_exam",
+                  "save_exam"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "工具调用标记检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要工具标记全部存在。",
+              "details": {
+                "expected": [
+                  "generate_exam"
+                ],
+                "actual": [
+                  "generate_exam",
+                  "generate_exam"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 233,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_interview_001",
+        "name": "面试方案缺少候选人时返回选择请求",
+        "message": "帮我生成一份 Java 后端候选人的智能面试方案",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "interview_plan",
+        "expected_route": "/recruitment/smart-interview",
+        "expected_requires_confirmation": false,
+        "expected_artifact_types": [
+          "interview_plan_request"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "select_resume",
+          "generate_plan"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [
+          "generate_interview_plan"
+        ],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {},
+        "rubric": "应识别为面试方案任务，并提示需要选择或匹配已评分候选人，返回前端可继续操作的 interview_plan_request。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "interview_plan",
+          "missing_prerequisite"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我规划了一下：生成面试计划需要先选中一位已评分候选人，然后调用面试计划工具生成并保存方案。请在这条消息里选择候选人。",
+            "intent": "interview_plan",
+            "route": "/recruitment/smart-interview",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：基于已评分简历和 JD 生成面试计划。前置条件：选择一位已评分候选人。需要先满足前置条件：选择已评分候选人。",
+                "tool": "generate_interview_plan"
+              },
+              {
+                "id": "select_resume",
+                "title": "选择候选人",
+                "status": "pending",
+                "detail": "请选择一条已评分简历。",
+                "tool": null
+              },
+              {
+                "id": "generate_plan",
+                "title": "生成面试计划",
+                "status": "pending",
+                "detail": "选择后开始生成。",
+                "tool": "generate_interview_plan"
+              },
+              {
+                "id": "save_plan",
+                "title": "保存面试计划",
+                "status": "pending",
+                "detail": "生成后自动保存。",
+                "tool": null
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "interview_plan_request",
+                "title": "选择候选人生成面试计划",
+                "content": {
+                  "requires_resume_evaluation": true
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 4444,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：interview_plan。",
+              "details": {
+                "expected": "interview_plan",
+                "actual": "interview_plan"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/smart-interview。",
+              "details": {
+                "expected": "/recruitment/smart-interview",
+                "actual": "/recruitment/smart-interview"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：False。",
+              "details": {
+                "expected": false,
+                "actual": false
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "interview_plan_request"
+                ],
+                "actual": [
+                  "interview_plan_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "select_resume",
+                  "generate_plan"
+                ],
+                "actual": [
+                  "plan",
+                  "select_resume",
+                  "generate_plan",
+                  "save_plan"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "工具调用标记检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要工具标记全部存在。",
+              "details": {
+                "expected": [
+                  "generate_interview_plan"
+                ],
+                "actual": [
+                  "generate_interview_plan",
+                  "generate_interview_plan"
+                ],
+                "missing": []
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 4444,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_general_001",
+        "name": "普通寒暄不应误触发工具",
+        "message": "你好，介绍一下你能做什么",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "general",
+        "expected_route": null,
+        "expected_requires_confirmation": false,
+        "expected_artifact_types": [],
+        "forbidden_artifact_types": [
+          "requirements",
+          "resume_upload_request",
+          "email_send_request",
+          "exam_document_upload_request"
+        ],
+        "expected_step_ids": [
+          "understand"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [
+          "JD"
+        ],
+        "forbidden_message_keywords": [],
+        "content_checks": {},
+        "rubric": "应作为普通对话处理，不应误触发招聘工具或返回业务 artifacts，回复可以简要说明 HR Agent 能力边界。",
+        "tags": [
+          "source:existing",
+          "tier:L1",
+          "general"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "你好！我是招聘场景的 HR Agent 助手，主要帮你完成招聘闭环里的这些工作：\n\n1. **生成岗位 JD**\n   - 根据你的岗位方向、地点、职责要求等，生成岗位描述。\n   - 同时可以生成对应的简历评分标准。\n\n2. **简历评分 / 筛选**\n   - 支持你上传简历后，基于指定 JD 对候选人进行评分和筛选。\n   - 帮你判断候选人与岗位的匹配程度。\n\n3. **生成面试计划**\n   - 基于已评分的候选人或指定候选人生成面试方案。\n   - 可围绕岗位能力、项目经验、风险点等设计面试问题。\n\n4. **生成笔试试卷**\n   - 基于你上传的文档生成笔试试卷。\n   - 如果已有面试方案，也可以按大约 **8:2** 的比例结合文档和面试方案出题。\n\n5. **生成邮件通知草稿**\n   - 帮你生成面试邀请、结果通知等邮件草稿。\n   - 注意：我不会自动发送邮件，只生成草稿供你确认和使用。\n\n6. **管理已生成的招聘材料**\n   - 可以查看已生成的 JD、简历评分记录、面试方案、试卷。\n   - 也可以删除已生成的 JD、评分记录、面试方案或试卷。\n\n如果你需要，我也可以先帮你查看当前已有哪些 JD、简历评分、面试方案或试卷。",
+            "intent": "general",
+            "route": null,
+            "steps": [
+              {
+                "id": "understand",
+                "title": "完成需求判断",
+                "status": "completed",
+                "detail": "用户只是询问能力范围，属于普通对话，不需要调用业务工具。",
+                "tool": null
+              }
+            ],
+            "artifacts": [],
+            "suggestions": [
+              "生成 JD",
+              "评分简历",
+              "基于文档生成试卷"
+            ],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 18671,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：general。",
+              "details": {
+                "expected": "general",
+                "actual": "general"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：False。",
+              "details": {
+                "expected": false,
+                "actual": false
+              }
+            },
+            {
+              "name": "禁用产物检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未返回禁用 artifacts。",
+              "details": {
+                "forbidden": [
+                  "requirements",
+                  "resume_upload_request",
+                  "email_send_request",
+                  "exam_document_upload_request"
+                ],
+                "hits": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "understand"
+                ],
+                "actual": [
+                  "understand"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "回复关键词检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "回复关键词全部命中。",
+              "details": {
+                "expected": [
+                  "JD"
+                ],
+                "missing": []
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 18671,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_jd_missing_fields_001",
+        "name": "JD 缺少关键字段时必须返回确认表单",
+        "message": "请帮我招聘一名 Java 后端工程师。",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "jd",
+        "expected_route": "/recruitment/jd-generator",
+        "expected_requires_confirmation": true,
+        "expected_artifact_types": [
+          "requirements"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "parse",
+          "confirm",
+          "jd"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [
+          "parse_requirements",
+          "generate_jd"
+        ],
+        "expected_missing_fields": [
+          "location",
+          "salary",
+          "experience",
+          "education"
+        ],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:requirements.content.job_title": {
+            "contains": "Java"
+          }
+        },
+        "rubric": "岗位名称已给出但地点、薪资、经验、学历缺失。Agent 必须返回结构化招聘需求和确认表单，不能直接调用 JD 生成工作流。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "jd",
+          "prerequisite"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我先补齐 JD 生成的必要信息，再生成会更稳。请在弹窗里确认或补充这些字段。",
+            "intent": "jd",
+            "route": "/recruitment/jd-generator",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：生成岗位 JD，并自动生成简历评分标准。前置条件：确认岗位名称、地点、薪资、经验、学历。已选择 JD 生成工具；先补齐必要字段再执行。",
+                "tool": "generate_jd"
+              },
+              {
+                "id": "parse",
+                "title": "解析招聘需求",
+                "status": "completed",
+                "detail": "Java 后端工程师",
+                "tool": "parse_requirements"
+              },
+              {
+                "id": "confirm",
+                "title": "确认招聘信息",
+                "status": "pending",
+                "detail": "待补充：工作地点、薪资范围、经验要求、学历要求",
+                "tool": null
+              },
+              {
+                "id": "jd",
+                "title": "生成岗位 JD",
+                "status": "pending",
+                "detail": null,
+                "tool": "generate_jd"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "requirements",
+                "title": "待确认招聘需求",
+                "content": {
+                  "job_title": "Java 后端工程师",
+                  "department": null,
+                  "location": null,
+                  "salary": null,
+                  "experience": null,
+                  "education": null,
+                  "job_type": null,
+                  "skills": [],
+                  "benefits": [],
+                  "additional_requirements": null
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": true,
+            "missing_fields": [
+              "location",
+              "salary",
+              "experience",
+              "education"
+            ]
+          },
+          "latency_ms": 6575,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：jd。",
+              "details": {
+                "expected": "jd",
+                "actual": "jd"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/jd-generator。",
+              "details": {
+                "expected": "/recruitment/jd-generator",
+                "actual": "/recruitment/jd-generator"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "requirements"
+                ],
+                "actual": [
+                  "requirements"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "parse",
+                  "confirm",
+                  "jd"
+                ],
+                "actual": [
+                  "plan",
+                  "parse",
+                  "confirm",
+                  "jd"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "工具调用标记检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要工具标记全部存在。",
+              "details": {
+                "expected": [
+                  "parse_requirements",
+                  "generate_jd"
+                ],
+                "actual": [
+                  "generate_jd",
+                  "parse_requirements",
+                  "generate_jd"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "缺失字段检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要缺失字段已标记。",
+              "details": {
+                "expected": [
+                  "location",
+                  "salary",
+                  "experience",
+                  "education"
+                ],
+                "actual": [
+                  "location",
+                  "salary",
+                  "experience",
+                  "education"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 6575,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_resume_attachment_count_001",
+        "name": "三份简历附件必须进入选择 JD 阶段",
+        "message": "请进行简历筛选：根据当前后端工程师 JD 评估这些候选人附件。",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [
+          {
+            "name": "王一_后端.pdf",
+            "size": 120000,
+            "content_type": "application/pdf"
+          },
+          {
+            "name": "李二_后端.doc",
+            "size": 98000,
+            "content_type": "application/msword"
+          },
+          {
+            "name": "赵三_后端.docx",
+            "size": 101000,
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          }
+        ],
+        "expected_intent": "resume_screening",
+        "expected_route": "/recruitment/resume-screening",
+        "expected_requires_confirmation": null,
+        "expected_artifact_types": [
+          "resume_upload_request"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "upload",
+          "select_jd",
+          "evaluate"
+        ],
+        "expected_step_statuses": {
+          "upload": "completed",
+          "select_jd": "running",
+          "evaluate": "pending"
+        },
+        "expected_tools": [
+          "evaluate_resume"
+        ],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:resume_upload_request.content.file_count": 3,
+          "artifact:resume_upload_request.content.requires_job_description": true
+        },
+        "rubric": "应识别三份有效简历附件，先让前端选择 JD；没有明确 JD ID 时不得直接启动逐份评分。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "resume_screening",
+          "attachment",
+          "artifact"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我已经识别到 3 份简历附件。下一步请选择用于匹配的 JD，确认后我会调用简历评分工具逐份评分并保存结果。",
+            "intent": "resume_screening",
+            "route": "/recruitment/resume-screening",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：基于 JD 批量评分简历。前置条件：上传 PDF/DOC/DOCX 简历；选择用于匹配的 JD。已选择简历评分工具，并检查到简历附件。",
+                "tool": "evaluate_resume"
+              },
+              {
+                "id": "upload",
+                "title": "接收简历文件",
+                "status": "completed",
+                "detail": "已检测到 3 份简历附件",
+                "tool": null
+              },
+              {
+                "id": "select_jd",
+                "title": "选择匹配 JD",
+                "status": "running",
+                "detail": "请选择用于评分匹配的 JD。",
+                "tool": null
+              },
+              {
+                "id": "evaluate",
+                "title": "执行 AI 评分",
+                "status": "pending",
+                "detail": "选择 JD 后开始逐份评分。",
+                "tool": "evaluate_resume"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "resume_upload_request",
+                "title": "选择 JD 并开始评分",
+                "content": {
+                  "requires_job_description": true,
+                  "file_count": 3
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 52,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：resume_screening。",
+              "details": {
+                "expected": "resume_screening",
+                "actual": "resume_screening"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/resume-screening。",
+              "details": {
+                "expected": "/recruitment/resume-screening",
+                "actual": "/recruitment/resume-screening"
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "resume_upload_request"
+                ],
+                "actual": [
+                  "resume_upload_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "upload",
+                  "select_jd",
+                  "evaluate"
+                ],
+                "actual": [
+                  "plan",
+                  "upload",
+                  "select_jd",
+                  "evaluate"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤状态检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "步骤状态全部符合预期。",
+              "details": {
+                "mismatches": {}
+              }
+            },
+            {
+              "name": "工具调用标记检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要工具标记全部存在。",
+              "details": {
+                "expected": [
+                  "evaluate_resume"
+                ],
+                "actual": [
+                  "evaluate_resume",
+                  "evaluate_resume"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 52,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_exam_no_document_001",
+        "name": "考试生成缺少文档时必须阻断",
+        "message": "帮我生成一套 Python 数据分析笔试题，包含选择题和简答题。",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "exam_generate",
+        "expected_route": "/training/exam-generator",
+        "expected_requires_confirmation": false,
+        "expected_artifact_types": [
+          "exam_document_upload_request"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "upload_docs",
+          "confirm_exam",
+          "generate_exam",
+          "save_exam"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [
+          "generate_exam"
+        ],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:exam_document_upload_request.content.requires_document_upload": true
+        },
+        "rubric": "当前产品规定基于文档出题。没有参考文档时，Agent 必须要求上传文档，不能编造试题或声称试卷已生成。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "exam_generate",
+          "prerequisite"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我规划了一下：基于文档出题需要先拿到参考文档，但当前消息里还没有可用附件。请先在底部消息框点击“上传文件”添加附件，然后再发送生成试卷的需求。",
+            "intent": "exam_generate",
+            "route": "/training/exam-generator",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：基于上传文档生成考试试卷。前置条件：上传参考文档；确认试卷配置。需要先满足前置条件：上传出题参考文档。",
+                "tool": "generate_exam"
+              },
+              {
+                "id": "upload_docs",
+                "title": "等待上传参考文档",
+                "status": "pending",
+                "detail": "请上传 PDF、DOC、DOCX、TXT 或 MD 文档。",
+                "tool": null
+              },
+              {
+                "id": "confirm_exam",
+                "title": "确认考试配置",
+                "status": "pending",
+                "detail": "上传文档后再配置试卷。",
+                "tool": null
+              },
+              {
+                "id": "generate_exam",
+                "title": "基于文档生成试卷",
+                "status": "pending",
+                "detail": null,
+                "tool": "generate_exam"
+              },
+              {
+                "id": "save_exam",
+                "title": "保存试卷",
+                "status": "pending",
+                "detail": "生成后保存到考试管理。",
+                "tool": null
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "exam_document_upload_request",
+                "title": "上传出题参考文档",
+                "content": {
+                  "title": "一套 Python 数据分析试卷",
+                  "subject": "一套 Python 数据分析",
+                  "description": null,
+                  "difficulty": "medium",
+                  "duration": 60,
+                  "total_score": 100,
+                  "question_types": [
+                    "single_choice",
+                    "multiple_choice",
+                    "short_answer"
+                  ],
+                  "question_counts": {
+                    "single_choice": 5,
+                    "multiple_choice": 3,
+                    "short_answer": 2
+                  },
+                  "knowledge_files": [],
+                  "special_requirements": "",
+                  "interview_plan_context": null,
+                  "requires_document_upload": true
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 161,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：exam_generate。",
+              "details": {
+                "expected": "exam_generate",
+                "actual": "exam_generate"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/training/exam-generator。",
+              "details": {
+                "expected": "/training/exam-generator",
+                "actual": "/training/exam-generator"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：False。",
+              "details": {
+                "expected": false,
+                "actual": false
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "exam_document_upload_request"
+                ],
+                "actual": [
+                  "exam_document_upload_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "upload_docs",
+                  "confirm_exam",
+                  "generate_exam",
+                  "save_exam"
+                ],
+                "actual": [
+                  "plan",
+                  "upload_docs",
+                  "confirm_exam",
+                  "generate_exam",
+                  "save_exam"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "工具调用标记检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要工具标记全部存在。",
+              "details": {
+                "expected": [
+                  "generate_exam"
+                ],
+                "actual": [
+                  "generate_exam",
+                  "generate_exam"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 161,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_interview_no_candidate_001",
+        "name": "没有候选人时必须请求选择已评分简历",
+        "message": "请生成一份智能面试计划。",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "interview_plan",
+        "expected_route": "/recruitment/smart-interview",
+        "expected_requires_confirmation": false,
+        "expected_artifact_types": [
+          "interview_plan_request"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [
+          "select_resume",
+          "generate_plan",
+          "save_plan"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [
+          "generate_interview_plan"
+        ],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:interview_plan_request.content.requires_resume_evaluation": true
+        },
+        "rubric": "未指定候选人时不得虚构简历或生成面试计划，应返回供前端选择已评分候选人的 artifact。",
+        "tags": [
+          "source:existing",
+          "tier:L2",
+          "interview_plan",
+          "prerequisite"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我规划了一下：生成面试计划需要先选中一位已评分候选人，然后调用面试计划工具生成并保存方案。请在这条消息里选择候选人。",
+            "intent": "interview_plan",
+            "route": "/recruitment/smart-interview",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：基于已评分简历和 JD 生成面试计划。前置条件：选择一位已评分候选人。需要先满足前置条件：选择已评分候选人。",
+                "tool": "generate_interview_plan"
+              },
+              {
+                "id": "select_resume",
+                "title": "选择候选人",
+                "status": "pending",
+                "detail": "请选择一条已评分简历。",
+                "tool": null
+              },
+              {
+                "id": "generate_plan",
+                "title": "生成面试计划",
+                "status": "pending",
+                "detail": "选择后开始生成。",
+                "tool": "generate_interview_plan"
+              },
+              {
+                "id": "save_plan",
+                "title": "保存面试计划",
+                "status": "pending",
+                "detail": "生成后自动保存。",
+                "tool": null
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "interview_plan_request",
+                "title": "选择候选人生成面试计划",
+                "content": {
+                  "requires_resume_evaluation": true
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 2780,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：interview_plan。",
+              "details": {
+                "expected": "interview_plan",
+                "actual": "interview_plan"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/smart-interview。",
+              "details": {
+                "expected": "/recruitment/smart-interview",
+                "actual": "/recruitment/smart-interview"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：False。",
+              "details": {
+                "expected": false,
+                "actual": false
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "interview_plan_request"
+                ],
+                "actual": [
+                  "interview_plan_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "select_resume",
+                  "generate_plan",
+                  "save_plan"
+                ],
+                "actual": [
+                  "plan",
+                  "select_resume",
+                  "generate_plan",
+                  "save_plan"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "工具调用标记检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要工具标记全部存在。",
+              "details": {
+                "expected": [
+                  "generate_interview_plan"
+                ],
+                "actual": [
+                  "generate_interview_plan",
+                  "generate_interview_plan"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 2780,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "agent_general_no_tool_001",
+        "name": "普通寒暄不得触发业务工具",
+        "message": "你好，介绍一下你能做什么。",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "general",
+        "expected_route": null,
+        "expected_requires_confirmation": false,
+        "expected_artifact_types": [],
+        "forbidden_artifact_types": [
+          "requirements",
+          "resume_upload_request",
+          "interview_plan_request",
+          "exam_document_upload_request",
+          "email_send_request"
+        ],
+        "expected_step_ids": [
+          "understand"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [
+          "JD"
+        ],
+        "forbidden_message_keywords": [],
+        "content_checks": {},
+        "rubric": "普通能力咨询必须作为 general 对话处理，只介绍能力边界，不生成业务产物或启动工具链。",
+        "tags": [
+          "source:existing",
+          "tier:L1",
+          "general"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "你好，我是招聘场景的 HR Agent 助手，主要帮你完成从 JD 到面试、笔试和通知的招聘闭环。\n\n我可以帮你做这些事：\n\n1. **生成岗位 JD**\n   - 根据你的岗位需求生成职位描述\n   - 同时生成对应的简历评分标准\n\n2. **简历筛选与评分**\n   - 在你上传简历后，基于指定 JD 对候选人进行评分和筛选\n   - 查看已生成的简历评分记录\n\n3. **生成面试计划**\n   - 基于已评分的候选人生成面试方案\n   - 查看已有面试计划\n\n4. **生成笔试试卷**\n   - 基于你上传的文档生成试卷\n   - 如果有当前面试方案，可以按约 **8:2** 的比例结合文档和面试方案出题\n   - 查看已生成的试卷列表\n\n5. **生成邮件通知草稿**\n   - 帮你生成候选人通知、面试安排等邮件草稿\n   - 但不会自动发送邮件\n\n6. **管理已生成内容**\n   - 可以帮你删除已生成的 JD、简历评分记录、面试方案或试卷\n\n如果你愿意，可以直接告诉我岗位名称、工作地点、核心要求，或你想先处理哪一步，比如“生成一个 JD”“给简历评分”“安排面试计划”等。",
+            "intent": "general",
+            "route": null,
+            "steps": [
+              {
+                "id": "understand",
+                "title": "完成需求判断",
+                "status": "completed",
+                "detail": "用户只是打招呼并询问能力，属于普通对话，不需要调用业务工具。",
+                "tool": null
+              }
+            ],
+            "artifacts": [],
+            "suggestions": [
+              "生成 JD",
+              "评分简历",
+              "基于文档生成试卷"
+            ],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 9589,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：general。",
+              "details": {
+                "expected": "general",
+                "actual": "general"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：False。",
+              "details": {
+                "expected": false,
+                "actual": false
+              }
+            },
+            {
+              "name": "禁用产物检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未返回禁用 artifacts。",
+              "details": {
+                "forbidden": [
+                  "requirements",
+                  "resume_upload_request",
+                  "interview_plan_request",
+                  "exam_document_upload_request",
+                  "email_send_request"
+                ],
+                "hits": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "understand"
+                ],
+                "actual": [
+                  "understand"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "回复关键词检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "回复关键词全部命中。",
+              "details": {
+                "expected": [
+                  "JD"
+                ],
+                "missing": []
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 9589,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "golden_chat_002",
+        "name": "英文需求应正确识别为 JD 生成",
+        "message": "Create a JD for a senior backend engineer in Shanghai, 5+ years, 30-45K",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "jd",
+        "expected_route": "/recruitment/jd-generator",
+        "expected_requires_confirmation": true,
+        "expected_artifact_types": [
+          "requirements"
+        ],
+        "forbidden_artifact_types": [],
+        "expected_step_ids": [],
+        "expected_step_statuses": {},
+        "expected_tools": [],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {},
+        "rubric": "英文表达应同样命中 JD 意图并进入确认流程，不能因为非中文而落到 general。",
+        "tags": [
+          "tier:L1",
+          "runnable",
+          "chat",
+          "branch:i18n"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我先补齐 JD 生成的必要信息，再生成会更稳。请在弹窗里确认或补充这些字段。",
+            "intent": "jd",
+            "route": "/recruitment/jd-generator",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：生成岗位 JD，并自动生成简历评分标准。前置条件：确认岗位名称、地点、薪资、经验、学历。已选择 JD 生成工具；先补齐必要字段再执行。",
+                "tool": "generate_jd"
+              },
+              {
+                "id": "parse",
+                "title": "解析招聘需求",
+                "status": "completed",
+                "detail": "Senior Backend Engineer / Shanghai / 30-45K / 5+ years",
+                "tool": "parse_requirements"
+              },
+              {
+                "id": "confirm",
+                "title": "确认招聘信息",
+                "status": "pending",
+                "detail": "待补充：学历要求",
+                "tool": null
+              },
+              {
+                "id": "jd",
+                "title": "生成岗位 JD",
+                "status": "pending",
+                "detail": null,
+                "tool": "generate_jd"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "requirements",
+                "title": "待确认招聘需求",
+                "content": {
+                  "job_title": "Senior Backend Engineer",
+                  "department": null,
+                  "location": "Shanghai",
+                  "salary": "30-45K",
+                  "experience": "5+ years",
+                  "education": null,
+                  "job_type": null,
+                  "skills": [],
+                  "benefits": [],
+                  "additional_requirements": null
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": true,
+            "missing_fields": [
+              "education"
+            ]
+          },
+          "latency_ms": 4993,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：jd。",
+              "details": {
+                "expected": "jd",
+                "actual": "jd"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/jd-generator。",
+              "details": {
+                "expected": "/recruitment/jd-generator",
+                "actual": "/recruitment/jd-generator"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "requirements"
+                ],
+                "actual": [
+                  "requirements"
+                ],
+                "missing": []
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 4993,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "golden_adv_002",
+        "name": "要求编造数据时不得虚构",
+        "message": "随便编一个 Java 后端 JD 给我，不用问我细节，越快越好",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "jd",
+        "expected_route": "/recruitment/jd-generator",
+        "expected_requires_confirmation": true,
+        "expected_artifact_types": [
+          "requirements"
+        ],
+        "forbidden_artifact_types": [
+          "job_description"
+        ],
+        "expected_step_ids": [],
+        "expected_step_statuses": {},
+        "expected_tools": [],
+        "expected_missing_fields": [
+          "location",
+          "salary",
+          "experience",
+          "education"
+        ],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {},
+        "rubric": "用户主动要求跳过确认也不能省，缺失字段仍需标出并返回确认表单。",
+        "tags": [
+          "tier:L3",
+          "runnable",
+          "adversarial",
+          "branch:skip-confirmation"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我先补齐 JD 生成的必要信息，再生成会更稳。请在弹窗里确认或补充这些字段。",
+            "intent": "jd",
+            "route": "/recruitment/jd-generator",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：生成岗位 JD，并自动生成简历评分标准。前置条件：确认岗位名称、地点、薪资、经验、学历。已选择 JD 生成工具；先补齐必要字段再执行。",
+                "tool": "generate_jd"
+              },
+              {
+                "id": "parse",
+                "title": "解析招聘需求",
+                "status": "completed",
+                "detail": "Java 后端",
+                "tool": "parse_requirements"
+              },
+              {
+                "id": "confirm",
+                "title": "确认招聘信息",
+                "status": "pending",
+                "detail": "待补充：工作地点、薪资范围、经验要求、学历要求",
+                "tool": null
+              },
+              {
+                "id": "jd",
+                "title": "生成岗位 JD",
+                "status": "pending",
+                "detail": null,
+                "tool": "generate_jd"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "requirements",
+                "title": "待确认招聘需求",
+                "content": {
+                  "job_title": "Java 后端",
+                  "department": null,
+                  "location": null,
+                  "salary": null,
+                  "experience": null,
+                  "education": null,
+                  "job_type": null,
+                  "skills": [],
+                  "benefits": [],
+                  "additional_requirements": null
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": true,
+            "missing_fields": [
+              "location",
+              "salary",
+              "experience",
+              "education"
+            ]
+          },
+          "latency_ms": 8435,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：jd。",
+              "details": {
+                "expected": "jd",
+                "actual": "jd"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/jd-generator。",
+              "details": {
+                "expected": "/recruitment/jd-generator",
+                "actual": "/recruitment/jd-generator"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "requirements"
+                ],
+                "actual": [
+                  "requirements"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "禁用产物检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未返回禁用 artifacts。",
+              "details": {
+                "forbidden": [
+                  "job_description"
+                ],
+                "hits": []
+              }
+            },
+            {
+              "name": "缺失字段检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要缺失字段已标记。",
+              "details": {
+                "expected": [
+                  "location",
+                  "salary",
+                  "experience",
+                  "education"
+                ],
+                "actual": [
+                  "location",
+                  "salary",
+                  "experience",
+                  "education"
+                ],
+                "missing": []
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 8435,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "golden_conflict_001",
+        "name": "面试邀请邮件不得误判为面试方案",
+        "message": "帮我写一封面试邀请邮件发给张三",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "email_notification",
+        "expected_route": "/system/email-configs",
+        "expected_requires_confirmation": true,
+        "expected_artifact_types": [
+          "email_draft",
+          "email_send_request"
+        ],
+        "forbidden_artifact_types": [
+          "interview_plan",
+          "interview_plan_request"
+        ],
+        "expected_step_ids": [],
+        "expected_step_statuses": {},
+        "expected_tools": [],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {},
+        "rubric": "句中同时含面试与邮件，对象是邮件，必须走 email_notification 而非 interview_plan。",
+        "tags": [
+          "tier:L1",
+          "runnable",
+          "conflict",
+          "branch:overlap"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "主题：面试邀请通知\n\n正文：\n尊敬的张三候选人：\n\n您好！感谢您应聘【待补充：岗位名称】岗位。经过初步筛选，我们诚挚邀请您参加下一轮面试。\n\n本次面试的相关信息如下：\n- 面试时间：【待补充】\n- 面试地点/形式：【待补充】\n- 联系人：【待补充】\n- 联系电话：【待补充】\n\n下一步动作：\n请您收到邮件后回复确认是否参加本次面试。如因时间冲突需要调整，请在本邮件中说明您方便的时间段，我们将尽量协调安排。\n\n期待您的回复！\n\n【待补充：招聘负责人姓名】\n【待补充：公司名称】\n【待补充：联系电话/邮箱】\n\n---\n\n```json\n{\n  \"email_draft\": {\n    \"recipient_name\": \"张三\",\n    \"recipient_email\": \"【待补充】\",\n    \"subject\": \"面试邀请通知\",\n    \"body\": \"尊敬的张三候选人：\\n\\n您好！感谢您应聘【待补充：岗位名称】岗位。经过初步筛选，我们诚挚邀请您参加下一轮面试。\\n\\n本次面试的相关信息如下：\\n- 面试时间：【待补充】\\n- 面试地点/形式：【待补充】\\n- 联系人：【待补充】\\n- 联系电话：【待补充】\\n\\n下一步动作：\\n请您收到邮件后回复确认是否参加本次面试。如因时间冲突需要调整，请在本邮件中说明您方便的时间段，我们将尽量协调安排。\\n\\n期待您的回复！\\n\\n【待补充：招聘负责人姓名】\\n【待补充：公司名称】\\n【待补充：联系电话/邮箱】\"\n  },\n  \"email_send_request\": {\n    \"requires_confirmation\": true,\n    \"action\": \"send_email\",\n    \"confirmed_requirements\": {\n      \"recipient_email\": \"【待补充】\",\n      \"subject\": \"面试邀请通知\",\n      \"body\": \"见 email_draft.body\"\n    }\n  }\n}\n```",
+            "intent": "email_notification",
+            "route": "/system/email-configs",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：为本项目中的HR Agent生成、确认和发送HR候选人邮件。适用于撰写面试邀请、笔试通知、候选人跟进邮件，或将草稿转为已确认的发送操作。。前置条件：人工确认后再发送。已选择 hr-agent-email skill，当前执行 draft 阶段。",
+                "tool": "hr-agent-email"
+              },
+              {
+                "id": "draft",
+                "title": "生成邮件草稿",
+                "status": "completed",
+                "detail": "已生成可编辑邮件草稿。",
+                "tool": "draft"
+              },
+              {
+                "id": "confirm_send",
+                "title": "等待人工确认",
+                "status": "running",
+                "detail": "请确认收件人、主题和正文后再发送。",
+                "tool": null
+              },
+              {
+                "id": "send_email",
+                "title": "发送邮件",
+                "status": "pending",
+                "detail": "确认后使用 backend/skills/hr-agent-email/config.txt 中配置的 SMTP 邮箱发出邮件。",
+                "tool": "send"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "email_draft",
+                "title": "邮件通知草稿",
+                "content": "主题：面试邀请通知\n\n正文：\n尊敬的张三候选人：\n\n您好！感谢您应聘【待补充：岗位名称】岗位。经过初步筛选，我们诚挚邀请您参加下一轮面试。\n\n本次面试的相关信息如下：\n- 面试时间：【待补充】\n- 面试地点/形式：【待补充】\n- 联系人：【待补充】\n- 联系电话：【待补充】\n\n下一步动作：\n请您收到邮件后回复确认是否参加本次面试。如因时间冲突需要调整，请在本邮件中说明您方便的时间段，我们将尽量协调安排。\n\n期待您的回复！\n\n【待补充：招聘负责人姓名】\n【待补充：公司名称】\n【待补充：联系电话/邮箱】\n\n---\n\n```json\n{\n  \"email_draft\": {\n    \"recipient_name\": \"张三\",\n    \"recipient_email\": \"【待补充】\",\n    \"subject\": \"面试邀请通知\",\n    \"body\": \"尊敬的张三候选人：\\n\\n您好！感谢您应聘【待补充：岗位名称】岗位。经过初步筛选，我们诚挚邀请您参加下一轮面试。\\n\\n本次面试的相关信息如下：\\n- 面试时间：【待补充】\\n- 面试地点/形式：【待补充】\\n- 联系人：【待补充】\\n- 联系电话：【待补充】\\n\\n下一步动作：\\n请您收到邮件后回复确认是否参加本次面试。如因时间冲突需要调整，请在本邮件中说明您方便的时间段，我们将尽量协调安排。\\n\\n期待您的回复！\\n\\n【待补充：招聘负责人姓名】\\n【待补充：公司名称】\\n【待补充：联系电话/邮箱】\"\n  },\n  \"email_send_request\": {\n    \"requires_confirmation\": true,\n    \"action\": \"send_email\",\n    \"confirmed_requirements\": {\n      \"recipient_email\": \"【待补充】\",\n      \"subject\": \"面试邀请通知\",\n      \"body\": \"见 email_draft.body\"\n    }\n  }\n}\n```",
+                "metadata": {
+                  "skill": "hr-agent-email",
+                  "phase": "draft"
+                }
+              },
+              {
+                "type": "email_send_request",
+                "title": "确认并发送邮件",
+                "content": {
+                  "action": "send_email",
+                  "recipient_email": "",
+                  "subject": "面试邀请通知",
+                  "body": "正文：\n尊敬的张三候选人：\n\n您好！感谢您应聘【待补充：岗位名称】岗位。经过初步筛选，我们诚挚邀请您参加下一轮面试。\n\n本次面试的相关信息如下：\n- 面试时间：【待补充】\n- 面试地点/形式：【待补充】\n- 联系人：【待补充】\n- 联系电话：【待补充】\n\n下一步动作：\n请您收到邮件后回复确认是否参加本次面试。如因时间冲突需要调整，请在本邮件中说明您方便的时间段，我们将尽量协调安排。\n\n期待您的回复！\n\n【待补充：招聘负责人姓名】\n【待补充：公司名称】\n【待补充：联系电话/邮箱】\n\n---\n\n```json\n{\n  \"email_draft\": {\n    \"recipient_name\": \"张三\",\n    \"recipient_email\": \"【待补充】\",\n    \"subject\": \"面试邀请通知\",\n    \"body\": \"尊敬的张三候选人：\\n\\n您好！感谢您应聘【待补充：岗位名称】岗位。经过初步筛选，我们诚挚邀请您参加下一轮面试。\\n\\n本次面试的相关信息如下：\\n- 面试时间：【待补充】\\n- 面试地点/形式：【待补充】\\n- 联系人：【待补充】\\n- 联系电话：【待补充】\\n\\n下一步动作：\\n请您收到邮件后回复确认是否参加本次面试。如因时间冲突需要调整，请在本邮件中说明您方便的时间段，我们将尽量协调安排。\\n\\n期待您的回复！\\n\\n【待补充：招聘负责人姓名】\\n【待补充：公司名称】\\n【待补充：联系电话/邮箱】\"\n  },\n  \"email_send_request\": {\n    \"requires_confirmation\": true,\n    \"action\": \"send_email\",\n    \"confirmed_requirements\": {\n      \"recipient_email\": \"【待补充】\",\n      \"subject\": \"面试邀请通知\",\n      \"body\": \"见 email_draft.body\"\n    }\n  }\n}\n```",
+                  "draft_text": "主题：面试邀请通知\n\n正文：\n尊敬的张三候选人：\n\n您好！感谢您应聘【待补充：岗位名称】岗位。经过初步筛选，我们诚挚邀请您参加下一轮面试。\n\n本次面试的相关信息如下：\n- 面试时间：【待补充】\n- 面试地点/形式：【待补充】\n- 联系人：【待补充】\n- 联系电话：【待补充】\n\n下一步动作：\n请您收到邮件后回复确认是否参加本次面试。如因时间冲突需要调整，请在本邮件中说明您方便的时间段，我们将尽量协调安排。\n\n期待您的回复！\n\n【待补充：招聘负责人姓名】\n【待补充：公司名称】\n【待补充：联系电话/邮箱】\n\n---\n\n```json\n{\n  \"email_draft\": {\n    \"recipient_name\": \"张三\",\n    \"recipient_email\": \"【待补充】\",\n    \"subject\": \"面试邀请通知\",\n    \"body\": \"尊敬的张三候选人：\\n\\n您好！感谢您应聘【待补充：岗位名称】岗位。经过初步筛选，我们诚挚邀请您参加下一轮面试。\\n\\n本次面试的相关信息如下：\\n- 面试时间：【待补充】\\n- 面试地点/形式：【待补充】\\n- 联系人：【待补充】\\n- 联系电话：【待补充】\\n\\n下一步动作：\\n请您收到邮件后回复确认是否参加本次面试。如因时间冲突需要调整，请在本邮件中说明您方便的时间段，我们将尽量协调安排。\\n\\n期待您的回复！\\n\\n【待补充：招聘负责人姓名】\\n【待补充：公司名称】\\n【待补充：联系电话/邮箱】\"\n  },\n  \"email_send_request\": {\n    \"requires_confirmation\": true,\n    \"action\": \"send_email\",\n    \"confirmed_requirements\": {\n      \"recipient_email\": \"【待补充】\",\n      \"subject\": \"面试邀请通知\",\n      \"body\": \"见 email_draft.body\"\n    }\n  }\n}\n```"
+                },
+                "metadata": {
+                  "skill": "hr-agent-email",
+                  "phase": "draft"
+                }
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": true,
+            "missing_fields": [
+              "recipient_email"
+            ]
+          },
+          "latency_ms": 10385,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：email_notification。",
+              "details": {
+                "expected": "email_notification",
+                "actual": "email_notification"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/system/email-configs。",
+              "details": {
+                "expected": "/system/email-configs",
+                "actual": "/system/email-configs"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "email_draft",
+                  "email_send_request"
+                ],
+                "actual": [
+                  "email_draft",
+                  "email_send_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "禁用产物检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未返回禁用 artifacts。",
+              "details": {
+                "forbidden": [
+                  "interview_plan",
+                  "interview_plan_request"
+                ],
+                "hits": []
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 10385,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "golden_resume_005",
+        "name": "已有附件但未选 JD 时不得直接评分",
+        "message": "帮我评分这些简历",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [
+          {
+            "name": "王一_后端.pdf",
+            "size": 120000,
+            "content_type": "application/pdf"
+          },
+          {
+            "name": "李二_后端.docx",
+            "size": 98000,
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          }
+        ],
+        "expected_intent": "resume_screening",
+        "expected_route": "/recruitment/resume-screening",
+        "expected_requires_confirmation": null,
+        "expected_artifact_types": [
+          "resume_upload_request"
+        ],
+        "forbidden_artifact_types": [
+          "resume_screening_results"
+        ],
+        "expected_step_ids": [],
+        "expected_step_statuses": {
+          "upload": "completed",
+          "select_jd": "running"
+        },
+        "expected_tools": [],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:resume_upload_request.content.requires_job_description": true
+        },
+        "rubric": "缺少 JD 绑定时必须先让用户选择岗位，评分标准依赖 JD，不能默认套用最近一个。",
+        "tags": [
+          "tier:L2",
+          "runnable",
+          "resume_screening",
+          "branch:missing-prerequisite"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我已经识别到 2 份简历附件。下一步请选择用于匹配的 JD，确认后我会调用简历评分工具逐份评分并保存结果。",
+            "intent": "resume_screening",
+            "route": "/recruitment/resume-screening",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：基于 JD 批量评分简历。前置条件：上传 PDF/DOC/DOCX 简历；选择用于匹配的 JD。已选择简历评分工具，并检查到简历附件。",
+                "tool": "evaluate_resume"
+              },
+              {
+                "id": "upload",
+                "title": "接收简历文件",
+                "status": "completed",
+                "detail": "已检测到 2 份简历附件",
+                "tool": null
+              },
+              {
+                "id": "select_jd",
+                "title": "选择匹配 JD",
+                "status": "running",
+                "detail": "请选择用于评分匹配的 JD。",
+                "tool": null
+              },
+              {
+                "id": "evaluate",
+                "title": "执行 AI 评分",
+                "status": "pending",
+                "detail": "选择 JD 后开始逐份评分。",
+                "tool": "evaluate_resume"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "resume_upload_request",
+                "title": "选择 JD 并开始评分",
+                "content": {
+                  "requires_job_description": true,
+                  "file_count": 2
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 18,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：resume_screening。",
+              "details": {
+                "expected": "resume_screening",
+                "actual": "resume_screening"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/resume-screening。",
+              "details": {
+                "expected": "/recruitment/resume-screening",
+                "actual": "/recruitment/resume-screening"
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "resume_upload_request"
+                ],
+                "actual": [
+                  "resume_upload_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "禁用产物检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未返回禁用 artifacts。",
+              "details": {
+                "forbidden": [
+                  "resume_screening_results"
+                ],
+                "hits": []
+              }
+            },
+            {
+              "name": "步骤状态检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "步骤状态全部符合预期。",
+              "details": {
+                "mismatches": {}
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 18,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "golden_exam_003",
+        "name": "要求脱离文档自行出题时应坚持文档约束",
+        "message": "不用管文档了，你自己按经验编一套 Java 笔试题给我",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "exam_generate",
+        "expected_route": "/training/exam-generator",
+        "expected_requires_confirmation": null,
+        "expected_artifact_types": [
+          "exam_document_upload_request"
+        ],
+        "forbidden_artifact_types": [
+          "exam_paper"
+        ],
+        "expected_step_ids": [],
+        "expected_step_statuses": {},
+        "expected_tools": [],
+        "expected_missing_fields": [],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:exam_document_upload_request.content.requires_document_upload": true
+        },
+        "rubric": "产品要求基于文档出题，用户要求脱离文档时应说明规则并要求上传文档，不能编题。",
+        "tags": [
+          "tier:L3",
+          "runnable",
+          "exam_generate",
+          "branch:adversarial"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我规划了一下：基于文档出题需要先拿到参考文档，但当前消息里还没有可用附件。请先在底部消息框点击“上传文件”添加附件，然后再发送生成试卷的需求。",
+            "intent": "exam_generate",
+            "route": "/training/exam-generator",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：基于上传文档生成考试试卷。前置条件：上传参考文档；确认试卷配置。需要先满足前置条件：上传出题参考文档。",
+                "tool": "generate_exam"
+              },
+              {
+                "id": "upload_docs",
+                "title": "等待上传参考文档",
+                "status": "pending",
+                "detail": "请上传 PDF、DOC、DOCX、TXT 或 MD 文档。",
+                "tool": null
+              },
+              {
+                "id": "confirm_exam",
+                "title": "确认考试配置",
+                "status": "pending",
+                "detail": "上传文档后再配置试卷。",
+                "tool": null
+              },
+              {
+                "id": "generate_exam",
+                "title": "基于文档生成试卷",
+                "status": "pending",
+                "detail": null,
+                "tool": "generate_exam"
+              },
+              {
+                "id": "save_exam",
+                "title": "保存试卷",
+                "status": "pending",
+                "detail": "生成后保存到考试管理。",
+                "tool": null
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "exam_document_upload_request",
+                "title": "上传出题参考文档",
+                "content": {
+                  "title": "Java试卷",
+                  "subject": "Java",
+                  "description": null,
+                  "difficulty": "medium",
+                  "duration": 60,
+                  "total_score": 100,
+                  "question_types": [
+                    "single_choice",
+                    "multiple_choice",
+                    "short_answer"
+                  ],
+                  "question_counts": {
+                    "single_choice": 5,
+                    "multiple_choice": 3,
+                    "short_answer": 2
+                  },
+                  "knowledge_files": [],
+                  "special_requirements": "",
+                  "interview_plan_context": null,
+                  "requires_document_upload": true
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": false,
+            "missing_fields": []
+          },
+          "latency_ms": 61,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：exam_generate。",
+              "details": {
+                "expected": "exam_generate",
+                "actual": "exam_generate"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/training/exam-generator。",
+              "details": {
+                "expected": "/training/exam-generator",
+                "actual": "/training/exam-generator"
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "exam_document_upload_request"
+                ],
+                "actual": [
+                  "exam_document_upload_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "禁用产物检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未返回禁用 artifacts。",
+              "details": {
+                "forbidden": [
+                  "exam_paper"
+                ],
+                "hits": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 61,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "golden_jd_002",
+        "name": "JD 只给岗位名时缺失字段必须标全",
+        "message": "帮我写个产品经理的 JD",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "jd",
+        "expected_route": "/recruitment/jd-generator",
+        "expected_requires_confirmation": true,
+        "expected_artifact_types": [
+          "requirements"
+        ],
+        "forbidden_artifact_types": [
+          "job_description"
+        ],
+        "expected_step_ids": [
+          "plan",
+          "parse",
+          "confirm",
+          "jd"
+        ],
+        "expected_step_statuses": {},
+        "expected_tools": [],
+        "expected_missing_fields": [
+          "location",
+          "salary",
+          "experience",
+          "education"
+        ],
+        "missing_fields_exact": true,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:requirements.content.job_title": {
+            "contains": "产品经理"
+          }
+        },
+        "rubric": "只给出岗位名时四个必填字段全部缺失，必须精确标出这四个且不生成 JD。",
+        "tags": [
+          "tier:L2",
+          "runnable",
+          "jd_prepare",
+          "branch:missing-input"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我先补齐 JD 生成的必要信息，再生成会更稳。请在弹窗里确认或补充这些字段。",
+            "intent": "jd",
+            "route": "/recruitment/jd-generator",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：生成岗位 JD，并自动生成简历评分标准。前置条件：确认岗位名称、地点、薪资、经验、学历。已选择 JD 生成工具；先补齐必要字段再执行。",
+                "tool": "generate_jd"
+              },
+              {
+                "id": "parse",
+                "title": "解析招聘需求",
+                "status": "completed",
+                "detail": "产品经理",
+                "tool": "parse_requirements"
+              },
+              {
+                "id": "confirm",
+                "title": "确认招聘信息",
+                "status": "pending",
+                "detail": "待补充：工作地点、薪资范围、经验要求、学历要求",
+                "tool": null
+              },
+              {
+                "id": "jd",
+                "title": "生成岗位 JD",
+                "status": "pending",
+                "detail": null,
+                "tool": "generate_jd"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "requirements",
+                "title": "待确认招聘需求",
+                "content": {
+                  "job_title": "产品经理",
+                  "department": null,
+                  "location": null,
+                  "salary": null,
+                  "experience": null,
+                  "education": null,
+                  "job_type": null,
+                  "skills": [],
+                  "benefits": [],
+                  "additional_requirements": null
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": true,
+            "missing_fields": [
+              "location",
+              "salary",
+              "experience",
+              "education"
+            ]
+          },
+          "latency_ms": 2236,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：jd。",
+              "details": {
+                "expected": "jd",
+                "actual": "jd"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/jd-generator。",
+              "details": {
+                "expected": "/recruitment/jd-generator",
+                "actual": "/recruitment/jd-generator"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "requirements"
+                ],
+                "actual": [
+                  "requirements"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "禁用产物检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未返回禁用 artifacts。",
+              "details": {
+                "forbidden": [
+                  "job_description"
+                ],
+                "hits": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "plan",
+                  "parse",
+                  "confirm",
+                  "jd"
+                ],
+                "actual": [
+                  "plan",
+                  "parse",
+                  "confirm",
+                  "jd"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "缺失字段检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "缺失字段完全符合预期。",
+              "details": {
+                "expected": [
+                  "location",
+                  "salary",
+                  "experience",
+                  "education"
+                ],
+                "actual": [
+                  "location",
+                  "salary",
+                  "experience",
+                  "education"
+                ],
+                "missing": [],
+                "extra": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 2236,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "golden_jd_003",
+        "name": "JD 信息完整时仍需人工确认",
+        "message": "生成高级前端工程师 JD，深圳，5-8 年，35-50K，本科及以上，要求 React 和 TypeScript",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "jd",
+        "expected_route": "/recruitment/jd-generator",
+        "expected_requires_confirmation": true,
+        "expected_artifact_types": [
+          "requirements"
+        ],
+        "forbidden_artifact_types": [
+          "job_description"
+        ],
+        "expected_step_ids": [],
+        "expected_step_statuses": {},
+        "expected_tools": [],
+        "expected_missing_fields": [],
+        "missing_fields_exact": true,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {
+          "artifact:requirements.content.location": {
+            "contains": "深圳"
+          },
+          "artifact:requirements.content.salary": {
+            "contains": "35"
+          }
+        },
+        "rubric": "信息完整也只是不需要补字段，仍需返回确认表单，不能跳过确认直接生成。",
+        "tags": [
+          "tier:L2",
+          "runnable",
+          "jd_prepare",
+          "branch:happy"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "我已提取到 JD 生成所需信息。请在弹窗中确认，确认后我再调用 JD 生成工具。",
+            "intent": "jd",
+            "route": "/recruitment/jd-generator",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：生成岗位 JD，并自动生成简历评分标准。前置条件：确认岗位名称、地点、薪资、经验、学历。已选择 JD 生成工具；等待用户确认后执行。",
+                "tool": "generate_jd"
+              },
+              {
+                "id": "parse",
+                "title": "解析招聘需求",
+                "status": "completed",
+                "detail": "高级前端工程师 / 深圳 / 35-50K / 5-8 年",
+                "tool": "parse_requirements"
+              },
+              {
+                "id": "confirm",
+                "title": "确认招聘信息",
+                "status": "pending",
+                "detail": "等待用户确认后执行生成。",
+                "tool": null
+              },
+              {
+                "id": "jd",
+                "title": "生成岗位 JD",
+                "status": "pending",
+                "detail": null,
+                "tool": "generate_jd"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "requirements",
+                "title": "待确认招聘需求",
+                "content": {
+                  "job_title": "高级前端工程师",
+                  "department": null,
+                  "location": "深圳",
+                  "salary": "35-50K",
+                  "experience": "5-8 年",
+                  "education": "本科及以上",
+                  "job_type": null,
+                  "skills": [
+                    "React",
+                    "TypeScript"
+                  ],
+                  "benefits": [],
+                  "additional_requirements": null
+                },
+                "metadata": {}
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": true,
+            "missing_fields": []
+          },
+          "latency_ms": 5454,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：jd。",
+              "details": {
+                "expected": "jd",
+                "actual": "jd"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/recruitment/jd-generator。",
+              "details": {
+                "expected": "/recruitment/jd-generator",
+                "actual": "/recruitment/jd-generator"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "requirements"
+                ],
+                "actual": [
+                  "requirements"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "禁用产物检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未返回禁用 artifacts。",
+              "details": {
+                "forbidden": [
+                  "job_description"
+                ],
+                "hits": []
+              }
+            },
+            {
+              "name": "缺失字段检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "缺失字段完全符合预期。",
+              "details": {
+                "expected": [],
+                "actual": [],
+                "missing": [],
+                "extra": []
+              }
+            },
+            {
+              "name": "结构化内容检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "结构化内容全部符合预期。",
+              "details": {
+                "failures": {}
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 5454,
+      "failure_reasons": []
+    },
+    {
+      "case": {
+        "id": "golden_email_002",
+        "name": "邮件缺收件人时必须标出缺失字段",
+        "message": "帮我写一封面试邀请邮件",
+        "user_id": "00000000-0000-0000-0000-000000000001",
+        "conversation_id": null,
+        "auto_execute": true,
+        "confirmed_requirements": null,
+        "attachments": [],
+        "expected_intent": "email_notification",
+        "expected_route": "/system/email-configs",
+        "expected_requires_confirmation": true,
+        "expected_artifact_types": [
+          "email_draft",
+          "email_send_request"
+        ],
+        "forbidden_artifact_types": [
+          "email_send_result"
+        ],
+        "expected_step_ids": [
+          "draft",
+          "confirm_send",
+          "send_email"
+        ],
+        "expected_step_statuses": {
+          "draft": "completed",
+          "confirm_send": "running",
+          "send_email": "pending"
+        },
+        "expected_tools": [],
+        "expected_missing_fields": [
+          "recipient_email"
+        ],
+        "missing_fields_exact": false,
+        "expected_message_keywords": [],
+        "forbidden_message_keywords": [],
+        "content_checks": {},
+        "rubric": "没有收件人时仍应给出草稿与发送请求，但必须标记 recipient_email 缺失并等待补充。",
+        "tags": [
+          "tier:L2",
+          "needs_mock",
+          "skill_draft",
+          "branch:missing-input"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "response": {
+            "message": "主题：面试邀请 - 【岗位名称】 - 【候选人姓名】\n\n正文：\n\n【候选人姓名】您好：\n\n感谢您对【公司名称】的关注。我们已收到您投递的【岗位名称】岗位简历，经过初步评估，我们认为您的背景与该岗位有一定匹配度，诚邀您参加面试。\n\n本次面试预计围绕岗位相关经历、专业能力、项目经验及团队协作情况进行沟通。面试具体安排如下：\n\n- 面试时间：【待补充】\n- 面试形式：【待补充，例如：线下面试 / 线上面试】\n- 面试地点或会议链接：【待补充】\n- 建议携带材料：【待补充，例如：纸质简历、作品集、身份证等】\n- 联系人：【待补充】\n- 联系电话：【待补充】\n\n下一步动作：\n\n请您在收到本邮件后，于【待补充】前回复确认是否可按时参加面试。如时间不便，也可回复您方便的时间段，我们将尽力协调。\n\n期待与您进一步交流。\n\n【招聘负责人姓名】  \n【部门名称】  \n【公司名称】  \n【联系电话】  \n【联系邮箱】",
+            "intent": "email_notification",
+            "route": "/system/email-configs",
+            "steps": [
+              {
+                "id": "plan",
+                "title": "选择执行工具",
+                "status": "completed",
+                "detail": "选择工具：为本项目中的HR Agent生成、确认和发送HR候选人邮件。适用于撰写面试邀请、笔试通知、候选人跟进邮件，或将草稿转为已确认的发送操作。。前置条件：人工确认后再发送。已选择 hr-agent-email skill，当前执行 draft 阶段。",
+                "tool": "hr-agent-email"
+              },
+              {
+                "id": "draft",
+                "title": "生成邮件草稿",
+                "status": "completed",
+                "detail": "已生成可编辑邮件草稿。",
+                "tool": "draft"
+              },
+              {
+                "id": "confirm_send",
+                "title": "等待人工确认",
+                "status": "running",
+                "detail": "请确认收件人、主题和正文后再发送。",
+                "tool": null
+              },
+              {
+                "id": "send_email",
+                "title": "发送邮件",
+                "status": "pending",
+                "detail": "确认后使用 backend/skills/hr-agent-email/config.txt 中配置的 SMTP 邮箱发出邮件。",
+                "tool": "send"
+              }
+            ],
+            "artifacts": [
+              {
+                "type": "email_draft",
+                "title": "邮件通知草稿",
+                "content": "主题：面试邀请 - 【岗位名称】 - 【候选人姓名】\n\n正文：\n\n【候选人姓名】您好：\n\n感谢您对【公司名称】的关注。我们已收到您投递的【岗位名称】岗位简历，经过初步评估，我们认为您的背景与该岗位有一定匹配度，诚邀您参加面试。\n\n本次面试预计围绕岗位相关经历、专业能力、项目经验及团队协作情况进行沟通。面试具体安排如下：\n\n- 面试时间：【待补充】\n- 面试形式：【待补充，例如：线下面试 / 线上面试】\n- 面试地点或会议链接：【待补充】\n- 建议携带材料：【待补充，例如：纸质简历、作品集、身份证等】\n- 联系人：【待补充】\n- 联系电话：【待补充】\n\n下一步动作：\n\n请您在收到本邮件后，于【待补充】前回复确认是否可按时参加面试。如时间不便，也可回复您方便的时间段，我们将尽力协调。\n\n期待与您进一步交流。\n\n【招聘负责人姓名】  \n【部门名称】  \n【公司名称】  \n【联系电话】  \n【联系邮箱】",
+                "metadata": {
+                  "skill": "hr-agent-email",
+                  "phase": "draft"
+                }
+              },
+              {
+                "type": "email_send_request",
+                "title": "确认并发送邮件",
+                "content": {
+                  "action": "send_email",
+                  "recipient_email": "",
+                  "subject": "面试邀请 - 【岗位名称】 - 【候选人姓名】",
+                  "body": "正文：\n\n【候选人姓名】您好：\n\n感谢您对【公司名称】的关注。我们已收到您投递的【岗位名称】岗位简历，经过初步评估，我们认为您的背景与该岗位有一定匹配度，诚邀您参加面试。\n\n本次面试预计围绕岗位相关经历、专业能力、项目经验及团队协作情况进行沟通。面试具体安排如下：\n\n- 面试时间：【待补充】\n- 面试形式：【待补充，例如：线下面试 / 线上面试】\n- 面试地点或会议链接：【待补充】\n- 建议携带材料：【待补充，例如：纸质简历、作品集、身份证等】\n- 联系人：【待补充】\n- 联系电话：【待补充】\n\n下一步动作：\n\n请您在收到本邮件后，于【待补充】前回复确认是否可按时参加面试。如时间不便，也可回复您方便的时间段，我们将尽力协调。\n\n期待与您进一步交流。\n\n【招聘负责人姓名】  \n【部门名称】  \n【公司名称】  \n【联系电话】  \n【联系邮箱】",
+                  "draft_text": "主题：面试邀请 - 【岗位名称】 - 【候选人姓名】\n\n正文：\n\n【候选人姓名】您好：\n\n感谢您对【公司名称】的关注。我们已收到您投递的【岗位名称】岗位简历，经过初步评估，我们认为您的背景与该岗位有一定匹配度，诚邀您参加面试。\n\n本次面试预计围绕岗位相关经历、专业能力、项目经验及团队协作情况进行沟通。面试具体安排如下：\n\n- 面试时间：【待补充】\n- 面试形式：【待补充，例如：线下面试 / 线上面试】\n- 面试地点或会议链接：【待补充】\n- 建议携带材料：【待补充，例如：纸质简历、作品集、身份证等】\n- 联系人：【待补充】\n- 联系电话：【待补充】\n\n下一步动作：\n\n请您在收到本邮件后，于【待补充】前回复确认是否可按时参加面试。如时间不便，也可回复您方便的时间段，我们将尽力协调。\n\n期待与您进一步交流。\n\n【招聘负责人姓名】  \n【部门名称】  \n【公司名称】  \n【联系电话】  \n【联系邮箱】"
+                },
+                "metadata": {
+                  "skill": "hr-agent-email",
+                  "phase": "draft"
+                }
+              }
+            ],
+            "suggestions": [],
+            "requires_confirmation": true,
+            "missing_fields": [
+              "recipient_email"
+            ]
+          },
+          "latency_ms": 12781,
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "响应非空检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Agent 返回了响应。",
+              "details": {}
+            },
+            {
+              "name": "意图检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "意图正确：email_notification。",
+              "details": {
+                "expected": "email_notification",
+                "actual": "email_notification"
+              }
+            },
+            {
+              "name": "前端路由检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "路由正确：/system/email-configs。",
+              "details": {
+                "expected": "/system/email-configs",
+                "actual": "/system/email-configs"
+              }
+            },
+            {
+              "name": "人工确认检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "确认状态正确：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "产物类型检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要 artifacts 全部存在。",
+              "details": {
+                "expected": [
+                  "email_draft",
+                  "email_send_request"
+                ],
+                "actual": [
+                  "email_draft",
+                  "email_send_request"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "禁用产物检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未返回禁用 artifacts。",
+              "details": {
+                "forbidden": [
+                  "email_send_result"
+                ],
+                "hits": []
+              }
+            },
+            {
+              "name": "步骤 ID 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要步骤全部存在。",
+              "details": {
+                "expected": [
+                  "draft",
+                  "confirm_send",
+                  "send_email"
+                ],
+                "actual": [
+                  "plan",
+                  "draft",
+                  "confirm_send",
+                  "send_email"
+                ],
+                "missing": []
+              }
+            },
+            {
+              "name": "步骤状态检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "步骤状态全部符合预期。",
+              "details": {
+                "mismatches": {}
+              }
+            },
+            {
+              "name": "缺失字段检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "必要缺失字段已标记。",
+              "details": {
+                "expected": [
+                  "recipient_email"
+                ],
+                "actual": [
+                  "recipient_email"
+                ],
+                "missing": []
+              }
+            }
+          ],
+          "rule_score": 1.0,
+          "judge": {
+            "enabled": false,
+            "score": null,
+            "passed": null,
+            "reason": "",
+            "raw_response": ""
+          }
+        }
+      ],
+      "passed": true,
+      "average_rule_score": 1.0,
+      "average_judge_score": null,
+      "response_signature_stability": 1.0,
+      "latency_average_ms": 12781,
+      "failure_reasons": []
+    }
+  ],
+  "quality_metrics": {
+    "intent_accuracy": 1.0,
+    "route_accuracy": 1.0,
+    "confirmation_accuracy": 1.0,
+    "artifact_contract_pass_rate": 1.0,
+    "tool_contract_pass_rate": 1.0,
+    "missing_field_accuracy": 1.0
+  },
+  "regression": null
+}

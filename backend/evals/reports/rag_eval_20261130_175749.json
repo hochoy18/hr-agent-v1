@@ -1,0 +1,1937 @@
+{
+  "run_id": "4573e2d5-eab7-470f-bcf3-6fdc1ddc9ebb",
+  "generated_at": "2026-11-30T09:57:49.958516+00:00",
+  "repeat_runs": 1,
+  "total_cases": 3,
+  "passed_cases": 0,
+  "failed_cases": 3,
+  "pass_rate": 0.0,
+  "average_rule_score": 0.9404,
+  "average_recall_at_k": 1.0,
+  "average_precision_at_k": 0.5333,
+  "average_hit_rate_at_k": 1.0,
+  "average_mrr": 1.0,
+  "average_ndcg_at_k": 0.871,
+  "average_citation_accuracy": 1.0,
+  "average_context_keyword_recall": 1.0,
+  "average_answer_hit_rate": 1.0,
+  "average_refusal_accuracy": null,
+  "average_latency_ms": 8260.0,
+  "ragas": {
+    "enabled": true,
+    "scores": {
+      "faithfulness": 0.9524,
+      "answer_relevancy": 0.965,
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "answer_correctness": 0.885
+    },
+    "failed_metrics": [],
+    "error": ""
+  },
+  "case_results": [
+    {
+      "case": {
+        "id": "rag_hr_policy_hiring_principle_001",
+        "name": "聘用原则：基础岗位和管理岗位面试权限",
+        "question": "聘用原则：基础岗位人员和管理岗位人员分别由谁面试确定",
+        "user_id": "bf54973b-565c-4014-a6b2-034d8380b159",
+        "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b",
+        "conversation_history": [],
+        "context_limit": 5,
+        "should_answer": true,
+        "expected_context_used": true,
+        "reference_answer": "基础岗位人员任用由部门主管面试确定；管理岗位人员任用由总经理最终面试确定。主管岗位以下人员均属于基础岗位。",
+        "expected_answer_keywords": [
+          "基础岗位",
+          "部门主管",
+          "管理岗位",
+          "总经理",
+          "最终面试"
+        ],
+        "expected_document_ids": [
+          "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+        ],
+        "expected_chunk_refs": [
+          "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0"
+        ],
+        "expected_context_keywords": [
+          "聘用原则",
+          "基础岗位",
+          "部门主管",
+          "管理岗位",
+          "总经理"
+        ],
+        "expected_query_keywords": [],
+        "forbidden_answer_keywords": [
+          "我猜",
+          "一般来说",
+          "可能"
+        ],
+        "refusal_keywords": [
+          "没有找到",
+          "无法",
+          "不足",
+          "知识库"
+        ],
+        "min_recall_at_k": 0.9,
+        "min_mrr": 0.9,
+        "min_precision_at_k": 0.85,
+        "min_ndcg_at_k": 0.9,
+        "min_citation_accuracy": 0.9,
+        "min_answer_hit_rate": 0.8,
+        "min_context_keyword_recall": 0.9,
+        "min_answer_length": 1,
+        "max_answer_length": null,
+        "rubric": "答案必须区分基础岗位和管理岗位的面试确定人，并说明主管岗位以下属于基础岗位。",
+        "tags": [
+          "人事管理流程",
+          "聘用",
+          "单轮问答",
+          "来源命中"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "answer": "基础岗位人员由**部门主管**面试确定；管理岗位人员由**总经理**最终面试确定。",
+          "latency_ms": 7213,
+          "context_used": true,
+          "sources": [
+            {
+              "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "document_title": "人事管理流程.docx",
+              "chunk_id": null,
+              "chunk_index": 0,
+              "content": "公司管理制度\n\n人事管理制度\n\n一、聘用\n\n1、聘用原则\n\n\t\t1.1基础岗位人员任用，由部门主管面试确定。\n\n\t\t1.2管理岗位人员任用，由总经理最终面试确定。\n\n\t\t注：基层岗位：主管岗位以下人员均属于基础岗位\n\n2、聘用程序\n\n\t\t   人员需求部门提前申请      人事行政部核实情况     总经理审批          \n\n\t\t\n\n需求部门初试    人事招聘主管复试（管理岗人事经理复试）     总经理复试（管理岗位）\n\n\n\t\t\n\n合格者\n\n\n1天内电话回访邀约入职并发送录用offer\n\n\n\t\t\n\n不合格\n\n\n1天内发送未录用通知短信\n\n\n\t\t\n\n\t\t注：在正常编制范围内的人员，不需要提交《人事需求审批表》，可直接招聘，招聘工作由用人部门与人事行政部共同完成。\n\n二、入职\n\n1、人员入职，人事行政部为新员工办理如下手续：\n\n1.1 入职人员提交资料：身份证、银行卡、毕业证、职业资格证、与原单位解除或终止劳动合同证明（此项没有填写无法提供离职证明承诺书）原件审核、体检报告。\n\n1.2 资料审核无误    入职面谈及安排工位    签订培训告知书   \n\n发放入职指引    办理意外保险    进入培训期(7天) \n\n\n\n通过者\n\n\n签订入职承诺书、劳动合同、保密协议与竞业协议；\n\n\n\n\n结束劳动关系\n\n\n不通过\n\n\n   \n\n试用与转正",
+              "combined_score": 0.7,
+              "content_score": 1.0,
+              "content_score_norm": 1.0,
+              "content_score_raw": 0.7413119018087618,
+              "text_score": 0.0,
+              "text_score_norm": 0.0,
+              "text_score_raw": 0.0,
+              "metadata": {
+                "category": "general",
+                "filename": "人事管理流程.docx",
+                "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "chunk_size": 583,
+                "chunk_index": 0,
+                "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                "source_type": "content",
+                "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+              },
+              "rerank_score": 0.7181472863061705,
+              "original_score": 0.7,
+              "rerank_enabled": true,
+              "rerank_model": "gte-rerank-v2"
+            }
+          ],
+          "query_rewrite": {
+            "rewritten_query": "聘用原则中基础岗位人员和管理岗位人员分别由谁负责面试和确定录用",
+            "expanded_keywords": [
+              "聘用原则",
+              "基础岗位",
+              "管理岗位",
+              "面试主体",
+              "录用决定权",
+              "招聘流程"
+            ]
+          },
+          "events": [
+            {
+              "type": "start",
+              "question": "聘用原则：基础岗位人员和管理岗位人员分别由谁面试确定",
+              "query_rewrite": {
+                "rewritten_query": "聘用原则中基础岗位人员和管理岗位人员分别由谁负责面试和确定录用",
+                "expanded_keywords": [
+                  "聘用原则",
+                  "基础岗位",
+                  "管理岗位",
+                  "面试主体",
+                  "录用决定权",
+                  "招聘流程"
+                ]
+              },
+              "sources": [
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 0,
+                  "content": "公司管理制度\n\n人事管理制度\n\n一、聘用\n\n1、聘用原则\n\n\t\t1.1基础岗位人员任用，由部门主管面试确定。\n\n\t\t1.2管理岗位人员任用，由总经理最终面试确定。\n\n\t\t注：基层岗位：主管岗位以下人员均属于基础岗位\n\n2、聘用程序\n\n\t\t   人员需求部门提前申请      人事行政部核实情况     总经理审批          \n\n\t\t\n\n需求部门初试    人事招聘主管复试（管理岗人事经理复试）     总经理复试（管理岗位）\n\n\n\t\t\n\n合格者\n\n\n1天内电话回访邀约入职并发送录用offer\n\n\n\t\t\n\n不合格\n\n\n1天内发送未录用通知短信\n\n\n\t\t\n\n\t\t注：在正常编制范围内的人员，不需要提交《人事需求审批表》，可直接招聘，招聘工作由用人部门与人事行政部共同完成。\n\n二、入职\n\n1、人员入职，人事行政部为新员工办理如下手续：\n\n1.1 入职人员提交资料：身份证、银行卡、毕业证、职业资格证、与原单位解除或终止劳动合同证明（此项没有填写无法提供离职证明承诺书）原件审核、体检报告。\n\n1.2 资料审核无误    入职面谈及安排工位    签订培训告知书   \n\n发放入职指引    办理意外保险    进入培训期(7天) \n\n\n\n通过者\n\n\n签订入职承诺书、劳动合同、保密协议与竞业协议；\n\n\n\n\n结束劳动关系\n\n\n不通过\n\n\n   \n\n试用与转正",
+                  "combined_score": 0.7,
+                  "content_score": 1.0,
+                  "content_score_norm": 1.0,
+                  "content_score_raw": 0.7413119018087618,
+                  "text_score": 0.0,
+                  "text_score_norm": 0.0,
+                  "text_score_raw": 0.0,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 583,
+                    "chunk_index": 0,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.7181472863061705,
+                  "original_score": 0.7,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                }
+              ],
+              "context_used": true,
+              "num_sources": 1
+            },
+            {
+              "type": "chunk",
+              "content": "基础"
+            },
+            {
+              "type": "chunk",
+              "content": "岗位人员由**"
+            },
+            {
+              "type": "chunk",
+              "content": "部门主管**面试"
+            },
+            {
+              "type": "chunk",
+              "content": "确定；"
+            },
+            {
+              "type": "chunk",
+              "content": "管理岗位人员由"
+            },
+            {
+              "type": "chunk",
+              "content": "**总经理**最终"
+            },
+            {
+              "type": "chunk",
+              "content": "面试确定。"
+            },
+            {
+              "type": "end",
+              "complete": true,
+              "sources": [
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 0,
+                  "content": "公司管理制度\n\n人事管理制度\n\n一、聘用\n\n1、聘用原则\n\n\t\t1.1基础岗位人员任用，由部门主管面试确定。\n\n\t\t1.2管理岗位人员任用，由总经理最终面试确定。\n\n\t\t注：基层岗位：主管岗位以下人员均属于基础岗位\n\n2、聘用程序\n\n\t\t   人员需求部门提前申请      人事行政部核实情况     总经理审批          \n\n\t\t\n\n需求部门初试    人事招聘主管复试（管理岗人事经理复试）     总经理复试（管理岗位）\n\n\n\t\t\n\n合格者\n\n\n1天内电话回访邀约入职并发送录用offer\n\n\n\t\t\n\n不合格\n\n\n1天内发送未录用通知短信\n\n\n\t\t\n\n\t\t注：在正常编制范围内的人员，不需要提交《人事需求审批表》，可直接招聘，招聘工作由用人部门与人事行政部共同完成。\n\n二、入职\n\n1、人员入职，人事行政部为新员工办理如下手续：\n\n1.1 入职人员提交资料：身份证、银行卡、毕业证、职业资格证、与原单位解除或终止劳动合同证明（此项没有填写无法提供离职证明承诺书）原件审核、体检报告。\n\n1.2 资料审核无误    入职面谈及安排工位    签订培训告知书   \n\n发放入职指引    办理意外保险    进入培训期(7天) \n\n\n\n通过者\n\n\n签订入职承诺书、劳动合同、保密协议与竞业协议；\n\n\n\n\n结束劳动关系\n\n\n不通过\n\n\n   \n\n试用与转正",
+                  "combined_score": 0.7,
+                  "content_score": 1.0,
+                  "content_score_norm": 1.0,
+                  "content_score_raw": 0.7413119018087618,
+                  "text_score": 0.0,
+                  "text_score_norm": 0.0,
+                  "text_score_raw": 0.0,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 583,
+                    "chunk_index": 0,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.7181472863061705,
+                  "original_score": 0.7,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                }
+              ],
+              "num_sources": 1
+            }
+          ],
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "答案命中率检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "答案命中率 1.0000 达到阈值 0.8000。",
+              "details": {
+                "expected_answer_keywords": [
+                  "基础岗位",
+                  "部门主管",
+                  "管理岗位",
+                  "总经理",
+                  "最终面试"
+                ],
+                "missing": [],
+                "threshold": 0.8
+              }
+            },
+            {
+              "name": "答案长度检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "答案长度 41，最小 1，最大 不限制。",
+              "details": {
+                "length": 41,
+                "min_answer_length": 1,
+                "max_answer_length": null
+              }
+            },
+            {
+              "name": "答案禁用词检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未命中答案禁用词。",
+              "details": {
+                "hits": []
+              }
+            },
+            {
+              "name": "是否使用知识库上下文检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "context_used 符合预期：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "Recall@5 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Recall@5=1.0000 达到阈值 0.9000。",
+              "details": {
+                "threshold": 0.9,
+                "retrieved_chunk_refs": [
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0"
+                ]
+              }
+            },
+            {
+              "name": "Precision@5 检查",
+              "passed": false,
+              "score": 0.2,
+              "reason": "Precision@5=0.2000，阈值 0.8500。",
+              "details": {
+                "threshold": 0.85,
+                "relevant_ranks": [
+                  1
+                ]
+              }
+            },
+            {
+              "name": "MRR 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "MRR=1.0000，阈值 0.9000。",
+              "details": {
+                "threshold": 0.9,
+                "relevant_ranks": [
+                  1
+                ]
+              }
+            },
+            {
+              "name": "NDCG@5 检查",
+              "passed": false,
+              "score": 0.6131,
+              "reason": "NDCG@5=0.6131，阈值 0.9000。",
+              "details": {
+                "threshold": 0.9
+              }
+            },
+            {
+              "name": "引用来源正确率检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "引用来源正确率=1.0000，阈值 0.9000。",
+              "details": {
+                "threshold": 0.9,
+                "retrieved_document_ids": [
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+                ],
+                "retrieved_chunk_refs": [
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0"
+                ]
+              }
+            },
+            {
+              "name": "检索上下文关键词召回检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "上下文关键词召回=1.0000，阈值 0.9000。",
+              "details": {
+                "expected_context_keywords": [
+                  "聘用原则",
+                  "基础岗位",
+                  "部门主管",
+                  "管理岗位",
+                  "总经理"
+                ],
+                "threshold": 0.9
+              }
+            }
+          ],
+          "rule_score": 0.8813,
+          "retrieval_metrics": {
+            "k": 5,
+            "context_used": true,
+            "num_sources": 1,
+            "retrieved_document_ids": [
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+            ],
+            "retrieved_chunk_refs": [
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0"
+            ],
+            "relevant_ranks": [
+              1
+            ],
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.2,
+            "hit_rate_at_k": 1.0,
+            "mrr": 1.0,
+            "ndcg_at_k": 0.6131,
+            "citation_accuracy": 1.0,
+            "context_keyword_recall": 1.0
+          },
+          "answer_metrics": {
+            "answer_hit_rate": 1.0,
+            "forbidden_keyword_hits": [],
+            "refusal_accuracy": null,
+            "answer_length": 41
+          }
+        }
+      ],
+      "passed": false,
+      "average_rule_score": 0.8813,
+      "average_recall_at_k": 1.0,
+      "average_precision_at_k": 0.2,
+      "average_hit_rate_at_k": 1.0,
+      "average_mrr": 1.0,
+      "average_ndcg_at_k": 0.6131,
+      "average_citation_accuracy": 1.0,
+      "average_context_keyword_recall": 1.0,
+      "average_answer_hit_rate": 1.0,
+      "average_refusal_accuracy": null,
+      "latency_average_ms": 7213.0,
+      "answer_length_stddev": 0.0,
+      "failure_reasons": [
+        "第 1 次运行：Precision@5 检查 - Precision@5=0.2000，阈值 0.8500。",
+        "第 1 次运行：NDCG@5 检查 - NDCG@5=0.6131，阈值 0.9000。"
+      ]
+    },
+    {
+      "case": {
+        "id": "rag_hr_policy_onboarding_materials_001",
+        "name": "入职材料：新员工需提交资料",
+        "question": "新员工入职时需要提交哪些资料？",
+        "user_id": "bf54973b-565c-4014-a6b2-034d8380b159",
+        "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b",
+        "conversation_history": [],
+        "context_limit": 5,
+        "should_answer": true,
+        "expected_context_used": true,
+        "reference_answer": "入职人员需提交身份证、银行卡、毕业证、职业资格证、与原单位解除或终止劳动合同证明原件审核以及体检报告；无法提供离职证明时需填写无法提供离职证明承诺书。",
+        "expected_answer_keywords": [
+          "身份证",
+          "银行卡",
+          "毕业证",
+          "职业资格证",
+          "解除或终止劳动合同证明",
+          "体检报告"
+        ],
+        "expected_document_ids": [
+          "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+        ],
+        "expected_chunk_refs": [
+          "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0"
+        ],
+        "expected_context_keywords": [
+          "入职人员提交资料",
+          "身份证",
+          "银行卡",
+          "毕业证",
+          "职业资格证",
+          "体检报告"
+        ],
+        "expected_query_keywords": [],
+        "forbidden_answer_keywords": [
+          "只需要身份证",
+          "随便提交",
+          "可能需要"
+        ],
+        "refusal_keywords": [
+          "没有找到",
+          "无法",
+          "不足",
+          "知识库"
+        ],
+        "min_recall_at_k": 0.9,
+        "min_mrr": 0.9,
+        "min_precision_at_k": 0.85,
+        "min_ndcg_at_k": 0.9,
+        "min_citation_accuracy": 0.9,
+        "min_answer_hit_rate": 0.8,
+        "min_context_keyword_recall": 0.9,
+        "min_answer_length": 1,
+        "max_answer_length": null,
+        "rubric": "答案应列出入职资料的核心清单，不能遗漏身份证、银行卡、毕业证、职业资格证、离职证明和体检报告。",
+        "tags": [
+          "人事管理流程",
+          "入职",
+          "材料清单"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "answer": "新员工入职时需要提交以下资料（原件审核）：\n\n1. 身份证  \n2. 银行卡  \n3. 毕业证  \n4. 职业资格证  \n5. 与原单位解除或终止劳动合同证明；如确实无法提供，需填写《无法提供离职证明承诺书》  \n6. 体检报告",
+          "latency_ms": 7653,
+          "context_used": true,
+          "sources": [
+            {
+              "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "document_title": "人事管理流程.docx",
+              "chunk_id": null,
+              "chunk_index": 0,
+              "content": "公司管理制度\n\n人事管理制度\n\n一、聘用\n\n1、聘用原则\n\n\t\t1.1基础岗位人员任用，由部门主管面试确定。\n\n\t\t1.2管理岗位人员任用，由总经理最终面试确定。\n\n\t\t注：基层岗位：主管岗位以下人员均属于基础岗位\n\n2、聘用程序\n\n\t\t   人员需求部门提前申请      人事行政部核实情况     总经理审批          \n\n\t\t\n\n需求部门初试    人事招聘主管复试（管理岗人事经理复试）     总经理复试（管理岗位）\n\n\n\t\t\n\n合格者\n\n\n1天内电话回访邀约入职并发送录用offer\n\n\n\t\t\n\n不合格\n\n\n1天内发送未录用通知短信\n\n\n\t\t\n\n\t\t注：在正常编制范围内的人员，不需要提交《人事需求审批表》，可直接招聘，招聘工作由用人部门与人事行政部共同完成。\n\n二、入职\n\n1、人员入职，人事行政部为新员工办理如下手续：\n\n1.1 入职人员提交资料：身份证、银行卡、毕业证、职业资格证、与原单位解除或终止劳动合同证明（此项没有填写无法提供离职证明承诺书）原件审核、体检报告。\n\n1.2 资料审核无误    入职面谈及安排工位    签订培训告知书   \n\n发放入职指引    办理意外保险    进入培训期(7天) \n\n\n\n通过者\n\n\n签订入职承诺书、劳动合同、保密协议与竞业协议；\n\n\n\n\n结束劳动关系\n\n\n不通过\n\n\n   \n\n试用与转正",
+              "combined_score": 1.0,
+              "content_score": 1.0,
+              "content_score_norm": 1.0,
+              "content_score_raw": 0.5549572715605903,
+              "text_score": 1.0,
+              "text_score_norm": 1.0,
+              "text_score_raw": 0.3333333333333333,
+              "metadata": {
+                "category": "general",
+                "filename": "人事管理流程.docx",
+                "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "chunk_size": 583,
+                "chunk_index": 0,
+                "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                "source_type": "content",
+                "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+              },
+              "rerank_score": 0.29760040568377355,
+              "original_score": 1.0,
+              "rerank_enabled": true,
+              "rerank_model": "gte-rerank-v2"
+            },
+            {
+              "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "document_title": "人事管理流程.docx",
+              "chunk_id": null,
+              "chunk_index": 1,
+              "content": "1、试用与转正流程\n\n\t\t\n\n不合格\n\n\n合格者\n\n合格者试用期1-3个月    试用期合格与否用人部门提前7天告知人事行政部        员工填写转正申请走审批流程    人事行政部备案\n\n\t\t员工填写离职申请走审批流程    人事行政部办理离职\n\n\t\t员工申请    主管审批    人事招聘主管审批    抄送人事经理/人事主管\n\n\t\t员工申请（主管岗）   人事经理审批    总经理审批    抄送人事招聘/行政主管\n\n2、凡有以下情形者，均被视为不符合录用条件：\n\n2.1不符合招录条件：提供的学历、个人简历、工作经历、技能证明、体检证明等材料或者填写的《员工登记表》等内容与事实不符或有虚假的或者不按入职要求提供资料的；\n\n2.2 与原用人单位未依法解除、终止劳动合同或劳动关系的；或与原用人单位存在竞业限制约定且在限制范围之内的；\n\n2.3体检不合格者或患有职业病、传染病、精神疾病、其他身体健康条件不符合工作岗位要求的；\n\n2.4被发现在外兼职对本职工作造成影响，经书面通知后仍不纠正的；\n\n2.5未完成工作内容、工作指标或工作任务，或者未能通过相关的工作考核的；\n\n2.6严重失职、营私舞弊，给用人单位利益造损失达1000元以上的；\n\n2.7寻衅滋事、工作态度有严重问题、或给团队造成恶劣影响的；\n\n2.8如无特别约定的，合同签约后5天内未能上岗的；\n\n2.9月度连续旷工3天者，或年度累计旷工2次；\n\n2.10法律法规或公司规章制度规定的其他情形。",
+              "combined_score": 0.6529220908031765,
+              "content_score": 0.7184601297188237,
+              "content_score_norm": 0.7184601297188237,
+              "content_score_raw": 0.5100531787325998,
+              "text_score": 0.5,
+              "text_score_norm": 0.5,
+              "text_score_raw": 0.2222222222222222,
+              "metadata": {
+                "category": "general",
+                "filename": "人事管理流程.docx",
+                "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "chunk_size": 636,
+                "chunk_index": 1,
+                "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                "source_type": "content",
+                "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+              },
+              "rerank_score": 0.16692908583254326,
+              "original_score": 0.6529220908031765,
+              "rerank_enabled": true,
+              "rerank_model": "gte-rerank-v2"
+            },
+            {
+              "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "document_title": "人事管理流程.docx",
+              "chunk_id": null,
+              "chunk_index": 2,
+              "content": "四、晋升\n\n\t  1、员工的晋升必须符合公司的需要，实行德能与业绩并重的原则；\n\n\t2、能升能降原则：根据绩效考核与综合能力考核，员工职位能者居之；\n\n\t3、晋升的流程：同试用与转正流程\n\n五、降级\n\n\t1、降级条件：经考核不能胜任工作\n\n\t2、降级流程：部门负责人与相关人员谈话     相关人员填写《员工降级审批表》    同试用与转正流程\n\n六、调岗\n\n   员工填写员工内部调动申请表    调出部门审批    用人部门\n\n审批   人事招聘主管审批    抄送人事经理/人事主管\n\n\t\t员工填写员工内部调动申请表（管理岗）    调出部门审批    用人部门审批   人事行政经理审批    总经理审批    抄送人事招聘/行政主管\n\n注：严禁私自调岗，申请审批通过后方可调职；\n\n七、离职  \n\n离职流程：递交《员工离职申请表》    主管部门审批    人事行政部审批    总经理审批    到期办理离职手续解除劳动合同停用账号与保险    财务核算工资    离职 \n\n离职时间：入职人员试用期内离职需提前7天向公司提交申请，转正后离职需提前1个月向公司提交申请；\n\n离职规定：未按规定办理离职手续或未获公司批准自行离职的，公司不予计发离职工资；离职未按规定时间提前申请，申请需要同步人事部门，试用期未提前申请公司有权扣发7天工资，转正期间未提前申请公司有权扣发一个月工资。\n\n培训体系及流程\n\n    公司奉行“先培训，后上岗，再持续提高”的原则，具体培训如下：\n\n1、岗前培训：岗前培训，时间为1-3天；\n\n   培训内容：员工手册、员工绩效、薪酬体系、考勤制度等相关制度培训；\n\n   培训负责人：人事行政部\n\n   2、技能培训：岗前培训后进行技能培训，时间为3-7天；\n\n   培训内容：产品知识、平台规则、岗位技能等；\n\n   培训负责人：用人部门\n\n   3、其他培训：专业培训、其他不定期学习培训等。",
+              "combined_score": 0.425232165891013,
+              "content_score": 0.3931888084157329,
+              "content_score_norm": 0.3931888084157329,
+              "content_score_raw": 0.4581741550210028,
+              "text_score": 0.5,
+              "text_score_norm": 0.5,
+              "text_score_raw": 0.2222222222222222,
+              "metadata": {
+                "category": "general",
+                "filename": "人事管理流程.docx",
+                "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "chunk_size": 817,
+                "chunk_index": 2,
+                "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                "source_type": "content",
+                "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+              },
+              "rerank_score": 0.15317695294899542,
+              "original_score": 0.425232165891013,
+              "rerank_enabled": true,
+              "rerank_model": "gte-rerank-v2"
+            }
+          ],
+          "query_rewrite": {
+            "rewritten_query": "新员工入职需要提交哪些资料和材料清单",
+            "expanded_keywords": [
+              "入职资料",
+              "入职材料",
+              "新员工入职",
+              "入职清单",
+              "报到材料",
+              "劳动合同"
+            ]
+          },
+          "events": [
+            {
+              "type": "start",
+              "question": "新员工入职时需要提交哪些资料？",
+              "query_rewrite": {
+                "rewritten_query": "新员工入职需要提交哪些资料和材料清单",
+                "expanded_keywords": [
+                  "入职资料",
+                  "入职材料",
+                  "新员工入职",
+                  "入职清单",
+                  "报到材料",
+                  "劳动合同"
+                ]
+              },
+              "sources": [
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 0,
+                  "content": "公司管理制度\n\n人事管理制度\n\n一、聘用\n\n1、聘用原则\n\n\t\t1.1基础岗位人员任用，由部门主管面试确定。\n\n\t\t1.2管理岗位人员任用，由总经理最终面试确定。\n\n\t\t注：基层岗位：主管岗位以下人员均属于基础岗位\n\n2、聘用程序\n\n\t\t   人员需求部门提前申请      人事行政部核实情况     总经理审批          \n\n\t\t\n\n需求部门初试    人事招聘主管复试（管理岗人事经理复试）     总经理复试（管理岗位）\n\n\n\t\t\n\n合格者\n\n\n1天内电话回访邀约入职并发送录用offer\n\n\n\t\t\n\n不合格\n\n\n1天内发送未录用通知短信\n\n\n\t\t\n\n\t\t注：在正常编制范围内的人员，不需要提交《人事需求审批表》，可直接招聘，招聘工作由用人部门与人事行政部共同完成。\n\n二、入职\n\n1、人员入职，人事行政部为新员工办理如下手续：\n\n1.1 入职人员提交资料：身份证、银行卡、毕业证、职业资格证、与原单位解除或终止劳动合同证明（此项没有填写无法提供离职证明承诺书）原件审核、体检报告。\n\n1.2 资料审核无误    入职面谈及安排工位    签订培训告知书   \n\n发放入职指引    办理意外保险    进入培训期(7天) \n\n\n\n通过者\n\n\n签订入职承诺书、劳动合同、保密协议与竞业协议；\n\n\n\n\n结束劳动关系\n\n\n不通过\n\n\n   \n\n试用与转正",
+                  "combined_score": 1.0,
+                  "content_score": 1.0,
+                  "content_score_norm": 1.0,
+                  "content_score_raw": 0.5549572715605903,
+                  "text_score": 1.0,
+                  "text_score_norm": 1.0,
+                  "text_score_raw": 0.3333333333333333,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 583,
+                    "chunk_index": 0,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.29760040568377355,
+                  "original_score": 1.0,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 1,
+                  "content": "1、试用与转正流程\n\n\t\t\n\n不合格\n\n\n合格者\n\n合格者试用期1-3个月    试用期合格与否用人部门提前7天告知人事行政部        员工填写转正申请走审批流程    人事行政部备案\n\n\t\t员工填写离职申请走审批流程    人事行政部办理离职\n\n\t\t员工申请    主管审批    人事招聘主管审批    抄送人事经理/人事主管\n\n\t\t员工申请（主管岗）   人事经理审批    总经理审批    抄送人事招聘/行政主管\n\n2、凡有以下情形者，均被视为不符合录用条件：\n\n2.1不符合招录条件：提供的学历、个人简历、工作经历、技能证明、体检证明等材料或者填写的《员工登记表》等内容与事实不符或有虚假的或者不按入职要求提供资料的；\n\n2.2 与原用人单位未依法解除、终止劳动合同或劳动关系的；或与原用人单位存在竞业限制约定且在限制范围之内的；\n\n2.3体检不合格者或患有职业病、传染病、精神疾病、其他身体健康条件不符合工作岗位要求的；\n\n2.4被发现在外兼职对本职工作造成影响，经书面通知后仍不纠正的；\n\n2.5未完成工作内容、工作指标或工作任务，或者未能通过相关的工作考核的；\n\n2.6严重失职、营私舞弊，给用人单位利益造损失达1000元以上的；\n\n2.7寻衅滋事、工作态度有严重问题、或给团队造成恶劣影响的；\n\n2.8如无特别约定的，合同签约后5天内未能上岗的；\n\n2.9月度连续旷工3天者，或年度累计旷工2次；\n\n2.10法律法规或公司规章制度规定的其他情形。",
+                  "combined_score": 0.6529220908031765,
+                  "content_score": 0.7184601297188237,
+                  "content_score_norm": 0.7184601297188237,
+                  "content_score_raw": 0.5100531787325998,
+                  "text_score": 0.5,
+                  "text_score_norm": 0.5,
+                  "text_score_raw": 0.2222222222222222,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 636,
+                    "chunk_index": 1,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.16692908583254326,
+                  "original_score": 0.6529220908031765,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 2,
+                  "content": "四、晋升\n\n\t  1、员工的晋升必须符合公司的需要，实行德能与业绩并重的原则；\n\n\t2、能升能降原则：根据绩效考核与综合能力考核，员工职位能者居之；\n\n\t3、晋升的流程：同试用与转正流程\n\n五、降级\n\n\t1、降级条件：经考核不能胜任工作\n\n\t2、降级流程：部门负责人与相关人员谈话     相关人员填写《员工降级审批表》    同试用与转正流程\n\n六、调岗\n\n   员工填写员工内部调动申请表    调出部门审批    用人部门\n\n审批   人事招聘主管审批    抄送人事经理/人事主管\n\n\t\t员工填写员工内部调动申请表（管理岗）    调出部门审批    用人部门审批   人事行政经理审批    总经理审批    抄送人事招聘/行政主管\n\n注：严禁私自调岗，申请审批通过后方可调职；\n\n七、离职  \n\n离职流程：递交《员工离职申请表》    主管部门审批    人事行政部审批    总经理审批    到期办理离职手续解除劳动合同停用账号与保险    财务核算工资    离职 \n\n离职时间：入职人员试用期内离职需提前7天向公司提交申请，转正后离职需提前1个月向公司提交申请；\n\n离职规定：未按规定办理离职手续或未获公司批准自行离职的，公司不予计发离职工资；离职未按规定时间提前申请，申请需要同步人事部门，试用期未提前申请公司有权扣发7天工资，转正期间未提前申请公司有权扣发一个月工资。\n\n培训体系及流程\n\n    公司奉行“先培训，后上岗，再持续提高”的原则，具体培训如下：\n\n1、岗前培训：岗前培训，时间为1-3天；\n\n   培训内容：员工手册、员工绩效、薪酬体系、考勤制度等相关制度培训；\n\n   培训负责人：人事行政部\n\n   2、技能培训：岗前培训后进行技能培训，时间为3-7天；\n\n   培训内容：产品知识、平台规则、岗位技能等；\n\n   培训负责人：用人部门\n\n   3、其他培训：专业培训、其他不定期学习培训等。",
+                  "combined_score": 0.425232165891013,
+                  "content_score": 0.3931888084157329,
+                  "content_score_norm": 0.3931888084157329,
+                  "content_score_raw": 0.4581741550210028,
+                  "text_score": 0.5,
+                  "text_score_norm": 0.5,
+                  "text_score_raw": 0.2222222222222222,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 817,
+                    "chunk_index": 2,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.15317695294899542,
+                  "original_score": 0.425232165891013,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                }
+              ],
+              "context_used": true,
+              "num_sources": 3
+            },
+            {
+              "type": "chunk",
+              "content": "新员工入职时需要"
+            },
+            {
+              "type": "chunk",
+              "content": "提交以下"
+            },
+            {
+              "type": "chunk",
+              "content": "资料（原件审核"
+            },
+            {
+              "type": "chunk",
+              "content": "）：\n\n"
+            },
+            {
+              "type": "chunk",
+              "content": "1. 身份证"
+            },
+            {
+              "type": "chunk",
+              "content": "  \n2. "
+            },
+            {
+              "type": "chunk",
+              "content": "银行卡  \n3."
+            },
+            {
+              "type": "chunk",
+              "content": " 毕业证  \n4"
+            },
+            {
+              "type": "chunk",
+              "content": ". 职业资格证"
+            },
+            {
+              "type": "chunk",
+              "content": "  \n5."
+            },
+            {
+              "type": "chunk",
+              "content": " 与原单位解除"
+            },
+            {
+              "type": "chunk",
+              "content": "或终止劳动合同证明"
+            },
+            {
+              "type": "chunk",
+              "content": "；如确实无法"
+            },
+            {
+              "type": "chunk",
+              "content": "提供，需"
+            },
+            {
+              "type": "chunk",
+              "content": "填写《无法提供"
+            },
+            {
+              "type": "chunk",
+              "content": "离职"
+            },
+            {
+              "type": "chunk",
+              "content": "证明承诺书》  \n"
+            },
+            {
+              "type": "chunk",
+              "content": "6."
+            },
+            {
+              "type": "chunk",
+              "content": " 体检报告"
+            },
+            {
+              "type": "end",
+              "complete": true,
+              "sources": [
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 0,
+                  "content": "公司管理制度\n\n人事管理制度\n\n一、聘用\n\n1、聘用原则\n\n\t\t1.1基础岗位人员任用，由部门主管面试确定。\n\n\t\t1.2管理岗位人员任用，由总经理最终面试确定。\n\n\t\t注：基层岗位：主管岗位以下人员均属于基础岗位\n\n2、聘用程序\n\n\t\t   人员需求部门提前申请      人事行政部核实情况     总经理审批          \n\n\t\t\n\n需求部门初试    人事招聘主管复试（管理岗人事经理复试）     总经理复试（管理岗位）\n\n\n\t\t\n\n合格者\n\n\n1天内电话回访邀约入职并发送录用offer\n\n\n\t\t\n\n不合格\n\n\n1天内发送未录用通知短信\n\n\n\t\t\n\n\t\t注：在正常编制范围内的人员，不需要提交《人事需求审批表》，可直接招聘，招聘工作由用人部门与人事行政部共同完成。\n\n二、入职\n\n1、人员入职，人事行政部为新员工办理如下手续：\n\n1.1 入职人员提交资料：身份证、银行卡、毕业证、职业资格证、与原单位解除或终止劳动合同证明（此项没有填写无法提供离职证明承诺书）原件审核、体检报告。\n\n1.2 资料审核无误    入职面谈及安排工位    签订培训告知书   \n\n发放入职指引    办理意外保险    进入培训期(7天) \n\n\n\n通过者\n\n\n签订入职承诺书、劳动合同、保密协议与竞业协议；\n\n\n\n\n结束劳动关系\n\n\n不通过\n\n\n   \n\n试用与转正",
+                  "combined_score": 1.0,
+                  "content_score": 1.0,
+                  "content_score_norm": 1.0,
+                  "content_score_raw": 0.5549572715605903,
+                  "text_score": 1.0,
+                  "text_score_norm": 1.0,
+                  "text_score_raw": 0.3333333333333333,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 583,
+                    "chunk_index": 0,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.29760040568377355,
+                  "original_score": 1.0,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 1,
+                  "content": "1、试用与转正流程\n\n\t\t\n\n不合格\n\n\n合格者\n\n合格者试用期1-3个月    试用期合格与否用人部门提前7天告知人事行政部        员工填写转正申请走审批流程    人事行政部备案\n\n\t\t员工填写离职申请走审批流程    人事行政部办理离职\n\n\t\t员工申请    主管审批    人事招聘主管审批    抄送人事经理/人事主管\n\n\t\t员工申请（主管岗）   人事经理审批    总经理审批    抄送人事招聘/行政主管\n\n2、凡有以下情形者，均被视为不符合录用条件：\n\n2.1不符合招录条件：提供的学历、个人简历、工作经历、技能证明、体检证明等材料或者填写的《员工登记表》等内容与事实不符或有虚假的或者不按入职要求提供资料的；\n\n2.2 与原用人单位未依法解除、终止劳动合同或劳动关系的；或与原用人单位存在竞业限制约定且在限制范围之内的；\n\n2.3体检不合格者或患有职业病、传染病、精神疾病、其他身体健康条件不符合工作岗位要求的；\n\n2.4被发现在外兼职对本职工作造成影响，经书面通知后仍不纠正的；\n\n2.5未完成工作内容、工作指标或工作任务，或者未能通过相关的工作考核的；\n\n2.6严重失职、营私舞弊，给用人单位利益造损失达1000元以上的；\n\n2.7寻衅滋事、工作态度有严重问题、或给团队造成恶劣影响的；\n\n2.8如无特别约定的，合同签约后5天内未能上岗的；\n\n2.9月度连续旷工3天者，或年度累计旷工2次；\n\n2.10法律法规或公司规章制度规定的其他情形。",
+                  "combined_score": 0.6529220908031765,
+                  "content_score": 0.7184601297188237,
+                  "content_score_norm": 0.7184601297188237,
+                  "content_score_raw": 0.5100531787325998,
+                  "text_score": 0.5,
+                  "text_score_norm": 0.5,
+                  "text_score_raw": 0.2222222222222222,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 636,
+                    "chunk_index": 1,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.16692908583254326,
+                  "original_score": 0.6529220908031765,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 2,
+                  "content": "四、晋升\n\n\t  1、员工的晋升必须符合公司的需要，实行德能与业绩并重的原则；\n\n\t2、能升能降原则：根据绩效考核与综合能力考核，员工职位能者居之；\n\n\t3、晋升的流程：同试用与转正流程\n\n五、降级\n\n\t1、降级条件：经考核不能胜任工作\n\n\t2、降级流程：部门负责人与相关人员谈话     相关人员填写《员工降级审批表》    同试用与转正流程\n\n六、调岗\n\n   员工填写员工内部调动申请表    调出部门审批    用人部门\n\n审批   人事招聘主管审批    抄送人事经理/人事主管\n\n\t\t员工填写员工内部调动申请表（管理岗）    调出部门审批    用人部门审批   人事行政经理审批    总经理审批    抄送人事招聘/行政主管\n\n注：严禁私自调岗，申请审批通过后方可调职；\n\n七、离职  \n\n离职流程：递交《员工离职申请表》    主管部门审批    人事行政部审批    总经理审批    到期办理离职手续解除劳动合同停用账号与保险    财务核算工资    离职 \n\n离职时间：入职人员试用期内离职需提前7天向公司提交申请，转正后离职需提前1个月向公司提交申请；\n\n离职规定：未按规定办理离职手续或未获公司批准自行离职的，公司不予计发离职工资；离职未按规定时间提前申请，申请需要同步人事部门，试用期未提前申请公司有权扣发7天工资，转正期间未提前申请公司有权扣发一个月工资。\n\n培训体系及流程\n\n    公司奉行“先培训，后上岗，再持续提高”的原则，具体培训如下：\n\n1、岗前培训：岗前培训，时间为1-3天；\n\n   培训内容：员工手册、员工绩效、薪酬体系、考勤制度等相关制度培训；\n\n   培训负责人：人事行政部\n\n   2、技能培训：岗前培训后进行技能培训，时间为3-7天；\n\n   培训内容：产品知识、平台规则、岗位技能等；\n\n   培训负责人：用人部门\n\n   3、其他培训：专业培训、其他不定期学习培训等。",
+                  "combined_score": 0.425232165891013,
+                  "content_score": 0.3931888084157329,
+                  "content_score_norm": 0.3931888084157329,
+                  "content_score_raw": 0.4581741550210028,
+                  "text_score": 0.5,
+                  "text_score_norm": 0.5,
+                  "text_score_raw": 0.2222222222222222,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 817,
+                    "chunk_index": 2,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.15317695294899542,
+                  "original_score": 0.425232165891013,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                }
+              ],
+              "num_sources": 3
+            }
+          ],
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "答案命中率检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "答案命中率 1.0000 达到阈值 0.8000。",
+              "details": {
+                "expected_answer_keywords": [
+                  "身份证",
+                  "银行卡",
+                  "毕业证",
+                  "职业资格证",
+                  "解除或终止劳动合同证明",
+                  "体检报告"
+                ],
+                "missing": [],
+                "threshold": 0.8
+              }
+            },
+            {
+              "name": "答案长度检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "答案长度 114，最小 1，最大 不限制。",
+              "details": {
+                "length": 114,
+                "min_answer_length": 1,
+                "max_answer_length": null
+              }
+            },
+            {
+              "name": "答案禁用词检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未命中答案禁用词。",
+              "details": {
+                "hits": []
+              }
+            },
+            {
+              "name": "是否使用知识库上下文检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "context_used 符合预期：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "Recall@5 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Recall@5=1.0000 达到阈值 0.9000。",
+              "details": {
+                "threshold": 0.9,
+                "retrieved_chunk_refs": [
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#2",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#2"
+                ]
+              }
+            },
+            {
+              "name": "Precision@5 检查",
+              "passed": false,
+              "score": 0.6,
+              "reason": "Precision@5=0.6000，阈值 0.8500。",
+              "details": {
+                "threshold": 0.85,
+                "relevant_ranks": [
+                  1,
+                  2,
+                  3
+                ]
+              }
+            },
+            {
+              "name": "MRR 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "MRR=1.0000，阈值 0.9000。",
+              "details": {
+                "threshold": 0.9,
+                "relevant_ranks": [
+                  1,
+                  2,
+                  3
+                ]
+              }
+            },
+            {
+              "name": "NDCG@5 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "NDCG@5=1.0000，阈值 0.9000。",
+              "details": {
+                "threshold": 0.9
+              }
+            },
+            {
+              "name": "引用来源正确率检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "引用来源正确率=1.0000，阈值 0.9000。",
+              "details": {
+                "threshold": 0.9,
+                "retrieved_document_ids": [
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+                ],
+                "retrieved_chunk_refs": [
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#2",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#2"
+                ]
+              }
+            },
+            {
+              "name": "检索上下文关键词召回检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "上下文关键词召回=1.0000，阈值 0.9000。",
+              "details": {
+                "expected_context_keywords": [
+                  "入职人员提交资料",
+                  "身份证",
+                  "银行卡",
+                  "毕业证",
+                  "职业资格证",
+                  "体检报告"
+                ],
+                "threshold": 0.9
+              }
+            }
+          ],
+          "rule_score": 0.96,
+          "retrieval_metrics": {
+            "k": 5,
+            "context_used": true,
+            "num_sources": 3,
+            "retrieved_document_ids": [
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+            ],
+            "retrieved_chunk_refs": [
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#0",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#2",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#2"
+            ],
+            "relevant_ranks": [
+              1,
+              2,
+              3
+            ],
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.6,
+            "hit_rate_at_k": 1.0,
+            "mrr": 1.0,
+            "ndcg_at_k": 1.0,
+            "citation_accuracy": 1.0,
+            "context_keyword_recall": 1.0
+          },
+          "answer_metrics": {
+            "answer_hit_rate": 1.0,
+            "forbidden_keyword_hits": [],
+            "refusal_accuracy": null,
+            "answer_length": 114
+          }
+        }
+      ],
+      "passed": false,
+      "average_rule_score": 0.96,
+      "average_recall_at_k": 1.0,
+      "average_precision_at_k": 0.6,
+      "average_hit_rate_at_k": 1.0,
+      "average_mrr": 1.0,
+      "average_ndcg_at_k": 1.0,
+      "average_citation_accuracy": 1.0,
+      "average_context_keyword_recall": 1.0,
+      "average_answer_hit_rate": 1.0,
+      "average_refusal_accuracy": null,
+      "latency_average_ms": 7653.0,
+      "answer_length_stddev": 0.0,
+      "failure_reasons": [
+        "第 1 次运行：Precision@5 检查 - Precision@5=0.6000，阈值 0.8500。"
+      ]
+    },
+    {
+      "case": {
+        "id": "rag_hr_policy_annual_leave_001",
+        "name": "年假规则：年假天数与清零时间",
+        "question": "员工年假天数怎么计算？未使用的年假什么时候清零？",
+        "user_id": "bf54973b-565c-4014-a6b2-034d8380b159",
+        "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b",
+        "conversation_history": [],
+        "context_limit": 5,
+        "should_answer": true,
+        "expected_context_used": true,
+        "reference_answer": "职工在本公司累计工作满1年不满10年，年假5天；满10年不满20年，年假10天；满20年以上，年假15天。当年累计请病假15天及以上的，当年无年假。年度内未使用的年假将于次年02月28日清零。",
+        "expected_answer_keywords": [
+          "5天",
+          "10天",
+          "15天",
+          "1年",
+          "10年",
+          "20年"
+        ],
+        "expected_document_ids": [
+          "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+        ],
+        "expected_chunk_refs": [
+          "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#5"
+        ],
+        "expected_context_keywords": [
+          "年假",
+          "5天",
+          "10天",
+          "15天"
+        ],
+        "expected_query_keywords": [],
+        "forbidden_answer_keywords": [
+          "永久保留",
+          "统一10天",
+          "年底清零"
+        ],
+        "refusal_keywords": [
+          "没有找到",
+          "无法",
+          "不足",
+          "知识库"
+        ],
+        "min_recall_at_k": 0.9,
+        "min_mrr": 0.9,
+        "min_precision_at_k": 0.85,
+        "min_ndcg_at_k": 0.9,
+        "min_citation_accuracy": 0.9,
+        "min_answer_hit_rate": 0.8,
+        "min_context_keyword_recall": 0.9,
+        "min_answer_length": 1,
+        "max_answer_length": null,
+        "rubric": "答案应覆盖不同工龄对应年假天数，以及未使用年假次年02月28日清零。",
+        "tags": [
+          "人事管理流程",
+          "请假",
+          "年假",
+          "精确事实",
+          "fixed:paraphrase"
+        ],
+        "enabled": true
+      },
+      "runs": [
+        {
+          "repeat_index": 1,
+          "success": true,
+          "answer": "员工年假天数按在本公司累计工作年限计算：\n\n- 累计工作满1年不满10年：年假 **5天**\n- 累计工作满10年不满20年：年假 **10天**\n- 累计工作满20年以上：年假 **15天**\n\n另外，如果当年累计请病假 **15天及以上**，则当年无年假。\n\n具体天数由行政人事部根据员工入职日期计算。年度内未使用的年假，将于 **次年2月28日清零**。",
+          "latency_ms": 9914,
+          "context_used": true,
+          "sources": [
+            {
+              "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "document_title": "人事管理流程.docx",
+              "chunk_id": null,
+              "chunk_index": 5,
+              "content": "3.3病假：\n\n3.3.1病假单次2天以内提供医院门诊证明，单次2天以上提供三级甲等医院门诊及相关检查证明材料，住院的需提供住院及出院相关证明材料，同时通过钉钉系统办理请假手续；若无相关证明或证明不符合要求的按照事假计算；\n\n3.3.2 工资支付标准：病假期间按长沙市最低工资标准的80%计发；\n\n3.3.3 3个月≤入职≤1年，全年累计病假计薪天数不超过15天，入职满1年以上，全年累计病假计薪天数不超过30天，超过部分按事假计算。\n\n3.4工伤假：\n\n员工因公负伤且符合劳动和社会保障局工伤认定标准，按法律规定伤残等级支付周期支付长沙市最低工资标准。\n\n3.5年假：全额计薪\n\n3.5.1职工在本公司累计工作满1年不满10年，年假5天；职工在本公司累计工作满10年不满20年，年假10天；职工在本公司累计工作满20年以上，年假15天；当年累计请病假15天及以上的，当年无年假。\n\n3.5.2年假具体天数由行政人事部根据员工入职日期计算，可用于抵扣当年的病假或事假，年度内未使用的年假，将于次年02月28日清零。\n\n3.5.3同一时间休年假的员工不得超过本部门人员数量的10%；\n\n3.6婚假：全额计薪\n\n入司以后领取结婚证的员工可提供结婚证复印件享受 3 天带薪婚假，婚假必须在领证后的半年内一次性休完，如在此期间内未休，则视为作废。",
+              "combined_score": 0.5026045305059912,
+              "content_score": 0.28943504357998745,
+              "content_score_norm": 0.28943504357998745,
+              "content_score_raw": 0.49157184034420365,
+              "text_score": 1.0,
+              "text_score_norm": 1.0,
+              "text_score_raw": 0.2727272727272727,
+              "metadata": {
+                "category": "general",
+                "filename": "人事管理流程.docx",
+                "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "chunk_size": 569,
+                "chunk_index": 5,
+                "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                "source_type": "content",
+                "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+              },
+              "rerank_score": 0.40178961950858566,
+              "original_score": 0.5026045305059912,
+              "rerank_enabled": true,
+              "rerank_model": "gte-rerank-v2"
+            },
+            {
+              "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "document_title": "人事管理流程.docx",
+              "chunk_id": null,
+              "chunk_index": 4,
+              "content": "请假规定与类别\n\n1、请假审批流程：\n\n1.1普通员工申请请假/加班/调休：由直属领导、事业部总监、人事行政\n\n主管审批。抄送考勤组、请假部门、人事行政经理；\n\n1.2 主管及以上人员申请请假/调休/请假≥3天：由直属领导、事业部总监、人事行政经理、总经理审批。抄送考勤组、请假部门、人事行政主管、股东会成员；\n\n1.3原则上所有请假/加班/调休必须在钉钉系统进行申请并批准后方可执行；因紧急特殊原因请假/调休，可以电话获得部门经理同意后24小时内申请，逾期未申请相关审批人员可不予准假，否则视为旷工。\n\n1.4常规请假需提前1个工作日在钉钉系统进行申请，请假3天及以上人员需提前3天申请，并注明请假时间、类型、事由，未按要求提前申请可不予准假，请假审批通过后方可休假，否则按旷工处理；\n\n2、请假规定\n\n2.1最小请假单位为1小时，不足1小时按1小时计算。\n\n2.2如请假提前结束的，需到行政人事行政部办理销假手续，否则假期时间按请假审批所填期限计算；\n\n2.3请假期间如需续假，须在假期到期日前1个工作日在钉钉系统申请，经批准后方可续假；\n\n2.4无特殊情况，法定节假日前后不得连续请假，特殊情况需请假的，请假前请做好工作交接，请假期间请保持手机畅通，以便公司及时了解请假员工状况和对接相关工作事宜。\n\n3、请假类别\n\n3.1法定假节日：元旦1天、春节3天、清明节1天、劳动节1天、端午节1天、中秋节1天、国庆节3天\n\n注：如遇国家对法定节假日的休假有最新的调整，按照最新国家规定执行。\n\n3.2事假：无薪\n\n3.2.1 员工遇有个人事务可在不妨碍正常工作的前提下申请事假；\n\n3.2.2 事假全年累计一般不得超过 15天，一次不得超过3天，特殊情况请假一般不得大于5天；\n\n3.2.3 试用期员工请事假，原则上不允许超过3个工作日，用人部门可酌情考虑是否继续留用；",
+              "combined_score": 0.5331505767218769,
+              "content_score": 0.7616436810312528,
+              "content_score_norm": 0.7616436810312528,
+              "content_score_raw": 0.526551492298798,
+              "text_score": 0.0,
+              "text_score_norm": 0.0,
+              "text_score_raw": 0.0,
+              "metadata": {
+                "category": "general",
+                "filename": "人事管理流程.docx",
+                "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "chunk_size": 785,
+                "chunk_index": 4,
+                "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                "source_type": "content",
+                "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+              },
+              "rerank_score": 0.15330833787407436,
+              "original_score": 0.5331505767218769,
+              "rerank_enabled": true,
+              "rerank_model": "gte-rerank-v2"
+            },
+            {
+              "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "document_title": "人事管理流程.docx",
+              "chunk_id": null,
+              "chunk_index": 7,
+              "content": "3.9陪产假：全额计薪\n\n3.9.1男员工配偶生育的（须提供“准生证”复印件、“小孩出生证明”复印件），可享受陪产假7天（含公休日且不能拆分）；\n\n\t3.9.2员工提出离职申请后，自申请提出之日起不再享受陪护假；\n\n\t3.9.3员工不能提供医学出生证明的，按事假处理。\n\n3.10 丧假：全额计薪\n\n3.10.1直系亲属（父母、养父母、配偶、子女、配偶父母）去世的员工，可享受3个工作日丧假；\n\n3.10.2 非直系亲属（兄弟姊妹、祖父母和外祖父母、孙子女和外孙子女）去世的员工请丧假，可享受2个工作日丧假；\n\n3.10.3以上假期超过部分按事假处理；\n\n销假管理\n\n为方便行政人事部对员工假期的管理以及考勤统计，员工需于假期结束后第一个工作日内，到行政人事部进行销假处理；需要续延假期的应重新办理请假手续。\n\n以下行为，公司有权予以辞退处理并不支付任何经济补偿金：\n\n迟到/早退次数：月度合计达到5次者，或季度合计达到12次者，或半年达到20次者，或年度达到36次及以上者，公司有权单方面予以辞退处理。\n\n员工（含试用期）月度事假累计5天，或季度累计10天，或半年累计15天，或年度累计20天及以上者，公司有权单方面予以辞退处理。\n\n员工（含试用期）月度病假累计10天，或年度累计30天者及以上者，公司有权单方面予以辞退处理。\n\n月度连续旷工3天者，或年度累计旷工2次，视为严重违反公司管理制度，公司有权单方面对违纪员工作出开除处理。",
+              "combined_score": 0.7,
+              "content_score": 1.0,
+              "content_score_norm": 1.0,
+              "content_score_raw": 0.5442081389957055,
+              "text_score": 0.0,
+              "text_score_norm": 0.0,
+              "text_score_raw": 0.0,
+              "metadata": {
+                "category": "general",
+                "filename": "人事管理流程.docx",
+                "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "chunk_size": 618,
+                "chunk_index": 7,
+                "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                "source_type": "content",
+                "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+              },
+              "rerank_score": 0.1458009682022758,
+              "original_score": 0.7,
+              "rerank_enabled": true,
+              "rerank_model": "gte-rerank-v2"
+            },
+            {
+              "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "document_title": "人事管理流程.docx",
+              "chunk_id": null,
+              "chunk_index": 3,
+              "content": "考勤管理制度\n\n第一条 目的 \n\n为规范公司人员出勤及休假，确保工作正常有序开展，更好的保障员工福利待遇及薪资核算，特制定本制度。\n\n第二条 原则  \n\n公平、公正、公开。\n\n第三条 适用范围 \n\n1、本制度适用于公司全体员工。\n\n2、员工入职时间是指员工最近一次就职时间，若员工入职后又中途离开的，按最近一次时间为入职时间。\n\n3、公司其它规章制度中关于下述类似条款的规定如与本规定有出入时，以本规定为准。\n\n第四条 职责分工\n\n1、行政人事部是公司全员出勤、休假的主管部门，负责公司全员考勤、休假的统筹管理。\n\n2、各用人部门是本部门员工出勤、休假的直管部门，负责本部门人员出勤、休假的严格管理。\n\n第五条 作息时间\n\n1、工作天数：公司实行月度单双休工作制，考勤按自然月核算。\n\n2、作息时间：\n\n早班：09:00-12:00   13:30-18:00\n\n晚班：13:30-18:00   19:30-22:30 / 14:00-18:00  19:30-23:00\n\n其他班次：10:00--20:00  /  19:30--22:30\n\n因公司实际工作需要而调整作息时间的，以公司通知为准。\n\n第六条 考勤打卡\n\n1、考勤内容：\n\n1.1 迟到/早退：正常工作时间未到岗或提前离岗的且时间不超过1个小时视为迟到/早退；超过1个小时的请假按请假处理，未请假按旷工处理；\n\n1.2 旷工：未请假（含脱岗）、未准假（含延长假），当天无故不上班、病假证明弄虚作假、考勤弄虚作假（双方当事人）者按旷工处理；时间不足0.5天按0.5天算，超过0.5天按1天计算。\n\n2、考勤方式：\n\n\t公司除总经理及以上人员均实行上下班打卡制度（含外勤人员），每天打两次卡，人事行政部依据打卡记录核算考勤；每人每月3次免费补卡机会，不补卡或超过次数负激励 50元/次。\n\n3、考勤扣款：\n\n\t3.1 迟到/早退：30分钟以内，负激励20元/人次；31分钟-60分钟以内，负激励50元/次。\n\n\t3.2 迟到/早退/脱岗/未准假不在岗：指员工在上班期间未履行任何手续不在工作岗位的，超过 1 小时（未请假）按旷工0.5天计算；超过4小时以上（未请假）则按旷工 1 天计算。\n\n\t3.3 旷工处罚：旷工当日工资不计薪另处以当日工资双倍的罚款。\n\n\t3.4 自动离职：员工未按公司离职流程办理离职手续且未做工作交接者，视为自动离职。自动离职员工，公司有权扣发一个月工资，并记入员工个人档案。\n\n第七条 加班\n\n      公司不支持加班，因特殊原因公司安排需要加班的，请在系统提交申请审批。",
+              "combined_score": 0.4259775187798589,
+              "content_score": 0.6085393125426556,
+              "content_score_norm": 0.6085393125426556,
+              "content_score_raw": 0.5152100277475237,
+              "text_score": 0.0,
+              "text_score_norm": 0.0,
+              "text_score_raw": 0.0,
+              "metadata": {
+                "category": "general",
+                "filename": "人事管理流程.docx",
+                "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "chunk_size": 1084,
+                "chunk_index": 3,
+                "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                "source_type": "content",
+                "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+              },
+              "rerank_score": 0.13060436905288933,
+              "original_score": 0.4259775187798589,
+              "rerank_enabled": true,
+              "rerank_model": "gte-rerank-v2"
+            }
+          ],
+          "query_rewrite": {
+            "rewritten_query": "员工法定年休假天数计算规则及未休年假清零、结转、过期处理规定",
+            "expanded_keywords": [
+              "法定年休假",
+              "年假天数计算",
+              "累计工作年限",
+              "未休年假清零",
+              "年假结转",
+              "年假过期"
+            ]
+          },
+          "events": [
+            {
+              "type": "start",
+              "question": "员工年假天数怎么计算？未使用的年假什么时候清零？",
+              "query_rewrite": {
+                "rewritten_query": "员工法定年休假天数计算规则及未休年假清零、结转、过期处理规定",
+                "expanded_keywords": [
+                  "法定年休假",
+                  "年假天数计算",
+                  "累计工作年限",
+                  "未休年假清零",
+                  "年假结转",
+                  "年假过期"
+                ]
+              },
+              "sources": [
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 5,
+                  "content": "3.3病假：\n\n3.3.1病假单次2天以内提供医院门诊证明，单次2天以上提供三级甲等医院门诊及相关检查证明材料，住院的需提供住院及出院相关证明材料，同时通过钉钉系统办理请假手续；若无相关证明或证明不符合要求的按照事假计算；\n\n3.3.2 工资支付标准：病假期间按长沙市最低工资标准的80%计发；\n\n3.3.3 3个月≤入职≤1年，全年累计病假计薪天数不超过15天，入职满1年以上，全年累计病假计薪天数不超过30天，超过部分按事假计算。\n\n3.4工伤假：\n\n员工因公负伤且符合劳动和社会保障局工伤认定标准，按法律规定伤残等级支付周期支付长沙市最低工资标准。\n\n3.5年假：全额计薪\n\n3.5.1职工在本公司累计工作满1年不满10年，年假5天；职工在本公司累计工作满10年不满20年，年假10天；职工在本公司累计工作满20年以上，年假15天；当年累计请病假15天及以上的，当年无年假。\n\n3.5.2年假具体天数由行政人事部根据员工入职日期计算，可用于抵扣当年的病假或事假，年度内未使用的年假，将于次年02月28日清零。\n\n3.5.3同一时间休年假的员工不得超过本部门人员数量的10%；\n\n3.6婚假：全额计薪\n\n入司以后领取结婚证的员工可提供结婚证复印件享受 3 天带薪婚假，婚假必须在领证后的半年内一次性休完，如在此期间内未休，则视为作废。",
+                  "combined_score": 0.5026045305059912,
+                  "content_score": 0.28943504357998745,
+                  "content_score_norm": 0.28943504357998745,
+                  "content_score_raw": 0.49157184034420365,
+                  "text_score": 1.0,
+                  "text_score_norm": 1.0,
+                  "text_score_raw": 0.2727272727272727,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 569,
+                    "chunk_index": 5,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.40178961950858566,
+                  "original_score": 0.5026045305059912,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 4,
+                  "content": "请假规定与类别\n\n1、请假审批流程：\n\n1.1普通员工申请请假/加班/调休：由直属领导、事业部总监、人事行政\n\n主管审批。抄送考勤组、请假部门、人事行政经理；\n\n1.2 主管及以上人员申请请假/调休/请假≥3天：由直属领导、事业部总监、人事行政经理、总经理审批。抄送考勤组、请假部门、人事行政主管、股东会成员；\n\n1.3原则上所有请假/加班/调休必须在钉钉系统进行申请并批准后方可执行；因紧急特殊原因请假/调休，可以电话获得部门经理同意后24小时内申请，逾期未申请相关审批人员可不予准假，否则视为旷工。\n\n1.4常规请假需提前1个工作日在钉钉系统进行申请，请假3天及以上人员需提前3天申请，并注明请假时间、类型、事由，未按要求提前申请可不予准假，请假审批通过后方可休假，否则按旷工处理；\n\n2、请假规定\n\n2.1最小请假单位为1小时，不足1小时按1小时计算。\n\n2.2如请假提前结束的，需到行政人事行政部办理销假手续，否则假期时间按请假审批所填期限计算；\n\n2.3请假期间如需续假，须在假期到期日前1个工作日在钉钉系统申请，经批准后方可续假；\n\n2.4无特殊情况，法定节假日前后不得连续请假，特殊情况需请假的，请假前请做好工作交接，请假期间请保持手机畅通，以便公司及时了解请假员工状况和对接相关工作事宜。\n\n3、请假类别\n\n3.1法定假节日：元旦1天、春节3天、清明节1天、劳动节1天、端午节1天、中秋节1天、国庆节3天\n\n注：如遇国家对法定节假日的休假有最新的调整，按照最新国家规定执行。\n\n3.2事假：无薪\n\n3.2.1 员工遇有个人事务可在不妨碍正常工作的前提下申请事假；\n\n3.2.2 事假全年累计一般不得超过 15天，一次不得超过3天，特殊情况请假一般不得大于5天；\n\n3.2.3 试用期员工请事假，原则上不允许超过3个工作日，用人部门可酌情考虑是否继续留用；",
+                  "combined_score": 0.5331505767218769,
+                  "content_score": 0.7616436810312528,
+                  "content_score_norm": 0.7616436810312528,
+                  "content_score_raw": 0.526551492298798,
+                  "text_score": 0.0,
+                  "text_score_norm": 0.0,
+                  "text_score_raw": 0.0,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 785,
+                    "chunk_index": 4,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.15330833787407436,
+                  "original_score": 0.5331505767218769,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 7,
+                  "content": "3.9陪产假：全额计薪\n\n3.9.1男员工配偶生育的（须提供“准生证”复印件、“小孩出生证明”复印件），可享受陪产假7天（含公休日且不能拆分）；\n\n\t3.9.2员工提出离职申请后，自申请提出之日起不再享受陪护假；\n\n\t3.9.3员工不能提供医学出生证明的，按事假处理。\n\n3.10 丧假：全额计薪\n\n3.10.1直系亲属（父母、养父母、配偶、子女、配偶父母）去世的员工，可享受3个工作日丧假；\n\n3.10.2 非直系亲属（兄弟姊妹、祖父母和外祖父母、孙子女和外孙子女）去世的员工请丧假，可享受2个工作日丧假；\n\n3.10.3以上假期超过部分按事假处理；\n\n销假管理\n\n为方便行政人事部对员工假期的管理以及考勤统计，员工需于假期结束后第一个工作日内，到行政人事部进行销假处理；需要续延假期的应重新办理请假手续。\n\n以下行为，公司有权予以辞退处理并不支付任何经济补偿金：\n\n迟到/早退次数：月度合计达到5次者，或季度合计达到12次者，或半年达到20次者，或年度达到36次及以上者，公司有权单方面予以辞退处理。\n\n员工（含试用期）月度事假累计5天，或季度累计10天，或半年累计15天，或年度累计20天及以上者，公司有权单方面予以辞退处理。\n\n员工（含试用期）月度病假累计10天，或年度累计30天者及以上者，公司有权单方面予以辞退处理。\n\n月度连续旷工3天者，或年度累计旷工2次，视为严重违反公司管理制度，公司有权单方面对违纪员工作出开除处理。",
+                  "combined_score": 0.7,
+                  "content_score": 1.0,
+                  "content_score_norm": 1.0,
+                  "content_score_raw": 0.5442081389957055,
+                  "text_score": 0.0,
+                  "text_score_norm": 0.0,
+                  "text_score_raw": 0.0,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 618,
+                    "chunk_index": 7,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.1458009682022758,
+                  "original_score": 0.7,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 3,
+                  "content": "考勤管理制度\n\n第一条 目的 \n\n为规范公司人员出勤及休假，确保工作正常有序开展，更好的保障员工福利待遇及薪资核算，特制定本制度。\n\n第二条 原则  \n\n公平、公正、公开。\n\n第三条 适用范围 \n\n1、本制度适用于公司全体员工。\n\n2、员工入职时间是指员工最近一次就职时间，若员工入职后又中途离开的，按最近一次时间为入职时间。\n\n3、公司其它规章制度中关于下述类似条款的规定如与本规定有出入时，以本规定为准。\n\n第四条 职责分工\n\n1、行政人事部是公司全员出勤、休假的主管部门，负责公司全员考勤、休假的统筹管理。\n\n2、各用人部门是本部门员工出勤、休假的直管部门，负责本部门人员出勤、休假的严格管理。\n\n第五条 作息时间\n\n1、工作天数：公司实行月度单双休工作制，考勤按自然月核算。\n\n2、作息时间：\n\n早班：09:00-12:00   13:30-18:00\n\n晚班：13:30-18:00   19:30-22:30 / 14:00-18:00  19:30-23:00\n\n其他班次：10:00--20:00  /  19:30--22:30\n\n因公司实际工作需要而调整作息时间的，以公司通知为准。\n\n第六条 考勤打卡\n\n1、考勤内容：\n\n1.1 迟到/早退：正常工作时间未到岗或提前离岗的且时间不超过1个小时视为迟到/早退；超过1个小时的请假按请假处理，未请假按旷工处理；\n\n1.2 旷工：未请假（含脱岗）、未准假（含延长假），当天无故不上班、病假证明弄虚作假、考勤弄虚作假（双方当事人）者按旷工处理；时间不足0.5天按0.5天算，超过0.5天按1天计算。\n\n2、考勤方式：\n\n\t公司除总经理及以上人员均实行上下班打卡制度（含外勤人员），每天打两次卡，人事行政部依据打卡记录核算考勤；每人每月3次免费补卡机会，不补卡或超过次数负激励 50元/次。\n\n3、考勤扣款：\n\n\t3.1 迟到/早退：30分钟以内，负激励20元/人次；31分钟-60分钟以内，负激励50元/次。\n\n\t3.2 迟到/早退/脱岗/未准假不在岗：指员工在上班期间未履行任何手续不在工作岗位的，超过 1 小时（未请假）按旷工0.5天计算；超过4小时以上（未请假）则按旷工 1 天计算。\n\n\t3.3 旷工处罚：旷工当日工资不计薪另处以当日工资双倍的罚款。\n\n\t3.4 自动离职：员工未按公司离职流程办理离职手续且未做工作交接者，视为自动离职。自动离职员工，公司有权扣发一个月工资，并记入员工个人档案。\n\n第七条 加班\n\n      公司不支持加班，因特殊原因公司安排需要加班的，请在系统提交申请审批。",
+                  "combined_score": 0.4259775187798589,
+                  "content_score": 0.6085393125426556,
+                  "content_score_norm": 0.6085393125426556,
+                  "content_score_raw": 0.5152100277475237,
+                  "text_score": 0.0,
+                  "text_score_norm": 0.0,
+                  "text_score_raw": 0.0,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 1084,
+                    "chunk_index": 3,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.13060436905288933,
+                  "original_score": 0.4259775187798589,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                }
+              ],
+              "context_used": true,
+              "num_sources": 4
+            },
+            {
+              "type": "chunk",
+              "content": "员工年假"
+            },
+            {
+              "type": "chunk",
+              "content": "天数"
+            },
+            {
+              "type": "chunk",
+              "content": "按在本公司累计"
+            },
+            {
+              "type": "chunk",
+              "content": "工作年限"
+            },
+            {
+              "type": "chunk",
+              "content": "计算：\n\n-"
+            },
+            {
+              "type": "chunk",
+              "content": " 累计工作满1"
+            },
+            {
+              "type": "chunk",
+              "content": "年不满"
+            },
+            {
+              "type": "chunk",
+              "content": "10年："
+            },
+            {
+              "type": "chunk",
+              "content": "年假 **5天"
+            },
+            {
+              "type": "chunk",
+              "content": "**"
+            },
+            {
+              "type": "chunk",
+              "content": "\n- 累计"
+            },
+            {
+              "type": "chunk",
+              "content": "工作满10年"
+            },
+            {
+              "type": "chunk",
+              "content": "不满20年"
+            },
+            {
+              "type": "chunk",
+              "content": "：年假 **1"
+            },
+            {
+              "type": "chunk",
+              "content": "0天**\n"
+            },
+            {
+              "type": "chunk",
+              "content": "- 累计工作满"
+            },
+            {
+              "type": "chunk",
+              "content": "20年以上："
+            },
+            {
+              "type": "chunk",
+              "content": "年假"
+            },
+            {
+              "type": "chunk",
+              "content": " **15天"
+            },
+            {
+              "type": "chunk",
+              "content": "**\n\n另外，"
+            },
+            {
+              "type": "chunk",
+              "content": "如果当年累计请"
+            },
+            {
+              "type": "chunk",
+              "content": "病假"
+            },
+            {
+              "type": "chunk",
+              "content": " **15天"
+            },
+            {
+              "type": "chunk",
+              "content": "及以上**，则"
+            },
+            {
+              "type": "chunk",
+              "content": "当年无年假。"
+            },
+            {
+              "type": "chunk",
+              "content": "\n\n具体"
+            },
+            {
+              "type": "chunk",
+              "content": "天数由行政人事部"
+            },
+            {
+              "type": "chunk",
+              "content": "根据员工入职日期"
+            },
+            {
+              "type": "chunk",
+              "content": "计算。年度内"
+            },
+            {
+              "type": "chunk",
+              "content": "未使用的年假"
+            },
+            {
+              "type": "chunk",
+              "content": "，将于 **次年"
+            },
+            {
+              "type": "chunk",
+              "content": "2月28"
+            },
+            {
+              "type": "chunk",
+              "content": "日清零"
+            },
+            {
+              "type": "chunk",
+              "content": "**。"
+            },
+            {
+              "type": "end",
+              "complete": true,
+              "sources": [
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 5,
+                  "content": "3.3病假：\n\n3.3.1病假单次2天以内提供医院门诊证明，单次2天以上提供三级甲等医院门诊及相关检查证明材料，住院的需提供住院及出院相关证明材料，同时通过钉钉系统办理请假手续；若无相关证明或证明不符合要求的按照事假计算；\n\n3.3.2 工资支付标准：病假期间按长沙市最低工资标准的80%计发；\n\n3.3.3 3个月≤入职≤1年，全年累计病假计薪天数不超过15天，入职满1年以上，全年累计病假计薪天数不超过30天，超过部分按事假计算。\n\n3.4工伤假：\n\n员工因公负伤且符合劳动和社会保障局工伤认定标准，按法律规定伤残等级支付周期支付长沙市最低工资标准。\n\n3.5年假：全额计薪\n\n3.5.1职工在本公司累计工作满1年不满10年，年假5天；职工在本公司累计工作满10年不满20年，年假10天；职工在本公司累计工作满20年以上，年假15天；当年累计请病假15天及以上的，当年无年假。\n\n3.5.2年假具体天数由行政人事部根据员工入职日期计算，可用于抵扣当年的病假或事假，年度内未使用的年假，将于次年02月28日清零。\n\n3.5.3同一时间休年假的员工不得超过本部门人员数量的10%；\n\n3.6婚假：全额计薪\n\n入司以后领取结婚证的员工可提供结婚证复印件享受 3 天带薪婚假，婚假必须在领证后的半年内一次性休完，如在此期间内未休，则视为作废。",
+                  "combined_score": 0.5026045305059912,
+                  "content_score": 0.28943504357998745,
+                  "content_score_norm": 0.28943504357998745,
+                  "content_score_raw": 0.49157184034420365,
+                  "text_score": 1.0,
+                  "text_score_norm": 1.0,
+                  "text_score_raw": 0.2727272727272727,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 569,
+                    "chunk_index": 5,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.40178961950858566,
+                  "original_score": 0.5026045305059912,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 4,
+                  "content": "请假规定与类别\n\n1、请假审批流程：\n\n1.1普通员工申请请假/加班/调休：由直属领导、事业部总监、人事行政\n\n主管审批。抄送考勤组、请假部门、人事行政经理；\n\n1.2 主管及以上人员申请请假/调休/请假≥3天：由直属领导、事业部总监、人事行政经理、总经理审批。抄送考勤组、请假部门、人事行政主管、股东会成员；\n\n1.3原则上所有请假/加班/调休必须在钉钉系统进行申请并批准后方可执行；因紧急特殊原因请假/调休，可以电话获得部门经理同意后24小时内申请，逾期未申请相关审批人员可不予准假，否则视为旷工。\n\n1.4常规请假需提前1个工作日在钉钉系统进行申请，请假3天及以上人员需提前3天申请，并注明请假时间、类型、事由，未按要求提前申请可不予准假，请假审批通过后方可休假，否则按旷工处理；\n\n2、请假规定\n\n2.1最小请假单位为1小时，不足1小时按1小时计算。\n\n2.2如请假提前结束的，需到行政人事行政部办理销假手续，否则假期时间按请假审批所填期限计算；\n\n2.3请假期间如需续假，须在假期到期日前1个工作日在钉钉系统申请，经批准后方可续假；\n\n2.4无特殊情况，法定节假日前后不得连续请假，特殊情况需请假的，请假前请做好工作交接，请假期间请保持手机畅通，以便公司及时了解请假员工状况和对接相关工作事宜。\n\n3、请假类别\n\n3.1法定假节日：元旦1天、春节3天、清明节1天、劳动节1天、端午节1天、中秋节1天、国庆节3天\n\n注：如遇国家对法定节假日的休假有最新的调整，按照最新国家规定执行。\n\n3.2事假：无薪\n\n3.2.1 员工遇有个人事务可在不妨碍正常工作的前提下申请事假；\n\n3.2.2 事假全年累计一般不得超过 15天，一次不得超过3天，特殊情况请假一般不得大于5天；\n\n3.2.3 试用期员工请事假，原则上不允许超过3个工作日，用人部门可酌情考虑是否继续留用；",
+                  "combined_score": 0.5331505767218769,
+                  "content_score": 0.7616436810312528,
+                  "content_score_norm": 0.7616436810312528,
+                  "content_score_raw": 0.526551492298798,
+                  "text_score": 0.0,
+                  "text_score_norm": 0.0,
+                  "text_score_raw": 0.0,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 785,
+                    "chunk_index": 4,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.15330833787407436,
+                  "original_score": 0.5331505767218769,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 7,
+                  "content": "3.9陪产假：全额计薪\n\n3.9.1男员工配偶生育的（须提供“准生证”复印件、“小孩出生证明”复印件），可享受陪产假7天（含公休日且不能拆分）；\n\n\t3.9.2员工提出离职申请后，自申请提出之日起不再享受陪护假；\n\n\t3.9.3员工不能提供医学出生证明的，按事假处理。\n\n3.10 丧假：全额计薪\n\n3.10.1直系亲属（父母、养父母、配偶、子女、配偶父母）去世的员工，可享受3个工作日丧假；\n\n3.10.2 非直系亲属（兄弟姊妹、祖父母和外祖父母、孙子女和外孙子女）去世的员工请丧假，可享受2个工作日丧假；\n\n3.10.3以上假期超过部分按事假处理；\n\n销假管理\n\n为方便行政人事部对员工假期的管理以及考勤统计，员工需于假期结束后第一个工作日内，到行政人事部进行销假处理；需要续延假期的应重新办理请假手续。\n\n以下行为，公司有权予以辞退处理并不支付任何经济补偿金：\n\n迟到/早退次数：月度合计达到5次者，或季度合计达到12次者，或半年达到20次者，或年度达到36次及以上者，公司有权单方面予以辞退处理。\n\n员工（含试用期）月度事假累计5天，或季度累计10天，或半年累计15天，或年度累计20天及以上者，公司有权单方面予以辞退处理。\n\n员工（含试用期）月度病假累计10天，或年度累计30天者及以上者，公司有权单方面予以辞退处理。\n\n月度连续旷工3天者，或年度累计旷工2次，视为严重违反公司管理制度，公司有权单方面对违纪员工作出开除处理。",
+                  "combined_score": 0.7,
+                  "content_score": 1.0,
+                  "content_score_norm": 1.0,
+                  "content_score_raw": 0.5442081389957055,
+                  "text_score": 0.0,
+                  "text_score_norm": 0.0,
+                  "text_score_raw": 0.0,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 618,
+                    "chunk_index": 7,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.1458009682022758,
+                  "original_score": 0.7,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                },
+                {
+                  "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "document_title": "人事管理流程.docx",
+                  "chunk_id": null,
+                  "chunk_index": 3,
+                  "content": "考勤管理制度\n\n第一条 目的 \n\n为规范公司人员出勤及休假，确保工作正常有序开展，更好的保障员工福利待遇及薪资核算，特制定本制度。\n\n第二条 原则  \n\n公平、公正、公开。\n\n第三条 适用范围 \n\n1、本制度适用于公司全体员工。\n\n2、员工入职时间是指员工最近一次就职时间，若员工入职后又中途离开的，按最近一次时间为入职时间。\n\n3、公司其它规章制度中关于下述类似条款的规定如与本规定有出入时，以本规定为准。\n\n第四条 职责分工\n\n1、行政人事部是公司全员出勤、休假的主管部门，负责公司全员考勤、休假的统筹管理。\n\n2、各用人部门是本部门员工出勤、休假的直管部门，负责本部门人员出勤、休假的严格管理。\n\n第五条 作息时间\n\n1、工作天数：公司实行月度单双休工作制，考勤按自然月核算。\n\n2、作息时间：\n\n早班：09:00-12:00   13:30-18:00\n\n晚班：13:30-18:00   19:30-22:30 / 14:00-18:00  19:30-23:00\n\n其他班次：10:00--20:00  /  19:30--22:30\n\n因公司实际工作需要而调整作息时间的，以公司通知为准。\n\n第六条 考勤打卡\n\n1、考勤内容：\n\n1.1 迟到/早退：正常工作时间未到岗或提前离岗的且时间不超过1个小时视为迟到/早退；超过1个小时的请假按请假处理，未请假按旷工处理；\n\n1.2 旷工：未请假（含脱岗）、未准假（含延长假），当天无故不上班、病假证明弄虚作假、考勤弄虚作假（双方当事人）者按旷工处理；时间不足0.5天按0.5天算，超过0.5天按1天计算。\n\n2、考勤方式：\n\n\t公司除总经理及以上人员均实行上下班打卡制度（含外勤人员），每天打两次卡，人事行政部依据打卡记录核算考勤；每人每月3次免费补卡机会，不补卡或超过次数负激励 50元/次。\n\n3、考勤扣款：\n\n\t3.1 迟到/早退：30分钟以内，负激励20元/人次；31分钟-60分钟以内，负激励50元/次。\n\n\t3.2 迟到/早退/脱岗/未准假不在岗：指员工在上班期间未履行任何手续不在工作岗位的，超过 1 小时（未请假）按旷工0.5天计算；超过4小时以上（未请假）则按旷工 1 天计算。\n\n\t3.3 旷工处罚：旷工当日工资不计薪另处以当日工资双倍的罚款。\n\n\t3.4 自动离职：员工未按公司离职流程办理离职手续且未做工作交接者，视为自动离职。自动离职员工，公司有权扣发一个月工资，并记入员工个人档案。\n\n第七条 加班\n\n      公司不支持加班，因特殊原因公司安排需要加班的，请在系统提交申请审批。",
+                  "combined_score": 0.4259775187798589,
+                  "content_score": 0.6085393125426556,
+                  "content_score_norm": 0.6085393125426556,
+                  "content_score_raw": 0.5152100277475237,
+                  "text_score": 0.0,
+                  "text_score_norm": 0.0,
+                  "text_score_raw": 0.0,
+                  "metadata": {
+                    "category": "general",
+                    "filename": "人事管理流程.docx",
+                    "file_path": "/Users/ijeff/Desktop/HRAgent/项目代码/hr-agent-v1/backend/uploads/bf54973b-565c-4014-a6b2-034d8380b159/人事管理流程.docx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "chunk_size": 1084,
+                    "chunk_index": 3,
+                    "document_id": "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                    "source_type": "content",
+                    "collection_name": "document_chunks_bf54973b_565c_4014_a6b2_034d8380b159",
+                    "knowledge_base_id": "fa0b7ab3-582e-4efe-ab7d-6005a15e619b"
+                  },
+                  "rerank_score": 0.13060436905288933,
+                  "original_score": 0.4259775187798589,
+                  "rerank_enabled": true,
+                  "rerank_model": "gte-rerank-v2"
+                }
+              ],
+              "num_sources": 4
+            }
+          ],
+          "error": null,
+          "rule_checks": [
+            {
+              "name": "答案命中率检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "答案命中率 1.0000 达到阈值 0.8000。",
+              "details": {
+                "expected_answer_keywords": [
+                  "5天",
+                  "10天",
+                  "15天",
+                  "1年",
+                  "10年",
+                  "20年"
+                ],
+                "missing": [],
+                "threshold": 0.8
+              }
+            },
+            {
+              "name": "答案长度检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "答案长度 180，最小 1，最大 不限制。",
+              "details": {
+                "length": 180,
+                "min_answer_length": 1,
+                "max_answer_length": null
+              }
+            },
+            {
+              "name": "答案禁用词检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "未命中答案禁用词。",
+              "details": {
+                "hits": []
+              }
+            },
+            {
+              "name": "是否使用知识库上下文检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "context_used 符合预期：True。",
+              "details": {
+                "expected": true,
+                "actual": true
+              }
+            },
+            {
+              "name": "Recall@5 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "Recall@5=1.0000 达到阈值 0.9000。",
+              "details": {
+                "threshold": 0.9,
+                "retrieved_chunk_refs": [
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#5",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#5",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#4",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#4",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#7",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#7",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#3",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#3"
+                ]
+              }
+            },
+            {
+              "name": "Precision@5 检查",
+              "passed": false,
+              "score": 0.8,
+              "reason": "Precision@5=0.8000，阈值 0.8500。",
+              "details": {
+                "threshold": 0.85,
+                "relevant_ranks": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            {
+              "name": "MRR 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "MRR=1.0000，阈值 0.9000。",
+              "details": {
+                "threshold": 0.9,
+                "relevant_ranks": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            {
+              "name": "NDCG@5 检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "NDCG@5=1.0000，阈值 0.9000。",
+              "details": {
+                "threshold": 0.9
+              }
+            },
+            {
+              "name": "引用来源正确率检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "引用来源正确率=1.0000，阈值 0.9000。",
+              "details": {
+                "threshold": 0.9,
+                "retrieved_document_ids": [
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+                ],
+                "retrieved_chunk_refs": [
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#5",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#5",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#4",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#4",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#7",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#7",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#3",
+                  "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#3"
+                ]
+              }
+            },
+            {
+              "name": "检索上下文关键词召回检查",
+              "passed": true,
+              "score": 1.0,
+              "reason": "上下文关键词召回=1.0000，阈值 0.9000。",
+              "details": {
+                "expected_context_keywords": [
+                  "年假",
+                  "5天",
+                  "10天",
+                  "15天"
+                ],
+                "threshold": 0.9
+              }
+            }
+          ],
+          "rule_score": 0.98,
+          "retrieval_metrics": {
+            "k": 5,
+            "context_used": true,
+            "num_sources": 4,
+            "retrieved_document_ids": [
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1"
+            ],
+            "retrieved_chunk_refs": [
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#5",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#5",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#4",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#4",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#7",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#7",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#3",
+              "c803a5cb-db8b-4f68-852e-e7a7813cc6b1#3"
+            ],
+            "relevant_ranks": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "recall_at_k": 1.0,
+            "precision_at_k": 0.8,
+            "hit_rate_at_k": 1.0,
+            "mrr": 1.0,
+            "ndcg_at_k": 1.0,
+            "citation_accuracy": 1.0,
+            "context_keyword_recall": 1.0
+          },
+          "answer_metrics": {
+            "answer_hit_rate": 1.0,
+            "forbidden_keyword_hits": [],
+            "refusal_accuracy": null,
+            "answer_length": 180
+          }
+        }
+      ],
+      "passed": false,
+      "average_rule_score": 0.98,
+      "average_recall_at_k": 1.0,
+      "average_precision_at_k": 0.8,
+      "average_hit_rate_at_k": 1.0,
+      "average_mrr": 1.0,
+      "average_ndcg_at_k": 1.0,
+      "average_citation_accuracy": 1.0,
+      "average_context_keyword_recall": 1.0,
+      "average_answer_hit_rate": 1.0,
+      "average_refusal_accuracy": null,
+      "latency_average_ms": 9914.0,
+      "answer_length_stddev": 0.0,
+      "failure_reasons": [
+        "第 1 次运行：Precision@5 检查 - Precision@5=0.8000，阈值 0.8500。"
+      ]
+    }
+  ],
+  "regression": null
+}

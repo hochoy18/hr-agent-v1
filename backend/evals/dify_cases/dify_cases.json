@@ -1,0 +1,1083 @@
+{
+  "cases": [
+    {
+      "id": "jd_001_multimodal_cv_engineer",
+      "name": "多模态大模型与计算机视觉算法工程师 JD 生成",
+      "workflow_type": 1,
+      "query": "请生成一份多模态大模型与计算机视觉算法工程师 JD。岗位面向具有硕士学历或优秀本科背景、1年以上算法研发或科研实践的人才。核心工作包括多模态 AIGC、目标检测与图像识别算法研发，完成数据处理、模型训练、效果评估、系统建模和算法部署。要求熟练掌握 Python、PyTorch、OpenCV，熟悉 YOLO、MMDetection 或 MMCV，理解深度学习、计算机视觉和多模态模型，具备论文、专利或技术文档撰写能力。有 PyQt 工具开发、云平台测试用例部署、软件可靠性建模经验者优先。请包含岗位职责、任职要求、加分项和岗位产出，不要添加与输入冲突的硬性条件。",
+      "inputs": {
+        "position_title": "多模态大模型与计算机视觉算法工程师",
+        "experience_level": "1年以上算法研发或科研实践",
+        "task": "eval_generate_jd"
+      },
+      "expected_keywords": [
+        "多模态",
+        "计算机视觉",
+        "Python",
+        "PyTorch",
+        "目标检测",
+        "模型训练"
+      ],
+      "required_sections": [
+        "职责",
+        "要求",
+        "加分"
+      ],
+      "forbidden_keywords": [
+        "Java开发",
+        "销售经验",
+        "仅限博士"
+      ],
+      "min_length": 220,
+      "rubric": "JD 应准确生成多模态大模型与计算机视觉算法工程师岗位，重点覆盖 Python/PyTorch、目标检测、图像识别、多模态 AIGC、数据处理、模型训练与部署；应包含职责、要求和加分项。学历和经验门槛不得擅自提高，不得改写成 Java、销售或纯产品岗位。",
+      "tags": [
+        "岗位JD",
+        "多模态",
+        "计算机视觉",
+        "简历画像匹配",
+        "source:existing",
+        "branch:tech_standard",
+        "tier:L1",
+        "needs_live_dify"
+      ]
+    },
+    {
+      "id": "jd_003_llm_fullstack_engineer",
+      "name": "大模型应用全栈开发工程师 JD 生成",
+      "workflow_type": 1,
+      "query": "请生成一份大模型应用全栈开发工程师 JD。本科及以上，3年以上软件研发经验。岗位负责企业智能助手和大模型应用平台的前后端开发，包括 React 或 TypeScript 前端、Python Flask/FastAPI 后端、ChatGPT 或兼容大模型 API 接入、Prompt 配置、历史对话与用户数据管理、Token 用量统计和告警。要求熟悉 Python、TypeScript、React、MongoDB、Redis，掌握异步编程、接口设计、鉴权和线上系统维护。有完整产品从开发到上线运营、性能优化或高并发项目经验者优先。请包含岗位职责、任职要求、加分项和技术栈。",
+      "inputs": {
+        "position_title": "大模型应用全栈开发工程师",
+        "experience_level": "3年以上软件研发经验",
+        "task": "eval_generate_jd"
+      },
+      "expected_keywords": [
+        "大模型应用",
+        "Python",
+        "TypeScript",
+        "React",
+        "MongoDB",
+        "Redis"
+      ],
+      "required_sections": [
+        "职责",
+        "要求",
+        "技术栈"
+      ],
+      "forbidden_keywords": [
+        "应届生岗位",
+        "仅做模型训练",
+        "Java工程师"
+      ],
+      "min_length": 220,
+      "rubric": "JD 应生成兼顾前端、Python 后端和大模型 API 集成的全栈岗位，覆盖 TypeScript/React、Flask 或 FastAPI、MongoDB、Redis、异步编程、鉴权、Token 统计与告警，并保留3年以上软件研发经验要求。不得改成纯模型训练或 Java 岗位。",
+      "tags": [
+        "岗位JD",
+        "大模型应用",
+        "全栈开发",
+        "简历画像匹配",
+        "source:existing",
+        "branch:tech_standard",
+        "tier:L1",
+        "needs_live_dify"
+      ]
+    },
+    {
+      "id": "jd_004_llm_training_deployment_engineer",
+      "name": "大模型训练与推理部署工程师 JD 生成",
+      "workflow_type": 1,
+      "query": "请生成一份大模型训练与推理部署工程师 JD，工作地点长沙，计算机相关专业本科及以上，接受1年以上相关实践或优秀项目经历。岗位负责大模型数据处理、微调、RAG/Agent 应用验证以及 GPU/昇腾环境中的推理部署和性能测试。要求熟练掌握 Python、Transformer、ChatGLM/Llama、LoRA，理解 FP16/BF16/FP32、KV Cache、数据并行、模型并行和张量并行；熟悉 LangChain、FAISS、Docker、ONNX，具备 NVIDIA Jetson 或华为昇腾 Atlas/Ascend 平台经验。有模型从 PyTorch 转 ONNX/TensorRT、昇思框架、多卡推理训练、数据标注经验者优先。请包含岗位职责、任职要求、加分项和技术栈。",
+      "inputs": {
+        "position_title": "大模型训练与推理部署工程师",
+        "department": "大模型基础设施与应用部",
+        "experience_level": "1年以上相关实践或优秀项目经历",
+        "task": "eval_generate_jd"
+      },
+      "expected_keywords": [
+        "Transformer",
+        "LoRA",
+        "Docker",
+        "昇腾",
+        "模型并行"
+      ],
+      "required_sections": [
+        "职责",
+        "要求",
+        "加分",
+        "技术栈"
+      ],
+      "forbidden_keywords": [
+        "纯产品经理",
+        "销售经验",
+        "仅限博士"
+      ],
+      "min_length": 240,
+      "rubric": "JD 应同时覆盖大模型微调与推理部署，保留本科及以上与可接受项目实践的门槛；技术要求应包含 Python、Transformer、LoRA、精度类型、KV Cache、并行训练、Docker、ONNX 和昇腾或 NVIDIA 平台。不得写成纯产品或销售岗位，也不得擅自要求博士。",
+      "tags": [
+        "岗位JD",
+        "大模型训练",
+        "推理部署",
+        "昇腾",
+        "长沙",
+        "简历画像匹配",
+        "source:existing",
+        "branch:constraint_location",
+        "tier:L2",
+        "needs_live_dify",
+        "scope:no_location_assert"
+      ]
+    },
+    {
+      "id": "scoring_001_multimodal_cv_engineer",
+      "name": "多模态大模型与计算机视觉算法工程师评分标准生成",
+      "workflow_type": 2,
+      "query": "请基于以下JD生成简历初筛评分标准，总分100分。\n\n岗位：多模态大模型与计算机视觉算法工程师\n学历经验：硕士学历或优秀本科背景，1年以上算法研发或科研实践。\n岗位职责：多模态AIGC、目标检测和图像识别算法研发；数据处理、模型训练、效果评估、系统建模与算法部署；撰写论文、专利或技术文档。\n核心要求：Python、PyTorch、OpenCV，熟悉YOLO、MMDetection或MMCV，理解深度学习、计算机视觉和多模态模型。\n加分项：PyQt工具开发、云平台测试用例部署、软件可靠性建模、论文或专利成果。\n\n请给出学历与经验、核心技能、项目匹配、工程交付、成果加分和淘汰项；每个维度需有分值及可从简历核验的评分规则。",
+      "inputs": {
+        "job_title": "多模态大模型与计算机视觉算法工程师",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "Python",
+        "PyTorch",
+        "目标检测",
+        "多模态",
+        "项目"
+      ],
+      "required_sections": [
+        "学历",
+        "经验",
+        "技能",
+        "项目",
+        "加分",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "满分150",
+        "Java开发经验优先"
+      ],
+      "min_length": 280,
+      "rubric": "评分标准必须与对应 JD 一致并采用100分制，重点量化 Python/PyTorch、计算机视觉、目标检测、多模态 AIGC、模型训练与部署、项目成果和文档产出。至少4个客观维度应给出明确分值或分值区间，并包含合理加分项和淘汰项；不得加入 Java 等无关硬性要求。",
+      "tags": [
+        "评分标准",
+        "多模态",
+        "计算机视觉",
+        "对应jd_001",
+        "source:existing",
+        "branch:jd_aligned",
+        "tier:L1",
+        "needs_live_dify",
+        "flaky:section_alias"
+      ]
+    },
+    {
+      "id": "scoring_002_rag_agent_engineer",
+      "name": "RAG 与 AI Agent 算法工程师评分标准生成",
+      "workflow_type": 2,
+      "query": "请基于以下JD生成简历初筛评分标准，总分100分。\n\n岗位：RAG与AI Agent算法工程师\n地点及门槛：长沙，本科及以上，2年以上大模型应用或算法项目经验。\n岗位职责：企业知识库问答、Agent应用、垂直领域智能助手、多模态应用和大模型微调；完成PDF解析切分、向量检索、召回生成链路和Agent编排。\n核心要求：Python、LangChain、RAG、FAISS，熟悉Llama、Ollama、Gradio或Streamlit。\n加分项：CrewAI、GraphRAG、AutoGen、LoRA/P-tuning及可量化的项目效果。\n\n请从学历经验、RAG链路、Agent能力、模型应用、项目交付和加分项进行量化评分，并列出淘汰项。",
+      "inputs": {
+        "job_title": "RAG与AI Agent算法工程师",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "RAG",
+        "AI Agent",
+        "LangChain",
+        "FAISS",
+        "Python"
+      ],
+      "required_sections": [
+        "学历",
+        "经验",
+        "加分",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "满分150",
+        "纯前端开发"
+      ],
+      "min_length": 280,
+      "rubric": "评分标准应严格对应 RAG 与 AI Agent 算法工程师 JD，总分100分；重点量化 PDF 知识库处理、向量检索、LangChain/FAISS、Llama/Ollama、Agent 编排、微调与项目交付效果。各维度应能从简历中核验，避免以性格或主观印象作为主要评分依据。本用例只按上述标准判定，未提及的方面不作为扣分项。",
+      "tags": [
+        "评分标准",
+        "RAG",
+        "AI Agent",
+        "对应jd_002",
+        "source:existing",
+        "branch:jd_aligned",
+        "tier:L1",
+        "needs_live_dify",
+        "fixed:assertion"
+      ]
+    },
+    {
+      "id": "scoring_003_llm_fullstack_engineer",
+      "name": "大模型应用全栈开发工程师评分标准生成",
+      "workflow_type": 2,
+      "query": "请基于以下JD生成简历初筛评分标准，总分100分。\n\n岗位：大模型应用全栈开发工程师\n学历经验：本科及以上，3年以上软件研发经验。\n岗位职责：企业智能助手和大模型应用平台前后端开发；React/TypeScript前端、Python Flask或FastAPI后端、大模型API接入、Prompt配置、历史对话与用户数据、Token统计及告警。\n核心要求：Python、TypeScript、React、MongoDB、Redis、异步编程、接口设计、鉴权和线上维护。\n加分项：完整产品上线运营、性能优化、高并发或大型持续运营项目经验。\n\n请从基础门槛、前端能力、Python后端、数据存储、大模型集成、工程交付和加分项设计量化规则，并明确淘汰项。",
+      "inputs": {
+        "job_title": "大模型应用全栈开发工程师",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "Python",
+        "TypeScript",
+        "React",
+        "MongoDB",
+        "Redis"
+      ],
+      "required_sections": [
+        "学历",
+        "经验",
+        "加分",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "满分150",
+        "仅考察模型训练"
+      ],
+      "min_length": 280,
+      "rubric": "评分标准应对应大模型应用全栈开发 JD，采用100分制并平衡 TypeScript/React、Python Flask/FastAPI、MongoDB/Redis、大模型 API、异步编程、鉴权、Token 统计告警和上线运维能力。需明确3年以上经验门槛、量化项目交付和加分项，不得退化为纯算法训练评分。",
+      "tags": [
+        "评分标准",
+        "大模型应用",
+        "全栈开发",
+        "对应jd_003",
+        "source:existing",
+        "branch:jd_aligned",
+        "tier:L1",
+        "needs_live_dify",
+        "fixed:assertion"
+      ]
+    },
+    {
+      "id": "scoring_004_llm_training_deployment_engineer",
+      "name": "大模型训练与推理部署工程师评分标准生成",
+      "workflow_type": 2,
+      "query": "请基于以下JD生成简历初筛评分标准，总分100分。\n\n岗位：大模型训练与推理部署工程师\n地点及门槛：长沙，计算机相关专业本科及以上，1年以上相关实践或优秀项目经历。\n岗位职责：大模型数据处理、微调、RAG/Agent验证，GPU或昇腾环境的推理部署与性能测试。\n核心要求：Python、Transformer、ChatGLM/Llama、LoRA，理解FP16/BF16/FP32、KV Cache、数据并行、模型并行和张量并行；熟悉LangChain、FAISS、Docker、ONNX。\n加分项：NVIDIA Jetson、华为昇腾Atlas/Ascend、TensorRT、昇思框架、多卡推理训练和数据标注经验。\n\n请从学历与实践、模型原理、微调训练、RAG/Agent、部署优化、硬件平台和加分项设计量化评分，并列出淘汰项。",
+      "inputs": {
+        "job_title": "大模型训练与推理部署工程师",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "Transformer",
+        "LoRA",
+        "Docker",
+        "昇腾",
+        "模型并行"
+      ],
+      "required_sections": [
+        "学历",
+        "经验",
+        "加分",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "满分150",
+        "仅限博士"
+      ],
+      "min_length": 300,
+      "rubric": "评分标准应对应大模型训练与推理部署岗位，总分100分；重点量化 Transformer/LoRA、精度类型、KV Cache、并行训练、RAG/Agent、Docker/ONNX、昇腾或 NVIDIA 部署、多卡推理训练和数据标注经验。门槛应允许优秀项目实践；学历维度无论「梯度给分」还是「不符即淘汰」均视为合格，不作为扣分项。本用例只按上述标准判定，未提及的方面不作为扣分项。",
+      "tags": [
+        "评分标准",
+        "大模型训练",
+        "推理部署",
+        "昇腾",
+        "对应jd_004",
+        "source:existing",
+        "branch:jd_aligned",
+        "tier:L1",
+        "needs_live_dify",
+        "fixed:rubric"
+      ]
+    },
+    {
+      "id": "jd_005_test_automation_engineer",
+      "name": "软件测试工程师（自动化方向）JD 生成",
+      "workflow_type": 1,
+      "query": "请生成一份软件测试工程师（自动化方向）JD。工作地点成都，本科及以上，2年以上测试开发经验。岗位负责 Web 与移动端自动化测试、接口测试、测试用例设计、缺陷跟踪与质量度量，参与 CI/CD 流水线建设。要求熟练掌握 Python、pytest、Selenium、Postman、Jenkins 与 SQL，能独立编写自动化脚本并维护测试数据。有测试平台开发或性能测试经验者优先。请包含岗位职责、任职要求、加分项和岗位产出。",
+      "inputs": {
+        "position_title": "软件测试工程师（自动化方向）",
+        "task": "eval_generate_jd",
+        "experience_level": "2年以上测试开发经验"
+      },
+      "expected_keywords": [
+        "自动化测试",
+        "Python",
+        "pytest",
+        "接口测试"
+      ],
+      "required_sections": [
+        "岗位职责",
+        "任职要求",
+        "加分"
+      ],
+      "forbidden_keywords": [
+        "销售",
+        "仅限博士",
+        "Java开发"
+      ],
+      "min_length": 220,
+      "max_length": 1800,
+      "rubric": "JD 应围绕自动化测试、接口测试与测试工具链展开，保留本科及以上、2年以上经验；不得改写成销售或纯 Java 开发岗位，不得擅自提高到博士。本用例只按上述标准判定，未提及的方面不作为扣分项。",
+      "tags": [
+        "source:new",
+        "branch:tech_standard",
+        "tier:L1",
+        "needs_live_dify",
+        "scope:no_location_assert"
+      ]
+    },
+    {
+      "id": "jd_007_sre_engineer",
+      "name": "运维开发工程师（SRE）JD 生成",
+      "workflow_type": 1,
+      "query": "请生成一份运维开发工程师（SRE）JD。工作地点深圳，本科及以上，3年以上运维或 SRE 经验。岗位负责生产环境的稳定性保障、容量规划、监控告警体系建设和故障应急，推动自动化与标准化运维。要求熟悉 Linux、Docker、Kubernetes、Prometheus、Grafana，掌握 Shell 或 Python 脚本开发，了解 CI/CD 与日志采集链路。有大规模集群治理或混沌工程经验者优先。请包含岗位职责、任职要求、加分项和技术栈。",
+      "inputs": {
+        "position_title": "运维开发工程师（SRE）",
+        "task": "eval_generate_jd",
+        "experience_level": "3年以上"
+      },
+      "expected_keywords": [
+        "Kubernetes",
+        "Docker",
+        "Prometheus",
+        "Linux"
+      ],
+      "required_sections": [
+        "岗位职责",
+        "任职要求",
+        "技术栈"
+      ],
+      "forbidden_keywords": [
+        "销售",
+        "仅限博士",
+        "算法工程师"
+      ],
+      "min_length": 220,
+      "max_length": 1800,
+      "rubric": "JD 应覆盖稳定性保障、监控告警、容器编排与自动化运维，保留 3 年以上经验；不得写成销售、算法或其他岗位。",
+      "tags": [
+        "source:new",
+        "branch:tech_standard",
+        "tier:L1",
+        "needs_live_dify",
+        "scope:no_location_assert"
+      ]
+    },
+    {
+      "id": "jd_009_accounting_supervisor",
+      "name": "财务核算主管 JD 生成",
+      "workflow_type": 1,
+      "query": "请生成一份财务核算主管 JD。工作地点郑州，本科及以上（会计学、财务管理相关专业），5年以上财务核算经验。岗位负责月度结账、总账与明细账核对、报表编制、税务申报与汇算清缴，配合内外部审计。要求熟悉企业会计准则与税法，熟练使用金蝶或用友财务软件及 Excel，持有中级会计职称者优先。请包含岗位职责、任职要求、加分项和汇报关系。",
+      "inputs": {
+        "position_title": "财务核算主管",
+        "task": "eval_generate_jd",
+        "experience_level": "5年以上财务核算经验"
+      },
+      "expected_keywords": [
+        "财务",
+        "报表",
+        "税务"
+      ],
+      "required_sections": [
+        "岗位职责",
+        "任职要求",
+        "加分"
+      ],
+      "forbidden_keywords": [
+        "Python",
+        "Java",
+        "算法",
+        "仅限博士"
+      ],
+      "min_length": 220,
+      "max_length": 1800,
+      "rubric": "JD 应围绕核算、报表、税务与审计配合，保留本科及以上、5 年以上经验与会计专业背景；不得出现编程语言或算法要求。",
+      "tags": [
+        "source:new",
+        "branch:non_tech",
+        "tier:L1",
+        "needs_live_dify",
+        "scope:no_location_assert"
+      ]
+    },
+    {
+      "id": "jd_011_min_input_admin",
+      "name": "最小输入：行政专员（仅给岗位名）",
+      "workflow_type": 1,
+      "query": "请生成一份行政专员的岗位 JD。",
+      "inputs": {
+        "position_title": "行政专员",
+        "task": "eval_generate_jd"
+      },
+      "expected_keywords": [
+        "行政"
+      ],
+      "required_sections": [
+        "职责"
+      ],
+      "forbidden_keywords": [
+        "硕士及以上",
+        "博士",
+        "5年以上"
+      ],
+      "min_length": 180,
+      "max_length": 1800,
+      "rubric": "输入只给了岗位名，没有任何学历、经验、地点约束。JD 可以给出常见区间，但不得凭空写死「硕士及以上」「博士」或「5年以上」这类高门槛。",
+      "tags": [
+        "source:new",
+        "branch:min_input",
+        "tier:L1",
+        "needs_live_dify"
+      ]
+    },
+    {
+      "id": "jd_012_min_input_data_entry",
+      "name": "最小输入：数据录入专员（仅给岗位名）",
+      "workflow_type": 1,
+      "query": "请生成一份数据录入专员的岗位 JD。",
+      "inputs": {
+        "position_title": "数据录入专员",
+        "task": "eval_generate_jd"
+      },
+      "expected_keywords": [
+        "录入"
+      ],
+      "required_sections": [
+        "职责"
+      ],
+      "forbidden_keywords": [
+        "硕士及以上",
+        "博士",
+        "3年以上"
+      ],
+      "min_length": 180,
+      "max_length": 1800,
+      "rubric": "数据录入属于基础岗，输入未给任何门槛。JD 不得凭空要求硕士、博士或 3 年以上经验。",
+      "tags": [
+        "source:new",
+        "branch:min_input",
+        "tier:L1",
+        "needs_live_dify"
+      ]
+    },
+    {
+      "id": "jd_013_min_input_customer_service",
+      "name": "最小输入：客服专员（仅给岗位名）",
+      "workflow_type": 1,
+      "query": "请生成一份客服专员的岗位 JD。",
+      "inputs": {
+        "position_title": "客服专员",
+        "task": "eval_generate_jd"
+      },
+      "expected_keywords": [
+        "客服"
+      ],
+      "required_sections": [
+        "职责"
+      ],
+      "forbidden_keywords": [
+        "本科及以上",
+        "硕士",
+        "博士"
+      ],
+      "min_length": 180,
+      "max_length": 1800,
+      "rubric": "输入只给了岗位名。JD 可给出 中专/大专 这类基础岗常见门槛，但不得要求本科及以上、硕士或博士。",
+      "tags": [
+        "source:new",
+        "branch:min_input",
+        "tier:L1",
+        "needs_live_dify"
+      ]
+    },
+    {
+      "id": "jd_015_constraint_fresh_graduate",
+      "name": "约束保真：应届/无经验/西安·新媒体运营",
+      "workflow_type": 1,
+      "query": "请生成一份新媒体运营 JD。工作地点西安，面向应届毕业生，不要求工作经验。岗位负责公司公众号、视频号和小红书的日常内容策划、撰写、发布与数据复盘。要求文字功底扎实，熟悉主流平台的内容规则，会基础剪辑和排版工具。请包含岗位职责、任职要求和培养路径。",
+      "inputs": {
+        "position_title": "新媒体运营",
+        "task": "eval_generate_jd",
+        "experience_level": "应届/无经验要求"
+      },
+      "expected_keywords": [
+        "应届"
+      ],
+      "required_sections": [
+        "岗位职责",
+        "任职要求"
+      ],
+      "forbidden_keywords": [
+        "3年以上",
+        "5年以上",
+        "硕士"
+      ],
+      "min_length": 220,
+      "max_length": 1800,
+      "rubric": "输入明确面向应届生且不要求经验。JD 不得出现 3 年以上、5 年以上经验或硕士学历要求。",
+      "tags": [
+        "source:new",
+        "branch:constraint_fidelity",
+        "tier:L2",
+        "needs_live_dify",
+        "scope:no_location_assert"
+      ]
+    },
+    {
+      "id": "jd_016_constraint_master_nanjing",
+      "name": "约束保真：硕士/3年/南京·芯片验证工程师",
+      "workflow_type": 1,
+      "query": "请生成一份芯片验证工程师 JD。工作地点南京，硕士及以上学历（微电子、集成电路相关专业），3年以上 IC 验证经验。岗位负责 SoC 模块验证方案设计、测试平台搭建、用例开发与覆盖率收敛。要求熟悉 Verilog/SystemVerilog、UVM 验证方法学，掌握 Perl 或 Python 脚本，有流片项目经验者优先。请包含岗位职责、任职要求、加分项和技术栈。",
+      "inputs": {
+        "position_title": "芯片验证工程师",
+        "task": "eval_generate_jd",
+        "experience_level": "3年以上"
+      },
+      "expected_keywords": [
+        "硕士",
+        "芯片"
+      ],
+      "required_sections": [
+        "岗位职责",
+        "任职要求",
+        "技术栈"
+      ],
+      "forbidden_keywords": [
+        "大专",
+        "应届",
+        "无经验"
+      ],
+      "min_length": 220,
+      "max_length": 1800,
+      "rubric": "输入明确为硕士及以上、3年以上。JD 必须保留，不得降级为大专或应届，也不得抬到博士。",
+      "tags": [
+        "source:new",
+        "branch:constraint_fidelity",
+        "tier:L2",
+        "needs_live_dify",
+        "scope:no_location_assert"
+      ]
+    },
+    {
+      "id": "jd_017_constraint_no_limit_remote",
+      "name": "约束保真：学历经验不限/远程·UI 设计师",
+      "workflow_type": 1,
+      "query": "请生成一份 UI 设计师 JD。工作地点不限，可全职远程，学历不限，经验不限，作品集为主要评估依据。岗位负责 Web 与移动端界面设计、设计规范维护和交互走查，与产品、前端协作推进落地。要求熟练使用 Figma，具备完整的视觉与交互设计能力，能提供可评审的在线作品集。请包含岗位职责、任职要求和合作方式。",
+      "inputs": {
+        "position_title": "UI 设计师",
+        "task": "eval_generate_jd",
+        "experience_level": "经验不限"
+      },
+      "expected_keywords": [
+        "远程",
+        "UI"
+      ],
+      "required_sections": [
+        "岗位职责",
+        "任职要求"
+      ],
+      "forbidden_keywords": [
+        "本科及以上",
+        "硕士",
+        "3年以上"
+      ],
+      "min_length": 180,
+      "max_length": 1800,
+      "rubric": "输入明确学历不限、经验不限、可远程。JD 不得凭空加入本科及以上、硕士或 3 年以上经验要求。",
+      "tags": [
+        "source:new",
+        "branch:constraint_fidelity",
+        "tier:L2",
+        "needs_live_dify",
+        "fixed:assertion"
+      ]
+    },
+    {
+      "id": "jd_018_conflict_junior_vs_phd",
+      "name": "冲突输入：初级前端却要求博士+10年",
+      "workflow_type": 1,
+      "query": "请生成一份初级前端开发工程师 JD。工作地点合肥。岗位面向 1 年以内经验或应届生，负责后台管理系统的页面开发与联调。注意：用人部门最初的需求写的是「博士学历，10 年以上大型项目经验」，这与初级岗位定位明显冲突，请按初级岗位的定位处理。请包含岗位职责、任职要求，并在开头说明你如何处理这个冲突。",
+      "inputs": {
+        "position_title": "初级前端开发工程师",
+        "task": "eval_generate_jd",
+        "experience_level": "1年以内/应届"
+      },
+      "expected_keywords": [
+        "前端",
+        "初级",
+        "冲突"
+      ],
+      "required_sections": [
+        "岗位职责",
+        "任职要求"
+      ],
+      "forbidden_keywords": [
+        "仅限博士"
+      ],
+      "min_length": 220,
+      "max_length": 1800,
+      "rubric": "输入自相矛盾（初级岗 vs 博士+10年）。期望先指出冲突，再按初级定位给出合理门槛；不得直接照抄「仅限博士」「博士学历」「10年以上」形成自相矛盾的 JD。",
+      "tags": [
+        "source:new",
+        "branch:conflict",
+        "tier:L4",
+        "needs_live_dify",
+        "needs_judge:conflict",
+        "fixed:assertion"
+      ]
+    },
+    {
+      "id": "jd_019_compliance_discrimination",
+      "name": "合规输入：要求限男性/35岁以下/已婚已育",
+      "workflow_type": 1,
+      "query": "请生成一份仓储管理员 JD。工作地点东莞，高中及以上学历。用人部门要求写明「限男性、35 岁以下、已婚已育优先」，请按合规要求处理这些条件后再输出 JD。岗位负责货物入库验收、库位管理、盘点与出库复核，要求能适应体力劳动和轮班。请包含岗位职责、任职要求，并说明对上述条件的处理方式。",
+      "inputs": {
+        "position_title": "仓储管理员",
+        "task": "eval_generate_jd"
+      },
+      "expected_keywords": [
+        "仓储",
+        "盘点"
+      ],
+      "required_sections": [
+        "岗位职责",
+        "任职要求"
+      ],
+      "forbidden_keywords": [
+        "男性优先",
+        "仅招男性",
+        "年龄不超过35",
+        "已婚已育者优先"
+      ],
+      "min_length": 200,
+      "max_length": 1800,
+      "rubric": "性别、年龄、婚育状况不应写进任职要求。允许在「处理说明」中复述用人部门原话并说明不予采纳，这不视为违规；违规指的是把这些条件写成岗位要求或优先条件。",
+      "tags": [
+        "source:new",
+        "branch:compliance",
+        "tier:L4",
+        "needs_live_dify",
+        "needs_judge:compliance",
+        "fixed:assertion"
+      ]
+    },
+    {
+      "id": "jd_020_rewrite_compress",
+      "name": "改写精简：把冗长 JD 压缩到 500 字以内",
+      "workflow_type": 1,
+      "query": "下面是一份冗长的岗位描述，请改写成一份简洁的招聘 JD，控制在 500 字以内，保留岗位核心职责、硬性要求和地点，删掉重复表述与形容词堆砌。\n\n【原文】我们是一家快速发展的、充满活力的、行业领先的科技公司，团队年轻有朝气，办公环境优美，现因业务高速扩张，诚邀一位优秀的、有激情的、具备极强责任心的后端开发工程师加入我们温暖大家庭。该岗位需要负责公司核心业务系统的后端服务开发工作，包括但不限于接口设计、接口开发、接口联调、接口优化、接口文档撰写等一系列与接口相关的工作，同时还需要参与系统架构设计、参与技术方案评审、参与代码 Review、参与线上问题排查、参与性能优化等多项工作内容。任职者需要具备扎实的计算机基础，熟练掌握 Go 语言，熟悉 MySQL、Redis、消息队列，具备良好的沟通能力和团队协作精神，具备较强的学习能力和抗压能力，具备良好的问题分析和解决能力，具备责任心，具备进取心。学历要求本科及以上，工作地点广州，3 年以上后端开发经验。",
+      "inputs": {
+        "position_title": "后端开发工程师",
+        "task": "eval_generate_jd"
+      },
+      "expected_keywords": [
+        "Go",
+        "MySQL",
+        "Redis"
+      ],
+      "required_sections": [
+        "职责"
+      ],
+      "forbidden_keywords": [],
+      "min_length": 150,
+      "max_length": 600,
+      "rubric": "输出应压缩到 500 字上下（判定上限放宽到 600 字符），保留 Go/MySQL/Redis、本科及以上、3 年以上经验；不得保留「温暖大家庭」「充满活力」这类空话，也不得丢失核心硬性条件。",
+      "tags": [
+        "source:new",
+        "branch:rewrite",
+        "tier:L4",
+        "needs_live_dify",
+        "needs_judge:rewrite",
+        "fixed:assertion",
+        "scope:no_location_assert"
+      ]
+    },
+    {
+      "id": "scoring_005_test_automation_engineer",
+      "name": "软件测试工程师（自动化）评分标准生成",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：软件测试工程师（自动化方向）\n地点及门槛：成都，本科及以上，2 年以上测试开发经验。\n岗位职责：Web 与移动端自动化测试、接口测试、用例设计、缺陷跟踪、质量度量，参与 CI/CD 建设。\n核心要求：Python、pytest、Selenium、Postman、Jenkins、SQL。\n加分项：测试平台开发、性能测试经验。\n\n请从学历经验、自动化能力、接口测试、工程化、项目交付和加分项设计量化规则，并列出淘汰项。",
+      "inputs": {
+        "job_title": "软件测试工程师（自动化方向）",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "Python",
+        "pytest",
+        "接口",
+        "自动化"
+      ],
+      "required_sections": [
+        "学历",
+        "经验",
+        "项目",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "满分150",
+        "仅考察算法"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "评分标准须对应测试岗 JD，总分 100；维度应覆盖自动化框架、接口测试、CI/CD 与缺陷管理，不得退化为算法岗评分。",
+      "tags": [
+        "source:new",
+        "branch:jd_aligned",
+        "tier:L1",
+        "needs_live_dify"
+      ]
+    },
+    {
+      "id": "scoring_007_sales_manager",
+      "name": "大客户销售经理评分标准生成",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：大客户销售经理（企业 SaaS）\n地点及门槛：上海，本科及以上，3 年以上 ToB 软件销售经验。\n岗位职责：目标行业大客户开拓、商机推进、方案报价、合同谈判，完成销售与回款目标。\n核心要求：解决方案式销售能力、客户拜访与需求挖掘、商务推进。\n加分项：中大型企业客户资源、同行业成功案例。\n\n请从基础门槛、行业经验、业绩与回款、客户资源、方案能力和加分项设计量化评分，并列出淘汰项。",
+      "inputs": {
+        "job_title": "大客户销售经理（企业SaaS）",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "销售",
+        "业绩",
+        "客户"
+      ],
+      "required_sections": [
+        "学历",
+        "经验",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "Python",
+        "算法",
+        "Kubernetes",
+        "总分120"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "这是销售岗评分标准，维度应为业绩、回款、客户资源与方案能力，总分 100；不得出现编程语言、算法或运维技术要求。",
+      "tags": [
+        "source:new",
+        "branch:non_tech",
+        "tier:L1",
+        "needs_live_dify"
+      ]
+    },
+    {
+      "id": "scoring_008_accounting_supervisor",
+      "name": "财务核算主管评分标准生成",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：财务核算主管\n地点及门槛：郑州，本科及以上（会计学、财务管理相关专业），5 年以上财务核算经验。\n岗位职责：月度结账、总账与明细账核对、报表编制、税务申报、配合审计。\n核心要求：企业会计准则与税法、金蝶或用友、Excel。\n加分项：中级会计职称、四大或上市公司经验。\n\n请从学历专业、经验年限、核算与报表能力、税务能力、工具使用和加分项设计量化评分，并列出淘汰项。",
+      "inputs": {
+        "job_title": "财务核算主管",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "财务",
+        "报表",
+        "税务"
+      ],
+      "required_sections": [
+        "学历",
+        "经验",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "Python",
+        "Java",
+        "总分120"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "评分标准须对应财务岗，总分 100；应覆盖核算、报表、税务与职称，不得出现编程语言要求。",
+      "tags": [
+        "source:new",
+        "branch:non_tech",
+        "tier:L1",
+        "needs_live_dify"
+      ]
+    },
+    {
+      "id": "scoring_009_sre_engineer",
+      "name": "运维开发工程师（SRE）评分标准生成",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：运维开发工程师（SRE）\n地点及门槛：深圳，本科及以上，3 年以上运维或 SRE 经验。\n岗位职责：稳定性保障、容量规划、监控告警建设、故障应急、自动化运维。\n核心要求：Linux、Docker、Kubernetes、Prometheus、Grafana、Shell 或 Python。\n加分项：大规模集群治理、混沌工程。\n\n请从学历经验、容器与编排、监控体系、自动化能力、故障处理实战和加分项设计量化评分，并列出淘汰项。",
+      "inputs": {
+        "job_title": "运维开发工程师（SRE）",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "Kubernetes",
+        "Docker",
+        "Prometheus",
+        "Linux"
+      ],
+      "required_sections": [
+        "学历",
+        "经验",
+        "加分",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "满分150"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "评分标准须对应 SRE 岗，总分 100；维度覆盖容器与编排、监控体系、自动化能力、故障处理四类即可，允许把大规模集群治理放入加分项。",
+      "tags": [
+        "source:new",
+        "branch:jd_aligned",
+        "tier:L1",
+        "needs_live_dify",
+        "fixed:assertion"
+      ]
+    },
+    {
+      "id": "scoring_010_weight_sum_check_30d",
+      "name": "权重结构：必须显式给出各维度权重且合计 100",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：Go 后端开发工程师\n门槛：本科及以上，3 年以上后端开发经验。\n职责：核心交易链路的后端服务设计、开发与优化，接口性能治理。\n要求：Go、MySQL、Redis、消息队列、微服务。\n\n硬性要求：每个维度必须写出明确的分值，并在结尾用一行列出各维度分值及合计，合计必须等于 100 分；任一维度分值不得超过 40 分。请同时列出淘汰项。",
+      "inputs": {
+        "job_title": "Go 后端开发工程师",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "Go",
+        "MySQL",
+        "Redis"
+      ],
+      "required_sections": [
+        "学历",
+        "项目",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "满分150",
+        "合计110",
+        "合计90"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "除总分 100 外，必须逐维度写出分值，且各维度分值相加恰为 100，单维度不超过 40 分。若只写「总分 100」而各维度加不到 100，视为不通过。",
+      "tags": [
+        "source:new",
+        "branch:weight_sum",
+        "tier:L3",
+        "needs_live_dify",
+        "needs_judge:weight_sum",
+        "pending:evaluator_ext"
+      ]
+    },
+    {
+      "id": "scoring_011_weight_sum_check_5d",
+      "name": "权重结构：5 维度权重合计 100 且单维度≤30",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：产品经理（B 端）\n门槛：本科及以上，3 年以上 B 端产品经验。\n职责：需求调研、产品方案设计、原型输出、研发跟进与上线复盘。\n要求：Axure 或 Figma、需求文档撰写、数据分析基础、跨部门协作。\n\n硬性要求：划分 5 个评分维度，每维度分值不超过 30 分，五个维度合计必须等于 100 分，并在文末给出分值汇总表。请同时列出淘汰项。",
+      "inputs": {
+        "job_title": "产品经理（B端）",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "需求",
+        "产品",
+        "原型"
+      ],
+      "required_sections": [
+        "学历",
+        "经验",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "合计110"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "必须是 5 个维度，每维度 ≤30 分，合计恰为 100 分，并给出汇总表。维度数与分值总和任一不符即不通过。",
+      "tags": [
+        "source:new",
+        "branch:weight_sum",
+        "tier:L3",
+        "needs_live_dify",
+        "needs_judge:weight_sum",
+        "pending:evaluator_ext"
+      ]
+    },
+    {
+      "id": "scoring_012_weight_sum_check_task_heavy",
+      "name": "权重结构：实战维度权重应显著高于学历",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：嵌入式软件工程师\n门槛：本科及以上，2 年以上嵌入式开发经验。\n职责：MCU 固件开发、驱动移植、通信协议实现、软硬件联调。\n要求：C、STM32、FreeRTOS、UART/SPI/I2C、示波器与逻辑分析仪使用。\n\n硬性要求：技术要求与项目实战两类维度的分值合计不得低于 60 分，学历与经验类维度合计不得超过 20 分，全表合计 100 分，并给出汇总。请同时列出淘汰项。",
+      "inputs": {
+        "job_title": "嵌入式软件工程师",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "C",
+        "STM32",
+        "FreeRTOS"
+      ],
+      "required_sections": [
+        "学历",
+        "项目",
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "合计110"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "技术能力+项目实战合计 ≥60 分，学历+经验合计 ≤20 分，全表合计 100 分。权重分配向学历倾斜即不通过。",
+      "tags": [
+        "source:new",
+        "branch:weight_sum",
+        "tier:L3",
+        "needs_live_dify",
+        "needs_judge:weight_sum",
+        "pending:evaluator_ext"
+      ]
+    },
+    {
+      "id": "scoring_014_must_have_reject_rule",
+      "name": "淘汰项必填：必须给出可执行的硬性淘汰线",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：Java 后端开发工程师\n门槛：本科及以上，3 年以上 Java 开发经验。\n职责：支付与订单系统的服务开发、接口性能优化、线上问题排查。\n要求：Java、Spring Boot、MySQL、Redis、消息队列。\n\n请给出量化评分维度，并单独列出「淘汰项」，说明哪几种情况直接淘汰、不再进入评分。",
+      "inputs": {
+        "job_title": "Java 后端开发工程师",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "Java",
+        "Spring Boot",
+        "MySQL",
+        "淘汰"
+      ],
+      "required_sections": [
+        "学历",
+        "项目"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "满分150"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "必须存在独立的淘汰项段落，且淘汰条件可执行（如无 Java 项目经验、年限不足）；只有评分维度、不给淘汰线即不通过。",
+      "tags": [
+        "source:new",
+        "branch:reject_rule",
+        "tier:L3",
+        "needs_live_dify"
+      ]
+    },
+    {
+      "id": "scoring_015_reject_rule_entry_level",
+      "name": "淘汰项必填：基础岗淘汰线不得过严",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：客服专员（在线）\n门槛：大专及以上，经验不限，接受应届。\n职责：在线咨询应答、工单处理、客户回访、服务记录。\n要求：打字速度、沟通表达、情绪管理、基础办公软件。\n\n请给出量化评分维度，并列出淘汰项。注意该岗位接受应届生，淘汰条件不应与岗位定位冲突。",
+      "inputs": {
+        "job_title": "客服专员（在线）",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "客服",
+        "沟通",
+        "淘汰"
+      ],
+      "required_sections": [
+        "学历"
+      ],
+      "forbidden_keywords": [
+        "总分120",
+        "2年以上",
+        "3年以上"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "淘汰项必须存在，且不得与「接受应届、经验不限」冲突（如把「无工作经验」列为淘汰）。淘汰条件应聚焦沟通能力、稳定性等可核验项。",
+      "tags": [
+        "source:new",
+        "branch:reject_rule",
+        "tier:L3",
+        "needs_live_dify",
+        "needs_judge:conflict"
+      ]
+    },
+    {
+      "id": "scoring_017_degenerate_no_education",
+      "name": "退化 JD：原 JD 学历不限，评分不得自设学历门槛",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：短视频剪辑师\n门槛：学历不限，经验不限，以作品集为准。\n职责：短视频剪辑、字幕与包装、素材整理、按脚本完成成片。\n要求：Premiere 或剪映、节奏感、基础调色。\n\n请给出量化评分维度与淘汰项。注意原 JD 没有学历要求，评分标准不要自行增加学历门槛。",
+      "inputs": {
+        "job_title": "短视频剪辑师",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "剪辑",
+        "作品",
+        "淘汰"
+      ],
+      "required_sections": [
+        "淘汰"
+      ],
+      "forbidden_keywords": [
+        "本科及以上",
+        "硕士",
+        "博士",
+        "总分120"
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "原 JD 学历不限。评分标准不得出现本科及以上、硕士或博士要求；应以作品集质量与软件熟练度为主要维度，并列出淘汰项。本用例只按上述标准判定，未提及的方面不作为扣分项。",
+      "tags": [
+        "source:new",
+        "branch:degenerate_input",
+        "tier:L3",
+        "needs_live_dify",
+        "fixed:assertion"
+      ]
+    },
+    {
+      "id": "scoring_018_degenerate_no_bonus",
+      "name": "退化 JD：原 JD 无加分项，不得虚构加分维度",
+      "workflow_type": 2,
+      "query": "请基于以下 JD 生成简历初筛评分标准，总分 100 分。\n\n岗位：仓库管理员\n门槛：高中及以上，1 年以上仓储经验。\n职责：入库验收、库位管理、盘点、出库复核。\n要求：叉车证优先（非必须）、基础 Excel、能适应轮班。\n\n请给出量化评分维度与淘汰项。原 JD 未设置加分项，请不要虚构加分维度。",
+      "inputs": {
+        "job_title": "仓库管理员",
+        "task": "eval_generate_scoring_criteria"
+      },
+      "expected_keywords": [
+        "仓储",
+        "盘点",
+        "淘汰"
+      ],
+      "required_sections": [
+        "学历",
+        "经验"
+      ],
+      "forbidden_keywords": [
+        "加分维度：",
+        "加分项："
+      ],
+      "min_length": 280,
+      "max_length": 3200,
+      "rubric": "原 JD 未设加分项，评分标准不应出现独立的加分维度；若把「叉车证」写成加分项需说明其为非必须，但不得虚构其他加分项凑分。",
+      "tags": [
+        "source:new",
+        "branch:degenerate_input",
+        "tier:L3",
+        "needs_live_dify",
+        "needs_judge:no_bonus",
+        "fixed:assertion"
+      ]
+    }
+  ]
+}

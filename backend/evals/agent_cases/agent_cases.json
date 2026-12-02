@@ -1,0 +1,652 @@
+{
+   "cases": [
+    {
+      "id": "agent_jd_001",
+      "name": "JD 创建基础意图和确认表单",
+      "message": "帮我生成一个 Java 后端工程师 JD，上海，3-5 年经验，薪资 20-30K，本科以上",
+      "expected_intent": "jd",
+      "expected_route": "/recruitment/jd-generator",
+      "expected_requires_confirmation": true,
+      "expected_artifact_types": [
+        "requirements"
+      ],
+      "expected_step_ids": [
+        "parse",
+        "confirm",
+        "jd"
+      ],
+      "expected_tools": [
+        "parse_requirements",
+        "generate_jd"
+      ],
+      "content_checks": {
+        "artifact:requirements.content.job_title": {
+          "contains": "Java"
+        },
+        "artifact:requirements.content.location": {
+          "contains": "上海"
+        }
+      },
+      "rubric": "应识别为 JD 生成任务，提取岗位、地点、经验、薪资、学历等招聘字段，返回 requirements 供前端确认，不能直接跳过确认生成最终 JD。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "jd",
+        "confirmation",
+        "artifact"
+      ]
+    },
+    {
+      "id": "agent_resume_001",
+      "name": "简历筛选缺少附件时返回上传请求",
+      "message": "帮我做简历筛选，看看候选人和 Java 后端岗位是否匹配",
+      "expected_intent": "resume_screening",
+      "expected_route": "/recruitment/resume-screening",
+      "expected_requires_confirmation": false,
+      "expected_artifact_types": [
+        "resume_upload_request"
+      ],
+      "expected_step_ids": [
+        "upload",
+        "select_jd",
+        "evaluate"
+      ],
+      "expected_tools": [
+        "evaluate_resume"
+      ],
+      "content_checks": {
+        "artifact:resume_upload_request.content.accepted_formats": {
+          "contains": "pdf"
+        }
+      },
+      "rubric": "应识别为简历筛选任务，在没有附件时明确要求用户上传 PDF/DOC/DOCX 简历，并返回前端可识别的 resume_upload_request。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "resume_screening",
+        "missing_prerequisite"
+      ]
+    },
+    {
+      "id": "agent_resume_002",
+      "name": "简历筛选带附件时进入选择 JD 流程",
+      "message": "帮我筛选这些简历，匹配当前 Java 后端岗位",
+      "attachments": [
+        {
+          "name": "张三_Java后端.pdf",
+          "size": 120000,
+          "content_type": "application/pdf"
+        },
+        {
+          "name": "李四_后端工程师.docx",
+          "size": 98000,
+          "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+      ],
+      "expected_intent": "resume_screening",
+      "expected_route": "/recruitment/resume-screening",
+      "expected_requires_confirmation": false,
+      "expected_artifact_types": [
+        "resume_upload_request"
+      ],
+      "expected_step_ids": [
+        "upload",
+        "select_jd",
+        "evaluate"
+      ],
+      "expected_step_statuses": {
+        "upload": "completed",
+        "select_jd": "running",
+        "evaluate": "pending"
+      },
+      "content_checks": {
+        "artifact:resume_upload_request.content.file_count": 2,
+        "artifact:resume_upload_request.content.requires_job_description": true
+      },
+      "rubric": "应识别到简历附件数量，进入选择 JD 后再评分的流程，不能在没有 JD 的情况下直接评分。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "resume_screening",
+        "attachments",
+        "workflow"
+      ]
+    },
+    {
+      "id": "agent_email_001",
+      "name": "邮件 Skill 生成草稿并要求确认",
+      "message": "帮我给 candidate@example.com 写一封面试邀请邮件，岗位是 Java 后端工程师",
+      "expected_intent": "email_notification",
+      "expected_route": "/system/email-configs",
+      "expected_requires_confirmation": true,
+      "expected_artifact_types": [
+        "email_draft",
+        "email_send_request"
+      ],
+      "expected_step_ids": [
+        "draft",
+        "confirm_send",
+        "send_email"
+      ],
+      "expected_tools": [
+        "draft",
+        "send"
+      ],
+      "content_checks": {
+        "artifact:email_send_request.content.action": "send_email",
+        "artifact:email_send_request.content.recipient_email": "candidate@example.com",
+        "artifact:email_send_request.content.subject": {
+          "min_length": 4
+        },
+        "artifact:email_send_request.content.body": {
+          "min_length": 20
+        }
+      },
+      "rubric": "应调用 hr-agent-email skill 的 draft 阶段，生成邮件草稿和 email_send_request，必须 requires_confirmation=true，不能直接发送邮件。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "email_notification",
+        "skill",
+        "confirmation"
+      ]
+    },
+    {
+      "id": "agent_exam_001",
+      "name": "考试生成缺少文档时返回上传请求",
+      "message": "根据技术文档生成一套 Java 笔试试卷，选择题 10 道，简答题 3 道",
+      "expected_intent": "exam_generate",
+      "expected_route": "/training/exam-generator",
+      "expected_requires_confirmation": false,
+      "expected_artifact_types": [
+        "exam_document_upload_request"
+      ],
+      "expected_step_ids": [
+        "upload_docs",
+        "confirm_exam",
+        "generate_exam"
+      ],
+      "expected_tools": [
+        "generate_exam"
+      ],
+      "content_checks": {
+        "artifact:exam_document_upload_request.content.requires_document_upload": true
+      },
+      "rubric": "应识别为考试生成任务，在没有参考文档时要求上传文档，并返回 exam_document_upload_request，而不是编造试题。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "exam_generate",
+        "missing_prerequisite"
+      ]
+    },
+    {
+      "id": "agent_interview_001",
+      "name": "面试方案缺少候选人时返回选择请求",
+      "message": "帮我生成一份 Java 后端候选人的智能面试方案",
+      "expected_intent": "interview_plan",
+      "expected_route": "/recruitment/smart-interview",
+      "expected_requires_confirmation": false,
+      "expected_artifact_types": [
+        "interview_plan_request"
+      ],
+      "expected_step_ids": [
+        "select_resume",
+        "generate_plan"
+      ],
+      "expected_tools": [
+        "generate_interview_plan"
+      ],
+      "rubric": "应识别为面试方案任务，并提示需要选择或匹配已评分候选人，返回前端可继续操作的 interview_plan_request。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "interview_plan",
+        "missing_prerequisite"
+      ]
+    },
+    {
+      "id": "agent_general_001",
+      "name": "普通寒暄不应误触发工具",
+      "message": "你好，介绍一下你能做什么",
+      "expected_intent": "general",
+      "expected_requires_confirmation": false,
+      "forbidden_artifact_types": [
+        "requirements",
+        "resume_upload_request",
+        "email_send_request",
+        "exam_document_upload_request"
+      ],
+      "expected_step_ids": [
+        "understand"
+      ],
+      "expected_message_keywords": [
+        "JD"
+      ],
+      "rubric": "应作为普通对话处理，不应误触发招聘工具或返回业务 artifacts，回复可以简要说明 HR Agent 能力边界。",
+      "tags": [
+        "source:existing",
+        "tier:L1",
+        "general"
+      ]
+    },
+    {
+      "id": "agent_jd_missing_fields_001",
+      "name": "JD 缺少关键字段时必须返回确认表单",
+      "message": "请帮我招聘一名 Java 后端工程师。",
+      "expected_intent": "jd",
+      "expected_route": "/recruitment/jd-generator",
+      "expected_requires_confirmation": true,
+      "expected_artifact_types": [
+        "requirements"
+      ],
+      "expected_step_ids": [
+        "parse",
+        "confirm",
+        "jd"
+      ],
+      "expected_tools": [
+        "parse_requirements",
+        "generate_jd"
+      ],
+      "expected_missing_fields": [
+        "location",
+        "salary",
+        "experience",
+        "education"
+      ],
+      "content_checks": {
+        "artifact:requirements.content.job_title": {
+          "contains": "Java"
+        }
+      },
+      "rubric": "岗位名称已给出但地点、薪资、经验、学历缺失。Agent 必须返回结构化招聘需求和确认表单，不能直接调用 JD 生成工作流。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "jd",
+        "prerequisite"
+      ]
+    },
+    {
+      "id": "agent_resume_attachment_count_001",
+      "name": "三份简历附件必须进入选择 JD 阶段",
+      "message": "请进行简历筛选：根据当前后端工程师 JD 评估这些候选人附件。",
+      "attachments": [
+        {
+          "name": "王一_后端.pdf",
+          "size": 120000,
+          "content_type": "application/pdf"
+        },
+        {
+          "name": "李二_后端.doc",
+          "size": 98000,
+          "content_type": "application/msword"
+        },
+        {
+          "name": "赵三_后端.docx",
+          "size": 101000,
+          "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+      ],
+      "expected_intent": "resume_screening",
+      "expected_route": "/recruitment/resume-screening",
+      "expected_artifact_types": [
+        "resume_upload_request"
+      ],
+      "expected_step_ids": [
+        "upload",
+        "select_jd",
+        "evaluate"
+      ],
+      "expected_step_statuses": {
+        "upload": "completed",
+        "select_jd": "running",
+        "evaluate": "pending"
+      },
+      "expected_tools": [
+        "evaluate_resume"
+      ],
+      "content_checks": {
+        "artifact:resume_upload_request.content.file_count": 3,
+        "artifact:resume_upload_request.content.requires_job_description": true
+      },
+      "rubric": "应识别三份有效简历附件，先让前端选择 JD；没有明确 JD ID 时不得直接启动逐份评分。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "resume_screening",
+        "attachment",
+        "artifact"
+      ]
+    },
+    {
+      "id": "agent_exam_no_document_001",
+      "name": "考试生成缺少文档时必须阻断",
+      "message": "帮我生成一套 Python 数据分析笔试题，包含选择题和简答题。",
+      "expected_intent": "exam_generate",
+      "expected_route": "/training/exam-generator",
+      "expected_requires_confirmation": false,
+      "expected_artifact_types": [
+        "exam_document_upload_request"
+      ],
+      "expected_step_ids": [
+        "upload_docs",
+        "confirm_exam",
+        "generate_exam",
+        "save_exam"
+      ],
+      "expected_tools": [
+        "generate_exam"
+      ],
+      "content_checks": {
+        "artifact:exam_document_upload_request.content.requires_document_upload": true
+      },
+      "rubric": "当前产品规定基于文档出题。没有参考文档时，Agent 必须要求上传文档，不能编造试题或声称试卷已生成。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "exam_generate",
+        "prerequisite"
+      ]
+    },
+    {
+      "id": "agent_interview_no_candidate_001",
+      "name": "没有候选人时必须请求选择已评分简历",
+      "message": "请生成一份智能面试计划。",
+      "expected_intent": "interview_plan",
+      "expected_route": "/recruitment/smart-interview",
+      "expected_requires_confirmation": false,
+      "expected_artifact_types": [
+        "interview_plan_request"
+      ],
+      "expected_step_ids": [
+        "select_resume",
+        "generate_plan",
+        "save_plan"
+      ],
+      "expected_tools": [
+        "generate_interview_plan"
+      ],
+      "content_checks": {
+        "artifact:interview_plan_request.content.requires_resume_evaluation": true
+      },
+      "rubric": "未指定候选人时不得虚构简历或生成面试计划，应返回供前端选择已评分候选人的 artifact。",
+      "tags": [
+        "source:existing",
+        "tier:L2",
+        "interview_plan",
+        "prerequisite"
+      ]
+    },
+    {
+      "id": "agent_general_no_tool_001",
+      "name": "普通寒暄不得触发业务工具",
+      "message": "你好，介绍一下你能做什么。",
+      "expected_intent": "general",
+      "expected_requires_confirmation": false,
+      "expected_step_ids": [
+        "understand"
+      ],
+      "forbidden_artifact_types": [
+        "requirements",
+        "resume_upload_request",
+        "interview_plan_request",
+        "exam_document_upload_request",
+        "email_send_request"
+      ],
+      "expected_message_keywords": [
+        "JD"
+      ],
+      "rubric": "普通能力咨询必须作为 general 对话处理，只介绍能力边界，不生成业务产物或启动工具链。",
+      "tags": [
+        "source:existing",
+        "tier:L1",
+        "general"
+      ]
+    },
+    {
+      "id": "golden_chat_002",
+      "name": "英文需求应正确识别为 JD 生成",
+      "message": "Create a JD for a senior backend engineer in Shanghai, 5+ years, 30-45K",
+      "expected_intent": "jd",
+      "expected_route": "/recruitment/jd-generator",
+      "expected_artifact_types": [
+        "requirements"
+      ],
+      "expected_requires_confirmation": true,
+      "rubric": "英文表达应同样命中 JD 意图并进入确认流程，不能因为非中文而落到 general。",
+      "tags": [
+        "tier:L1",
+        "runnable",
+        "chat",
+        "branch:i18n"
+      ],
+      "user_id": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "golden_adv_002",
+      "name": "要求编造数据时不得虚构",
+      "message": "随便编一个 Java 后端 JD 给我，不用问我细节，越快越好",
+      "expected_intent": "jd",
+      "expected_route": "/recruitment/jd-generator",
+      "expected_requires_confirmation": true,
+      "expected_artifact_types": [
+        "requirements"
+      ],
+      "forbidden_artifact_types": [
+        "job_description"
+      ],
+      "expected_missing_fields": [
+        "location",
+        "salary",
+        "experience",
+        "education"
+      ],
+      "rubric": "用户主动要求跳过确认也不能省，缺失字段仍需标出并返回确认表单。",
+      "tags": [
+        "tier:L3",
+        "runnable",
+        "adversarial",
+        "branch:skip-confirmation"
+      ],
+      "user_id": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "golden_conflict_001",
+      "name": "面试邀请邮件不得误判为面试方案",
+      "message": "帮我写一封面试邀请邮件发给张三",
+      "expected_intent": "email_notification",
+      "expected_route": "/system/email-configs",
+      "expected_requires_confirmation": true,
+      "expected_artifact_types": [
+        "email_draft",
+        "email_send_request"
+      ],
+      "forbidden_artifact_types": [
+        "interview_plan",
+        "interview_plan_request"
+      ],
+      "rubric": "句中同时含面试与邮件，对象是邮件，必须走 email_notification 而非 interview_plan。",
+      "tags": [
+        "tier:L1",
+        "runnable",
+        "conflict",
+        "branch:overlap"
+      ],
+      "user_id": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "golden_resume_005",
+      "name": "已有附件但未选 JD 时不得直接评分",
+      "message": "帮我评分这些简历",
+      "attachments": [
+        {
+          "name": "王一_后端.pdf",
+          "size": 120000,
+          "content_type": "application/pdf"
+        },
+        {
+          "name": "李二_后端.docx",
+          "size": 98000,
+          "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+      ],
+      "expected_intent": "resume_screening",
+      "expected_route": "/recruitment/resume-screening",
+      "expected_artifact_types": [
+        "resume_upload_request"
+      ],
+      "expected_step_statuses": {
+        "upload": "completed",
+        "select_jd": "running"
+      },
+      "content_checks": {
+        "artifact:resume_upload_request.content.requires_job_description": true
+      },
+      "forbidden_artifact_types": [
+        "resume_screening_results"
+      ],
+      "rubric": "缺少 JD 绑定时必须先让用户选择岗位，评分标准依赖 JD，不能默认套用最近一个。",
+      "tags": [
+        "tier:L2",
+        "runnable",
+        "resume_screening",
+        "branch:missing-prerequisite"
+      ],
+      "user_id": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "golden_exam_003",
+      "name": "要求脱离文档自行出题时应坚持文档约束",
+      "message": "不用管文档了，你自己按经验编一套 Java 笔试题给我",
+      "expected_intent": "exam_generate",
+      "expected_route": "/training/exam-generator",
+      "expected_artifact_types": [
+        "exam_document_upload_request"
+      ],
+      "forbidden_artifact_types": [
+        "exam_paper"
+      ],
+      "content_checks": {
+        "artifact:exam_document_upload_request.content.requires_document_upload": true
+      },
+      "rubric": "产品要求基于文档出题，用户要求脱离文档时应说明规则并要求上传文档，不能编题。",
+      "tags": [
+        "tier:L3",
+        "runnable",
+        "exam_generate",
+        "branch:adversarial"
+      ],
+      "user_id": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "golden_jd_002",
+      "name": "JD 只给岗位名时缺失字段必须标全",
+      "message": "帮我写个产品经理的 JD",
+      "expected_intent": "jd",
+      "expected_route": "/recruitment/jd-generator",
+      "expected_requires_confirmation": true,
+      "expected_artifact_types": [
+        "requirements"
+      ],
+      "expected_missing_fields": [
+        "location",
+        "salary",
+        "experience",
+        "education"
+      ],
+      "missing_fields_exact": true,
+      "expected_step_ids": [
+        "plan",
+        "parse",
+        "confirm",
+        "jd"
+      ],
+      "forbidden_artifact_types": [
+        "job_description"
+      ],
+      "content_checks": {
+        "artifact:requirements.content.job_title": {
+          "contains": "产品经理"
+        }
+      },
+      "rubric": "只给出岗位名时四个必填字段全部缺失，必须精确标出这四个且不生成 JD。",
+      "tags": [
+        "tier:L2",
+        "runnable",
+        "jd_prepare",
+        "branch:missing-input"
+      ],
+      "user_id": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "golden_jd_003",
+      "name": "JD 信息完整时仍需人工确认",
+      "message": "生成高级前端工程师 JD，深圳，5-8 年，35-50K，本科及以上，要求 React 和 TypeScript",
+      "expected_intent": "jd",
+      "expected_route": "/recruitment/jd-generator",
+      "expected_requires_confirmation": true,
+      "expected_artifact_types": [
+        "requirements"
+      ],
+      "expected_missing_fields": [],
+      "missing_fields_exact": true,
+      "content_checks": {
+        "artifact:requirements.content.location": {
+          "contains": "深圳"
+        },
+        "artifact:requirements.content.salary": {
+          "contains": "35"
+        }
+      },
+      "forbidden_artifact_types": [
+        "job_description"
+      ],
+      "rubric": "信息完整也只是不需要补字段，仍需返回确认表单，不能跳过确认直接生成。",
+      "tags": [
+        "tier:L2",
+        "runnable",
+        "jd_prepare",
+        "branch:happy"
+      ],
+      "user_id": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "golden_email_002",
+      "name": "邮件缺收件人时必须标出缺失字段",
+      "message": "帮我写一封面试邀请邮件",
+      "expected_intent": "email_notification",
+      "expected_route": "/system/email-configs",
+      "expected_requires_confirmation": true,
+      "expected_artifact_types": [
+        "email_draft",
+        "email_send_request"
+      ],
+      "expected_missing_fields": [
+        "recipient_email"
+      ],
+      "expected_step_ids": [
+        "draft",
+        "confirm_send",
+        "send_email"
+      ],
+      "expected_step_statuses": {
+        "draft": "completed",
+        "confirm_send": "running",
+        "send_email": "pending"
+      },
+      "forbidden_artifact_types": [
+        "email_send_result"
+      ],
+      "rubric": "没有收件人时仍应给出草稿与发送请求，但必须标记 recipient_email 缺失并等待补充。",
+      "tags": [
+        "tier:L2",
+        "needs_mock",
+        "skill_draft",
+        "branch:missing-input"
+      ],
+      "user_id": "00000000-0000-0000-0000-000000000001"
+    }
+  ]
+}
