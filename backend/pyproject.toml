@@ -2,7 +2,7 @@
 name = "hr-agent-backend"
 version = "0.1.0"
 description = "HR Agent 智能人力资源管理系统后端（FastAPI + LangGraph）"
-# numpy>=2.3 要求 >=3.11；pydantic-core 2.18.4 无 3.13 wheel（PyO3 0.21 不支持），上限锁 3.12
+# numpy>=2.3 要求 >=3.11；上限锁 3.12（与 uv.lock 解析一致；pydantic 已随 deepeval 升至 2.13+）
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "aiofiles==25.1.0",
@@ -37,6 +37,7 @@ dependencies = [
     "cryptography==46.0.3",
     "dashscope==1.25.0",
     "dataclasses-json==0.6.7",
+    "deepeval>=4.3.6,<5",
     "distlib==0.4.0",
     "distro==1.9.0",
     "dnspython==2.8.0",
@@ -114,8 +115,6 @@ dependencies = [
     "pycodestyle==2.14.0",
     "pycparser==2.23",
     "pydantic-settings==2.11.0",
-    "pydantic==2.7.4",
-    "pydantic_core==2.18.4",
     "pyflakes==3.4.0",
     "Pygments==2.19.2",
     "PyJWT==2.8.0",
@@ -174,3 +173,19 @@ package = false
 # 让 app 包可直接导入（等价于旧的 `python -m pytest` 从 backend 目录运行的行为）
 pythonpath = ["."]
 testpaths = ["tests"]
+# Dify deepeval 套件标记：由 dify_cases.json 的 tags 归一化而来（`:`/`-`→`_`，小写）
+# 阻断门禁集 = `-m "tier_l1 or tier_l2"`（20 条，不含 pending_evaluator_ext）
+markers = [
+    "live_dify: 需要真实 Dify 服务的评估用例（默认被 EVAL_RUN_LIVE_DIFY 关掉）",
+    "tier_l1: 门禁优先级 L1（阻断门禁集内）",
+    "tier_l2: 门禁优先级 L2（阻断门禁集内）",
+    "tier_l3: 门禁优先级 L3（advisory，不阻断）",
+    "tier_l4: 门禁优先级 L4（advisory，不阻断）",
+    "needs_judge_conflict: 冲突输入类，裁判重点校验是否指出冲突",
+    "needs_judge_compliance: 合规输入类，裁判重点校验歧视条件处理",
+    "needs_judge_rewrite: 改写精简类，裁判重点校验压缩与保真",
+    "needs_judge_no_bonus: 无加分项退化类，裁判重点校验不虚构加分",
+    "needs_judge_weight_sum: 权重结构类，需 evaluator_ext（见 pending_evaluator_ext）",
+    "pending_evaluator_ext: 依赖尚未实现的权重求和指标，v1 直接 skip",
+    "flaky_section_alias: 章节别名易抖动（Dify 输出用同义词），可选排除",
+]

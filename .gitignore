@@ -26,6 +26,9 @@ backend/uploads/
 .ruff_cache/
 .coverage
 htmlcov/
+.deepeval/
+# junit 是 CI 产物，报告 JSON 才入库（Dify deepeval 套件）
+backend/evals/reports/junit_*.xml
 
 # 前端
 node_modules/
