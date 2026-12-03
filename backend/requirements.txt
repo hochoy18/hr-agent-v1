@@ -7,7 +7,8 @@ amqp==5.3.1
 annotated-doc==0.0.3
 annotated-types==0.7.0
 anyio==4.11.0
-APScheduler==3.11.1
+apscheduler==3.11.1
+async-timeout==5.0.1 ; python_full_version < '3.11.3'
 asyncpg==0.30.0
 attrs==25.4.0
 bcrypt==4.3.0
@@ -26,6 +27,7 @@ click==8.3.0
 click-didyoumean==0.3.1
 click-plugins==1.1.1.2
 click-repl==0.3.0
+colorama==0.4.6 ; sys_platform == 'win32'
 coverage==7.11.3
 cryptography==46.0.3
 dashscope==1.25.0
@@ -36,7 +38,7 @@ dnspython==2.8.0
 docx2txt==0.9
 ecdsa==0.19.1
 email-validator==2.3.0
-et_xmlfile==2.0.0
+et-xmlfile==2.0.0
 fastapi==0.121.1
 filelock==3.20.0
 flake8==7.3.0
@@ -71,14 +73,14 @@ langgraph-prebuilt==1.0.8
 langgraph-sdk==0.3.15
 langsmith==0.4.42
 lxml==6.0.2
-Mako==1.3.10
-Markdown==3.10
-MarkupSafe==3.0.3
+mako==1.3.10
+markdown==3.10
+markupsafe==3.0.3
 marshmallow==3.26.1
 mccabe==0.7.0
 multidict==6.7.0
 mypy==1.18.2
-mypy_extensions==1.1.0
+mypy-extensions==1.1.0
 nodeenv==1.9.1
 numpy==2.3.4
 openai==2.7.1
@@ -89,15 +91,15 @@ packaging==25.0
 pandas==2.3.3
 passlib==1.7.4
 pathspec==0.12.1
-pdfminer.six==20251107
+pdfminer-six==20251107
 pdfplumber==0.11.8
 pgvector==0.3.6
 pillow==12.0.0
 platformdirs==4.5.0
 pluggy==1.6.0
-pre_commit==4.4.0
-prometheus_client==0.23.1
-prompt_toolkit==3.0.52
+pre-commit==4.4.0
+prometheus-client==0.23.1
+prompt-toolkit==3.0.52
 propcache==0.4.1
 psycopg==3.2.10
 psycopg-binary==3.2.10
@@ -107,13 +109,13 @@ pyasn1==0.6.1
 pycodestyle==2.14.0
 pycparser==2.23
 pydantic==2.7.4
+pydantic-core==2.18.4
 pydantic-settings==2.11.0
-pydantic_core==2.18.4
 pyflakes==3.4.0
-Pygments==2.19.2
-PyJWT==2.8.0
-PyMySQL==1.1.2
-PyPDF2==3.0.1
+pygments==2.19.2
+pyjwt==2.8.0
+pymysql==1.1.2
+pypdf2==3.0.1
 pypdfium2==5.0.0
 pytest==8.4.2
 pytest-asyncio==1.2.0
@@ -125,7 +127,7 @@ python-jose==3.5.0
 python-multipart==0.0.20
 pytokens==0.3.0
 pytz==2025.2
-PyYAML==6.0.3
+pyyaml==6.0.3
 redis==7.0.1
 regex==2025.11.3
 requests==2.32.5
@@ -134,15 +136,16 @@ rsa==4.9.1
 s3transfer==0.14.0
 six==1.17.0
 sniffio==1.3.1
-SQLAlchemy==2.0.44
+sqlalchemy==2.0.44
 starlette==0.49.3
 structlog==25.5.0
 tenacity==9.1.2
 tiktoken==0.12.0
+tomli==2.5.0 ; python_full_version <= '3.11'
 tqdm==4.67.1
+typing-extensions==4.15.0
 typing-inspect==0.9.0
 typing-inspection==0.4.2
-typing_extensions==4.15.0
 tzdata==2025.2
 tzlocal==5.3.1
 urllib3==2.5.0
