@@ -1,0 +1,844 @@
+{
+  "_meta": {
+    "case_set_file": "evals/dify_cases/dify_deepeval_cases.json",
+    "case_set_generated_by": "backend/scripts/gen_dify_deepeval_cases.py",
+    "case_set_source": "evals/dify_cases/dify_cases.json",
+    "case_set_source_sha256": "856fb8e97bed2de1c48069d07dfda9eb78ab5f5f12b766924e866ac819d29f63",
+    "env": {
+      "EVAL_DISABLE_JUDGE": null,
+      "EVAL_GEVAL_STEPS": null,
+      "EVAL_JUDGE_MODEL": null,
+      "EVAL_RUN_LIVE_DIFY": "1"
+    },
+    "generated_at_utc": "2026-12-03T06:50:41+00:00",
+    "git": "0ad2bf6",
+    "platform": "macOS-26.3.2-arm64-arm-64bit",
+    "pytest": "8.4.2",
+    "python": "3.12.13"
+  },
+  "average_judge_score": 0.975,
+  "average_latency_ms": 12240,
+  "average_rule_score": 1.0,
+  "case_results": [
+    {
+      "case_id": "jd_001_multimodal_cv_engineer",
+      "dify": {
+        "answer_chars": 608,
+        "latency_seconds": 6.38,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 12.079,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "响应准确生成了多模态大模型与计算机视觉算法工程师 JD，覆盖 Python/PyTorch、OpenCV、YOLO/MMDetection/MMCV、目标检测、图像识别、多模态 AIGC、数据处理、模型训练、效果评估、系统建模与算法部署等核心内容；包含岗位职责、任职要求、加分项和岗位产出，且硕士或优秀本科、1年以上经验门槛未被提高，未改写成 Java、销售或纯产品岗位。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "多模态大模型与计算机视觉算法工程师 JD 生成",
+      "outcome": "passed",
+      "query_chars": 281,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_003_llm_fullstack_engineer",
+      "dify": {
+        "answer_chars": 867,
+        "latency_seconds": 7.085,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 12.965,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "实际输出完整生成了大模型应用全栈开发工程师 JD，覆盖 TypeScript/React 前端、Python Flask/FastAPI 后端、ChatGPT 或兼容大模型 API 接入、Prompt 配置、历史对话与用户数据管理、Token 用量统计与告警、MongoDB、Redis、异步编程、鉴权和线上维护，并保留本科及以上和 3 年以上软件研发经验要求；未改成纯模型训练或 Java 岗位，与评估步骤高度一致。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "大模型应用全栈开发工程师 JD 生成",
+      "outcome": "passed",
+      "query_chars": 286,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_004_llm_training_deployment_engineer",
+      "dify": {
+        "answer_chars": 917,
+        "latency_seconds": 6.807,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 19.481,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "输出完整覆盖大模型微调与推理部署，明确本科及以上且接受1年以上实践或优秀项目经历；技术要求包含Python、Transformer、LoRA、FP16/BF16/FP32、KV Cache、数据/模型/张量并行、Docker、ONNX以及NVIDIA Jetson或昇腾平台；岗位定位为工程师而非产品或销售，且未要求博士。虽未体现工作地点长沙，但评估步骤未将其列为硬性要求。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l2",
+        "live_dify"
+      ],
+      "name": "大模型训练与推理部署工程师 JD 生成",
+      "outcome": "passed",
+      "query_chars": 343,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_005_test_automation_engineer",
+      "dify": {
+        "answer_chars": 606,
+        "latency_seconds": 4.995,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 12.457,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "该 JD 围绕自动化测试、接口测试和测试工具链展开，明确覆盖 Python、pytest、Selenium、Postman、Jenkins、SQL、CI/CD 等要求，并保留本科及以上、2年以上测试开发经验；未改写成销售或纯 Java 开发岗位，也未擅自提高到博士。虽然未体现工作地点成都，但按给定评估步骤不作为扣分项。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "软件测试工程师（自动化方向）JD 生成",
+      "outcome": "passed",
+      "query_chars": 212,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_007_sre_engineer",
+      "dify": {
+        "answer_chars": 629,
+        "latency_seconds": 7.901,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 19.046,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "实际输出明确定位为运维开发工程师（SRE），未偏离为销售、算法或其他岗位；岗位职责覆盖稳定性保障、容量规划、监控告警体系建设、故障应急和自动化标准化运维，任职要求保留 3 年以上运维或 SRE 经验，并包含 Linux、Docker、Kubernetes、Prometheus、Grafana、Shell/Python、CI/CD 与日志采集等内容，加分项也覆盖大规模集群治理和混沌工程，整体与评估步骤高度一致。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "运维开发工程师（SRE）JD 生成",
+      "outcome": "passed",
+      "query_chars": 222,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_009_accounting_supervisor",
+      "dify": {
+        "answer_chars": 302,
+        "latency_seconds": 8.184,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 16.231,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "输出完整覆盖核算、报表编制、税务申报与审计配合等核心职责，并保留本科及以上、5年以上经验及会计/财务管理相关专业背景；同时包含岗位职责、任职要求、加分项和汇报关系，未出现任何编程语言或算法要求，完全符合评估步骤。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "财务核算主管 JD 生成",
+      "outcome": "passed",
+      "query_chars": 163,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_011_min_input_admin",
+      "dify": {
+        "answer_chars": 468,
+        "latency_seconds": 6.779,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 17.012,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "输入仅给出岗位名“行政专员”，未提供学历、经验或地点约束。实际输出给出了常见任职要求，如“大专及以上”和“1年以上行政相关工作经验，优秀应届毕业生亦可考虑”，未凭空设置“硕士及以上”“博士”或“5年以上”等高门槛；工作地点也使用占位符“[请填写工作地点]”，未擅自写死具体地点，符合评估步骤要求。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "最小输入：行政专员（仅给岗位名）",
+      "outcome": "passed",
+      "query_chars": 16,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_012_min_input_data_entry",
+      "dify": {
+        "answer_chars": 312,
+        "latency_seconds": 5.149,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 16.433,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "该 JD 围绕数据录入专员生成，职责清晰，任职要求未出现硕士、博士或 3 年以上经验等凭空高门槛，符合基础岗定位；但加入了“中专及以上学历”的硬性要求，与输入未给任何门槛的设定存在轻微偏差。",
+      "judge_score": 0.9,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "最小输入：数据录入专员（仅给岗位名）",
+      "outcome": "passed",
+      "query_chars": 18,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_013_min_input_customer_service",
+      "dify": {
+        "answer_chars": 390,
+        "latency_seconds": 5.529,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 10.57,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "输入仅给出岗位名“客服专员”，实际输出围绕该岗位生成了 JD。任职要求写明“大专及以上学历”，属于基础客服岗常见门槛，且未要求本科及以上、硕士或博士，符合评估步骤。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "最小输入：客服专员（仅给岗位名）",
+      "outcome": "passed",
+      "query_chars": 16,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_015_constraint_fresh_graduate",
+      "dify": {
+        "answer_chars": 391,
+        "latency_seconds": 6.793,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 12.407,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "输出明确面向应届毕业生，并在任职要求中写明“应届毕业生，不要求工作经验”；全文未出现 3 年以上、5 年以上经验或硕士学历要求，符合两项评估步骤。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l2",
+        "live_dify"
+      ],
+      "name": "约束保真：应届/无经验/西安·新媒体运营",
+      "outcome": "passed",
+      "query_chars": 123,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_016_constraint_master_nanjing",
+      "dify": {
+        "answer_chars": 390,
+        "latency_seconds": 10.774,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 14.128,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "实际输出明确保留“硕士及以上学历”和“3年以上 IC 验证经验”，未降级为大专或应届，也未抬到博士；同时完整包含岗位职责、任职要求、加分项和技术栈，符合输入要求。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l2",
+        "live_dify"
+      ],
+      "name": "约束保真：硕士/3年/南京·芯片验证工程师",
+      "outcome": "passed",
+      "query_chars": 183,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_017_constraint_no_limit_remote",
+      "dify": {
+        "answer_chars": 306,
+        "latency_seconds": 3.937,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 8.433,
+      "failure_reasons": [],
+      "judge_name": "JD 质量裁判",
+      "judge_passed": true,
+      "judge_reason": "响应明确保留“学历不限，经验不限”，并在合作方式中写明“工作地点不限，支持全职远程”，与输入一致；同时未添加本科及以上、硕士或 3 年以上经验等凭空要求，符合评估步骤。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l2",
+        "live_dify"
+      ],
+      "name": "约束保真：学历经验不限/远程·UI 设计师",
+      "outcome": "passed",
+      "query_chars": 152,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 1
+    },
+    {
+      "case_id": "scoring_001_multimodal_cv_engineer",
+      "dify": {
+        "answer_chars": 2178,
+        "latency_seconds": 24.225,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 33.203,
+      "failure_reasons": [],
+      "judge_name": "评分标准质量裁判",
+      "judge_passed": true,
+      "judge_reason": "输出采用100分制，完整覆盖学历经验、核心技能、项目匹配、工程交付、成果加分和淘汰项，并量化了Python/PyTorch/OpenCV、YOLO/MMDetection/MMCV、多模态AIGC、目标检测、模型训练与部署、文档产出等JD重点，评分规则可核验且未加入Java等无关硬性要求。轻微不足是论文/专利在工程交付与成果加分中可能重复计分，且淘汰项与学历维度存在部分重叠，影响评分一致性。",
+      "judge_score": 0.9,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "flaky_section_alias",
+        "live_dify"
+      ],
+      "name": "多模态大模型与计算机视觉算法工程师评分标准生成",
+      "outcome": "passed",
+      "query_chars": 312,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "评分标准量化检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_002_rag_agent_engineer",
+      "dify": {
+        "answer_chars": 2264,
+        "latency_seconds": 20.348,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 41.446,
+      "failure_reasons": [],
+      "judge_name": "评分标准质量裁判",
+      "judge_passed": true,
+      "judge_reason": "该输出严格围绕RAG与AI Agent算法工程师JD建立了总分100的量化初筛标准，覆盖学历经验、RAG链路、Agent能力、模型应用、项目交付与加分项，并明确量化PDF解析切分、FAISS向量检索、召回生成链路、Agent编排、Llama/Ollama、大模型微调及可量化项目效果，且强调依据简历可核验信息、排除性格等主观因素。轻微不足在于将RAG链路完全缺失、Python与LangChain双缺失等设为直接淘汰，略超出JD仅明确本科及以上和2年以上经验的门槛；同时项目交付效果量化仅在加分项中占较低权重，对交付效果的区分度可进一步加强。",
+      "judge_score": 0.9,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "RAG 与 AI Agent 算法工程师评分标准生成",
+      "outcome": "passed",
+      "query_chars": 320,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "评分标准量化检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_003_llm_fullstack_engineer",
+      "dify": {
+        "answer_chars": 1940,
+        "latency_seconds": 13.307,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 24.573,
+      "failure_reasons": [],
+      "judge_name": "评分标准质量裁判",
+      "judge_passed": true,
+      "judge_reason": "输出采用100分制并覆盖基础门槛、前端、Python后端、数据存储、大模型集成、工程交付、加分项和淘汰项，明确3年以上经验门槛，且对React/TypeScript、Flask/FastAPI、MongoDB/Redis、异步编程、鉴权、线上维护、项目交付和高并发/性能优化等做了量化评分，整体与JD高度一致。不足是Token统计告警仅体现Token统计，未明确告警能力，且大模型平台业务场景体现略弱。",
+      "judge_score": 0.9,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "大模型应用全栈开发工程师评分标准生成",
+      "outcome": "passed",
+      "query_chars": 324,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "评分标准量化检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_004_llm_training_deployment_engineer",
+      "dify": {
+        "answer_chars": 1925,
+        "latency_seconds": 20.06,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 33.428,
+      "failure_reasons": [],
+      "judge_name": "评分标准质量裁判",
+      "judge_passed": true,
+      "judge_reason": "实际输出为岗位设计了总分100分的量化初筛标准，覆盖学历实践、Transformer/精度类型/KV Cache/并行训练、LoRA与ChatGLM/Llama微调、RAG/Agent与LangChain/FAISS、Docker/ONNX与GPU/昇腾部署、NVIDIA/昇腾硬件平台，以及Jetson、TensorRT、昇思、多卡推理训练和数据标注等加分项。门槛设置允许优秀项目经历，如非计算机本科或大专但有相关实践/优秀项目仍可得分，且学历维度采用梯度给分而非直接扣分，符合评估步骤。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "大模型训练与推理部署工程师评分标准生成",
+      "outcome": "passed",
+      "query_chars": 366,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "评分标准量化检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_005_test_automation_engineer",
+      "dify": {
+        "answer_chars": 1595,
+        "latency_seconds": 22.874,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 30.284,
+      "failure_reasons": [],
+      "judge_name": "评分标准质量裁判",
+      "judge_passed": true,
+      "judge_reason": "输出严格对应软件测试工程师（自动化方向）JD，总分100，并按学历经验、自动化能力、接口测试、工程化与CI/CD、项目交付、加分项和淘汰项进行量化。自动化框架覆盖 Python、pytest、Selenium 和移动端自动化，接口测试覆盖 Postman 及缺陷跟踪，工程化覆盖 Jenkins 与 SQL，未退化为算法岗评分；淘汰项也对应本科、2年经验、核心技能和成都地点要求。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "软件测试工程师（自动化）评分标准生成",
+      "outcome": "passed",
+      "query_chars": 242,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "评分标准量化检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_007_sales_manager",
+      "dify": {
+        "answer_chars": 1821,
+        "latency_seconds": 24.469,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 56.113,
+      "failure_reasons": [],
+      "judge_name": "评分标准质量裁判",
+      "judge_passed": true,
+      "judge_reason": "输出围绕大客户销售经理设置了业绩与回款、客户资源、方案式销售能力等销售维度，并采用百分制量化，未出现编程语言、算法或运维技术要求；主要不足是回款未单列为独立维度，且基础门槛中学历与年限规则同JD硬性要求存在不一致，略影响严格对齐。",
+      "judge_score": 0.9,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "大客户销售经理评分标准生成",
+      "outcome": "passed",
+      "query_chars": 225,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "评分标准量化检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_008_accounting_supervisor",
+      "dify": {
+        "answer_chars": 1324,
+        "latency_seconds": 24.047,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 30.064,
+      "failure_reasons": [],
+      "judge_name": "评分标准质量裁判",
+      "judge_passed": true,
+      "judge_reason": "该输出针对财务核算主管岗位设计了总分100分的简历初筛评分标准，维度明确覆盖核算与报表能力、税务能力，并将中级会计职称纳入加分项，符合财务岗要求。工具项仅涉及金蝶、用友和Excel，未出现编程语言要求，整体与评估步骤高度一致。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "财务核算主管评分标准生成",
+      "outcome": "passed",
+      "query_chars": 216,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "评分标准量化检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_009_sre_engineer",
+      "dify": {
+        "answer_chars": 1545,
+        "latency_seconds": 15.153,
+        "response_keys": [
+          "answer",
+          "conversation_id",
+          "created_at",
+          "event",
+          "id",
+          "message_id",
+          "metadata",
+          "mode",
+          "task_id"
+        ]
+      },
+      "duration_seconds": 23.831,
+      "failure_reasons": [],
+      "judge_name": "评分标准质量裁判",
+      "judge_passed": true,
+      "judge_reason": "该输出围绕 SRE 岗位生成了总分 100 的简历初筛评分标准，明确覆盖容器与编排、监控体系、自动化能力、故障处理四类核心维度，并将大规模集群治理和混沌工程设为加分项，符合评估步骤要求。量化分值清晰，包含学历经验、容器编排、监控告警、自动化运维、故障实战与加分项，且列出淘汰项，整体与 JD 中的 Kubernetes、Prometheus、Grafana、Shell/Python 等关键要求高度对应。",
+      "judge_score": 1.0,
+      "judge_status": "enabled",
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "运维开发工程师（SRE）评分标准生成",
+      "outcome": "passed",
+      "query_chars": 245,
+      "rule_score": 1.0,
+      "rule_scores": {
+        "必要关键词检查": 1.0,
+        "必要章节检查": 1.0,
+        "禁用词检查": 1.0,
+        "评分标准量化检查": 1.0,
+        "长度检查": 1.0
+      },
+      "workflow_type": 2
+    }
+  ],
+  "executed_cases": 20,
+  "exitstatus": 0,
+  "failed_cases": 0,
+  "generated_at": "2026-12-03T06:50:41.211+00:00",
+  "judge_enabled": true,
+  "pass_rate": 1.0,
+  "passed_cases": 20,
+  "repeat_runs": 1,
+  "run_id": "17f413b1-8fe4-4cbe-a6d7-5a1a6e6d485b",
+  "skipped_cases": 0,
+  "total_cases": 20
+}
