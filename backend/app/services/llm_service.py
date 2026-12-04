@@ -20,17 +20,14 @@ class LLMService:
     """LLM交互服务"""
 
     def __init__(self):
-        # 使用配置的LLM初始化OpenAI客户端
-        llm_api_key = getattr(settings, 'LLM_API_KEY', None) or settings.LLM_API_KEY
-        llm_base_url = getattr(settings, 'LLM_BASE_URL', None) or 'https://dashscope.aliyuncs.com/compatible-mode/v1'
-        self.llm_model = getattr(settings, 'LLM_MODEL', 'qwen-max')
-
-        # 传递base_url，除非是默认的OpenAI URL
-        client_kwargs = {'api_key': llm_api_key}
-        if llm_base_url != 'https://api.openai.com/v1':
-            client_kwargs['base_url'] = llm_base_url
-
-        self.client = openai.AsyncOpenAI(**client_kwargs)
+        # 使用配置的 chat endpoint 初始化OpenAI客户端（网关优先，见 settings.chat_endpoint）
+        llm_api_key, llm_base_url, self.llm_model = settings.chat_endpoint
+        self.client = openai.AsyncOpenAI(api_key=llm_api_key, base_url=llm_base_url)
+        if settings.GATEWAY_BASE_URL:
+            logger.info(
+                "LLMService chat 链路走 MLflow 网关: base_url=%s endpoint=%s",
+                llm_base_url, self.llm_model,
+            )
 
         # 对于嵌入，我们将使用自定义实现，因为我们有不同的API
         self.embedding_api_key = settings.EMBEDDING_API_KEY or settings.LLM_API_KEY

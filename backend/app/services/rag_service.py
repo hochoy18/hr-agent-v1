@@ -39,11 +39,12 @@ class RAGService:
         # 初始化重排服务
         self.rerank_service = get_rerank_service()
 
-        # 初始化LLM
+        # 初始化LLM（网关优先，见 settings.chat_endpoint）
+        llm_api_key, llm_base_url, llm_model = settings.chat_endpoint
         self.llm = ChatOpenAI(
-            model=settings.LLM_MODEL,
-            api_key=settings.LLM_API_KEY,
-            base_url=settings.LLM_BASE_URL,
+            model=llm_model,
+            api_key=llm_api_key,
+            base_url=llm_base_url,
             temperature=0.7,
             max_tokens=2000
         )
@@ -129,10 +130,11 @@ class RAGService:
                 ("human", "原始查询：{question}\n请返回 JSON 格式结果")
             ])
 
+            enhancer_api_key, enhancer_base_url, enhancer_model = settings.chat_endpoint
             enhancer_llm = ChatOpenAI(
-                model=settings.LLM_MODEL,
-                api_key=settings.LLM_API_KEY,
-                base_url=settings.LLM_BASE_URL,
+                model=enhancer_model,
+                api_key=enhancer_api_key,
+                base_url=enhancer_base_url,
                 temperature=0.2,
                 max_tokens=512
             )
@@ -482,10 +484,11 @@ class RAGService:
             )
             # 使用确定性分类器LLM
             from langchain_openai import ChatOpenAI
+            classifier_api_key, classifier_base_url, classifier_model = settings.chat_endpoint
             classifier_llm = ChatOpenAI(
-                model=settings.LLM_MODEL,
-                api_key=settings.LLM_API_KEY,
-                base_url=settings.LLM_BASE_URL,
+                model=classifier_model,
+                api_key=classifier_api_key,
+                base_url=classifier_base_url,
                 temperature=0,
                 max_tokens=50
             )
