@@ -21,6 +21,7 @@ from langchain_openai import ChatOpenAI
 from app.services.embedding_service import get_embedding_service
 from app.services.rerank_service import get_rerank_service
 from app.core.config import settings
+from app.core.observability import is_enabled, set_span_attributes, set_span_outputs, traced_span
 
 logger = logging.getLogger(__name__)
 
@@ -187,71 +188,103 @@ class RAGService:
         - 英文和数字使用 OR 前缀 tsquery
         - 中文及扩展关键词分别使用 ILIKE，按关键词命中比例排序
         返回 (LangChainDocument, score) 列表，与向量检索输出格式一致。
+
+        MLflow：裸 SQL 全文检索 autolog 抓不到，用 traced_span 补 RETRIEVER span。
         """
-        try:
-            terms = self._extract_keyword_terms(query, extra_terms)
-            if not terms:
+        with traced_span(
+            "rag.retrieve.keyword",
+            "RETRIEVER",
+            inputs={
+                "query": query,
+                "collection": collection_name,
+                "k": k,
+                "knowledge_base_id": str(knowledge_base_id) if knowledge_base_id else None,
+                "extra_terms": extra_terms,
+            },
+        ) as span:
+            try:
+                terms = self._extract_keyword_terms(query, extra_terms)
+                set_span_attributes(span, {"terms": terms})
+                if not terms:
+                    set_span_outputs(span, {"count": 0, "results": []})
+                    return []
+
+                english_terms = [term for term in terms if re.fullmatch(r"[a-z0-9]+", term)]
+                tsquery_or = " | ".join(f"{term}:*" for term in english_terms) if english_terms else None
+
+                params = {
+                    "collection_name": collection_name,
+                    "limit": k,
+                }
+                keyword_conditions = []
+                keyword_score_parts = []
+                for index, term in enumerate(terms):
+                    param_name = f"term_{index}"
+                    escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                    params[param_name] = f"%{escaped_term}%"
+                    keyword_conditions.append(f"document ILIKE :{param_name} ESCAPE E'\\\\'")
+                    keyword_score_parts.append(
+                        f"CASE WHEN document ILIKE :{param_name} ESCAPE E'\\\\' THEN 1.0 ELSE 0.0 END"
+                    )
+
+                keyword_match_sql = " OR ".join(keyword_conditions)
+                keyword_score_sql = f"({' + '.join(keyword_score_parts)}) / {len(terms)}.0"
+                match_conditions = [keyword_match_sql]
+                if tsquery_or:
+                    params["tsq"] = tsquery_or
+                    ts_rank_sql = "ts_rank_cd(to_tsvector('simple', document), to_tsquery('simple', :tsq))"
+                    match_conditions.insert(
+                        0,
+                        "to_tsvector('simple', document) @@ to_tsquery('simple', :tsq)"
+                    )
+                else:
+                    ts_rank_sql = "0.0"
+                relevance_score_sql = f"({ts_rank_sql} + {keyword_score_sql})"
+                base_sql = (
+                    "SELECT id, document, cmetadata, "
+                    f"{relevance_score_sql} AS relevance_score "
+                    "FROM langchain_pg_embedding "
+                    "WHERE cmetadata->>'collection_name' = :collection_name "
+                    f"AND ({' OR '.join(match_conditions)}) "
+                )
+
+                if knowledge_base_id:
+                    base_sql += "AND cmetadata->>'knowledge_base_id' = :kb_id "
+                    params["kb_id"] = str(knowledge_base_id)
+
+                base_sql += "ORDER BY relevance_score DESC LIMIT :limit"
+
+                res2 = await self.db.execute(text(base_sql), params)
+                rows = res2.fetchall()
+                results: List[tuple] = []
+                for r in rows:
+                    doc_text = r[1]
+                    metadata = r[2] or {}
+                    page_content = doc_text
+                    lc_doc = LangChainDocument(page_content=page_content, metadata=metadata)
+                    results.append((lc_doc, float(r[3]) if r[3] is not None else 0.0))
+                set_span_outputs(
+                    span,
+                    {
+                        "count": len(results),
+                        "results": [
+                            {
+                                "document_id": d.metadata.get("document_id"),
+                                "chunk_index": d.metadata.get("chunk_index"),
+                                "score": round(float(s), 4),
+                                "preview": d.page_content[:120],
+                            }
+                            for d, s in results[:10]
+                        ],
+                    },
+                )
+                return results
+            except Exception as e:
+                logger.warning(f"tsvector搜索错误: {e}")
+                await self.db.rollback()
+                set_span_attributes(span, {"search_error": str(e)[:200]})
+                set_span_outputs(span, {"count": 0, "results": []})
                 return []
-
-            english_terms = [term for term in terms if re.fullmatch(r"[a-z0-9]+", term)]
-            tsquery_or = " | ".join(f"{term}:*" for term in english_terms) if english_terms else None
-
-            params = {
-                "collection_name": collection_name,
-                "limit": k,
-            }
-            keyword_conditions = []
-            keyword_score_parts = []
-            for index, term in enumerate(terms):
-                param_name = f"term_{index}"
-                escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-                params[param_name] = f"%{escaped_term}%"
-                keyword_conditions.append(f"document ILIKE :{param_name} ESCAPE E'\\\\'")
-                keyword_score_parts.append(
-                    f"CASE WHEN document ILIKE :{param_name} ESCAPE E'\\\\' THEN 1.0 ELSE 0.0 END"
-                )
-
-            keyword_match_sql = " OR ".join(keyword_conditions)
-            keyword_score_sql = f"({' + '.join(keyword_score_parts)}) / {len(terms)}.0"
-            match_conditions = [keyword_match_sql]
-            if tsquery_or:
-                params["tsq"] = tsquery_or
-                ts_rank_sql = "ts_rank_cd(to_tsvector('simple', document), to_tsquery('simple', :tsq))"
-                match_conditions.insert(
-                    0,
-                    "to_tsvector('simple', document) @@ to_tsquery('simple', :tsq)"
-                )
-            else:
-                ts_rank_sql = "0.0"
-            relevance_score_sql = f"({ts_rank_sql} + {keyword_score_sql})"
-            base_sql = (
-                "SELECT id, document, cmetadata, "
-                f"{relevance_score_sql} AS relevance_score "
-                "FROM langchain_pg_embedding "
-                "WHERE cmetadata->>'collection_name' = :collection_name "
-                f"AND ({' OR '.join(match_conditions)}) "
-            )
-
-            if knowledge_base_id:
-                base_sql += "AND cmetadata->>'knowledge_base_id' = :kb_id "
-                params["kb_id"] = str(knowledge_base_id)
-
-            base_sql += "ORDER BY relevance_score DESC LIMIT :limit"
-
-            res2 = await self.db.execute(text(base_sql), params)
-            rows = res2.fetchall()
-            results: List[tuple] = []
-            for r in rows:
-                doc_text = r[1]
-                metadata = r[2] or {}
-                page_content = doc_text
-                lc_doc = LangChainDocument(page_content=page_content, metadata=metadata)
-                results.append((lc_doc, float(r[3]) if r[3] is not None else 0.0))
-            return results
-        except Exception as e:
-            logger.warning(f"tsvector搜索错误: {e}")
-            await self.db.rollback()
-            return []
 
     async def _merge_docs_with_scores(
         self,
@@ -509,7 +542,11 @@ class RAGService:
         context_limit: int = settings.CONTEXT_LIMIT
     ):
         """
-        使用RAG工作流进行流式响应的问题提问
+        使用RAG工作流进行流式响应的问题提问（MLflow 埋点外壳）。
+
+        根 span `rag.ask_question` 把意图分类、查询改写、两路检索、重排、最终生成
+        （含 langchain/openai autolog 自动产生的子 span）聚进同一条 trace；
+        未启用时直接透传 _ask_question_stream_impl，零开销。
 
         Args:
             question: 用户问题
@@ -521,6 +558,64 @@ class RAGService:
         Yields:
             包含流式响应数据的字典
         """
+        if not is_enabled():
+            async for chunk in self._ask_question_stream_impl(
+                question, user_id, knowledge_base_id, conversation_history, context_limit
+            ):
+                yield chunk
+            return
+
+        answer_parts: List[str] = []
+        num_sources = 0
+        context_used = None
+        with traced_span(
+            "rag.ask_question",
+            "CHAIN",
+            inputs={
+                "question": question,
+                "user_id": str(user_id),
+                "knowledge_base_id": str(knowledge_base_id) if knowledge_base_id else None,
+                "context_limit": context_limit,
+                "history_turns": len(conversation_history or []),
+            },
+            user=str(user_id),
+        ) as span:
+            async for chunk in self._ask_question_stream_impl(
+                question, user_id, knowledge_base_id, conversation_history, context_limit
+            ):
+                if isinstance(chunk, dict):
+                    ctype = chunk.get("type")
+                    if ctype == "chunk":
+                        answer_parts.append(str(chunk.get("content") or ""))
+                    elif ctype == "start":
+                        num_sources = chunk.get("num_sources", 0)
+                        context_used = chunk.get("context_used")
+                    elif ctype == "end":
+                        num_sources = chunk.get("num_sources", num_sources)
+                    elif ctype == "error":
+                        set_span_attributes(span, {"rag_error": str(chunk.get("error"))[:200]})
+                yield chunk
+
+            answer = "".join(answer_parts)
+            set_span_outputs(
+                span,
+                {
+                    "answer": answer,
+                    "answer_chars": len(answer),
+                    "context_used": context_used,
+                    "num_sources": num_sources,
+                },
+            )
+
+    async def _ask_question_stream_impl(
+        self,
+        question: str,
+        user_id: UUID,
+        knowledge_base_id: Optional[UUID] = None,
+        conversation_history: Optional[List[Dict[str, str]]] = None,
+        context_limit: int = settings.CONTEXT_LIMIT
+    ):
+        """RAG 流式问答主流程（检索两路 + 合并重排 + 生成），埋点见 ask_question_stream 外壳。"""
         try:
             conversation_history = conversation_history or []
 
@@ -601,11 +696,38 @@ class RAGService:
                 filter_conditions["knowledge_base_id"] = str(knowledge_base_id)
 
             # 多路径检索：内容（向量）+ 文本（tsvector）
-            content_results = vector_store.similarity_search_with_relevance_scores(
-                rewritten_query,
-                k=context_limit,
-                filter=filter_conditions if filter_conditions else None
-            )
+            # PGVector 检索：内部 embeddings（openai SDK）由 autolog 采集，
+            # 检索本体（SQL 相似度查询）autolog 抓不到，补 RETRIEVER span
+            with traced_span(
+                "rag.retrieve.vector",
+                "RETRIEVER",
+                inputs={
+                    "query": rewritten_query,
+                    "k": context_limit,
+                    "collection": collection_name,
+                    "filter": filter_conditions or None,
+                },
+            ) as vspan:
+                content_results = vector_store.similarity_search_with_relevance_scores(
+                    rewritten_query,
+                    k=context_limit,
+                    filter=filter_conditions if filter_conditions else None
+                )
+                set_span_outputs(
+                    vspan,
+                    {
+                        "count": len(content_results),
+                        "results": [
+                            {
+                                "document_id": d.metadata.get("document_id"),
+                                "chunk_index": d.metadata.get("chunk_index"),
+                                "score": round(float(s), 4),
+                                "preview": d.page_content[:120],
+                            }
+                            for d, s in content_results[:10]
+                        ],
+                    },
+                )
             text_results = await self._tsvector_search(
                 collection_name,
                 question,

@@ -32,6 +32,7 @@ from app.schemas.document import DocumentCreate, DocumentUpdate
 from app.core.config import settings
 from app.utils.text_utils import extract_text_content
 from app.services.lightweight_document_service import BaseDocumentService
+from app.core.observability import set_span_outputs, traced_span
 
 logger = logging.getLogger(__name__)
 
@@ -508,11 +509,37 @@ class EnhancedDocumentService(BaseDocumentService):
             if category:
                 filter_conditions["category"] = category
 
-            results = vector_store.similarity_search_with_score(
-                query=query,
-                k=limit,
-                filter=filter_conditions if filter_conditions else None
-            )
+            with traced_span(
+                "document.semantic_search",
+                "RETRIEVER",
+                inputs={
+                    "query": query,
+                    "k": limit,
+                    "collection": collection_name,
+                    "filter": filter_conditions or None,
+                    "similarity_threshold": similarity_threshold,
+                },
+            ) as span:
+                results = vector_store.similarity_search_with_score(
+                    query=query,
+                    k=limit,
+                    filter=filter_conditions if filter_conditions else None
+                )
+                set_span_outputs(
+                    span,
+                    {
+                        "count": len(results),
+                        "results": [
+                            {
+                                "document_id": d.metadata.get("document_id"),
+                                "chunk_index": d.metadata.get("chunk_index"),
+                                "distance": round(float(s), 4),
+                                "preview": d.page_content[:120],
+                            }
+                            for d, s in results[:10]
+                        ],
+                    },
+                )
             
             # 格式化结果
             search_results = []

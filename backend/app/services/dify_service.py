@@ -11,6 +11,7 @@ import httpx
 from fastapi import HTTPException
 from app.core.config import settings
 from app.core.logging import logger
+from app.core.observability import trace_dify_stream, trace_dify_sync
 
 
 class DifyService:
@@ -24,6 +25,7 @@ class DifyService:
         if not self.api_key:
             raise ValueError("DIFY_API_KEY是必需的但未配置")
 
+    @trace_dify_stream
     async def call_workflow_stream(
         self,
         workflow_type: int,
@@ -125,6 +127,7 @@ class DifyService:
             logger.error(f"Dify工作流调用中出现意外错误: {str(e)}")
             raise HTTPException(status_code=500, detail=f"内部服务器错误: {str(e)}")
 
+    @trace_dify_sync
     async def call_workflow_sync(
         self,
         workflow_type: int,
