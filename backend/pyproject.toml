@@ -84,6 +84,7 @@ dependencies = [
     "MarkupSafe==3.0.3",
     "marshmallow==3.26.1",
     "mccabe==0.7.0",
+    "mlflow>=3.18,<4",
     "multidict==6.7.0",
     "mypy==1.18.2",
     "mypy_extensions==1.1.0",
