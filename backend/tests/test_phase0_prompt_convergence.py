@@ -10,7 +10,9 @@ import re
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
-SOURCE_DIRS = (BACKEND / "app", BACKEND / "skills")
+# 扫描范围与 docs/prompt-inventory.md 一致:app/、skills/、scripts/ 全量;
+# tests/ 排除是设计使然——本文件自带被守卫的字面量针脚,自扫必假阳性。
+SOURCE_DIRS = (BACKEND / "app", BACKEND / "skills", BACKEND / "scripts")
 
 _MEMORY_PREFIX_RE = re.compile(r"历史对话记忆（[^）]*）")
 _EMAIL_LEAD = "请先遵循下面的 SKILL.md 工作流"

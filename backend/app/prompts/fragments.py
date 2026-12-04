@@ -15,7 +15,7 @@ MEMORY_HEADER = "历史对话记忆（仅用于理解上下文和指代，不要
 def build_memory_section(memory_context: str) -> str:
     """记忆注入前缀块:头句 + 换行 + 记忆原文;无记忆时返回空串。
 
-    宿主模板自行决定尾随空白(SystemMessage 直接取本串,
+    宿主 prompt 自行决定尾随空白(SystemMessage 直接取本串,
     拼进长 prompt 的调用方按各自形状补 \\n)。
     """
     if not memory_context:

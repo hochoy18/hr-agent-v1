@@ -15,10 +15,15 @@ from __future__ import annotations
 from typing import Mapping, Optional
 
 
+def _label_lines(fields: Mapping[str, Optional[str]]) -> list[str]:
+    """按传入顺序输出非空的"标签：值"行(两 query 共用的排布规则)。"""
+    return [f"{label}：{value}" for label, value in fields.items() if value]
+
+
 def build_jd_query(requirements_text: str, fields: Mapping[str, Optional[str]]) -> str:
     """岗位 JD 生成 query;fields 为按序去空后的"标签：值"字段。"""
     parts = [f"请基于以下招聘需求生成一份专业、完整、适合发布的中文岗位JD：{requirements_text}"]
-    parts.extend(f"{label}：{value}" for label, value in fields.items() if value)
+    parts.extend(_label_lines(fields))
     return "\n".join(parts)
 
 
@@ -30,5 +35,5 @@ def build_scoring_criteria_query(jd_content: str, fields: Optional[Mapping[str, 
         "请包含技能匹配、工作经验、教育背景、项目经验、加分项和淘汰项，并给出可操作的分值区间。",
     ]
     if fields:
-        parts.extend(f"{label}：{value}" for label, value in fields.items() if value)
+        parts.extend(_label_lines(fields))
     return "\n".join(parts)

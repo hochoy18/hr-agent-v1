@@ -1,0 +1,181 @@
+"""prompt 渲染文本 golden diff 工具(Phase 0 收口判据,AC"高风险链路一次性 diff"的复现工具)。
+
+用法(在 backend/ 目录下):
+    python scripts/prompt_render_diff.py capture before.json   # 改动前(或基线 checkout)
+    python scripts/prompt_render_diff.py capture after.json    # 改动后
+    python scripts/prompt_render_diff.py diff before.json after.json
+
+capture 走"当前代码"渲染同一组调用点(相同样例输入):记忆块/邮件草稿/JD 与评分 query/
+两个 REST 端点的 Dify query。diff 输出哪些键字节一致、哪些变了。
+Phase 0 结论(2026-12-04,commit 664fbe2):13 键中 7 键字节一致——面试/编辑链的
+core._format_memory_for_prompt 及 resources 两个 query builder 在内;6 键变化全部
+对应 docs/prompt-inventory.md 的取舍记录,无第三类差异。
+"""
+from __future__ import annotations
+
+import asyncio
+import difflib
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND))
+
+MEM = "用户: 帮我生成JD\n助手: 好的，已完成"
+MSG = "写一封面试邀约邮件"
+SKILL_MD = "SKILL.md 工作流正文"
+JD_CONTENT = "岗位：后端工程师\n职责：…\n要求：…"
+
+
+def capture() -> dict:
+    from app.agent.chains.core import _AgentServiceCoreMixin
+    from app.agent.chains.resources import _AgentServiceResourcesMixin
+
+    golden: dict = {}
+    core = object.__new__(_AgentServiceCoreMixin)
+    res = object.__new__(_AgentServiceResourcesMixin)
+
+    golden["core._format_memory_for_prompt"] = core._format_memory_for_prompt(MEM)
+    golden["core._format_memory_for_prompt(empty)"] = core._format_memory_for_prompt("")
+    golden["core._build_memory_augmented_prompt"] = core._build_memory_augmented_prompt(MSG, MEM)
+    golden["core._build_memory_augmented_prompt(empty)"] = core._build_memory_augmented_prompt(MSG, "")
+
+    from app.prompts.skill_email import build_skill_email_draft_prompt
+
+    golden["email_draft_builder"] = build_skill_email_draft_prompt(MSG, MEM, SKILL_MD)
+    golden["email_draft_builder(nomem)"] = build_skill_email_draft_prompt(MSG, "", SKILL_MD)
+
+    parsed = {
+        "job_title": "后端工程师",
+        "department": "研发部",
+        "location": "杭州",
+        "salary": "30-50K",
+        "experience": "3年+",
+        "education": "本科",
+        "skills": ["Python", "Go"],
+    }
+    golden["resources._build_jd_query"] = res._build_jd_query("招一名后端工程师", parsed)
+    golden["resources._build_scoring_criteria_query"] = res._build_scoring_criteria_query(JD_CONTENT)
+
+    spec = importlib.util.spec_from_file_location(
+        "email_workflow_capture", BACKEND / "skills" / "hr-agent-email" / "scripts" / "email_workflow.py"
+    )
+    ew = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ew)
+
+    captured: dict = {}
+
+    class FakeLLM:
+        async def generate_response(self, prompt):
+            captured["p"] = prompt
+            return "主题：T\n正文：B"
+
+    for key, memory in (("email_workflow.run_draft_phase.prompt", MEM),
+                        ("email_workflow.run_draft_phase.prompt(nomem)", "")):
+        captured.clear()
+        asyncio.run(
+            ew.run_draft_phase(
+                {
+                    "llm_service": FakeLLM(),
+                    "message": MSG,
+                    "memory_context": memory,
+                    "skill_markdown": SKILL_MD,
+                    "confirmation_action": "send_email",
+                }
+            )
+        )
+        golden[key] = captured["p"]
+
+    import app.api.v1.endpoints.hr_workflows as hwe
+
+    queries: list = []
+
+    class FakeDify:
+        def __init__(self, *a, **k):
+            pass
+
+        async def call_workflow_sync(self, workflow_type=None, query=None, conversation_id=None, additional_inputs=None):
+            queries.append(query)
+            return {"answer": "x"}
+
+    hwe.DifyService = FakeDify
+
+    from app.schemas.job_description import JDGenerateRequest
+    from app.schemas.scoring_criteria import ScoringCriteriaGenerateRequest
+
+    captured.clear()
+    queries.clear()
+    asyncio.run(
+        hwe.generate_job_description(
+            JDGenerateRequest(
+                requirements="3年经验，会Python和Go",
+                position_title="后端工程师",
+                department="研发部",
+                experience_level="3年",
+                stream=False,
+            ),
+            current_user=None,
+            db=None,
+        )
+    )
+    golden["endpoint.generate-jd.query"] = queries[0]
+
+    for key, req in (
+        ("endpoint.generate-scoring-criteria.query",
+         ScoringCriteriaGenerateRequest(
+             jd_content=JD_CONTENT,
+             job_title="后端工程师",
+             requirements={"experience": "3年", "education": "本科", "skills": ["Python", "Go"]},
+             stream=False,
+         )),
+        ("endpoint.generate-scoring-criteria.query(minimal)",
+         ScoringCriteriaGenerateRequest(jd_content=JD_CONTENT, stream=False)),
+    ):
+        queries.clear()
+        asyncio.run(hwe.generate_scoring_criteria(req, current_user=None, db=None))
+        golden[key] = queries[0]
+
+    return golden
+
+
+def _diff(before: dict, after: dict) -> int:
+    same, changed = [], []
+    for key in sorted(set(before) | set(after)):
+        if before.get(key) == after.get(key):
+            same.append(key)
+        else:
+            changed.append(key)
+    print(f"== BYTE-IDENTICAL ({len(same)}):")
+    for key in same:
+        print("  ", key)
+    print(f"== CHANGED ({len(changed)}) — 对照 docs/prompt-inventory.md 取舍记录:")
+    for key in changed:
+        print("  ", key)
+        for line in difflib.unified_diff(
+            (before.get(key) or "").splitlines(), (after.get(key) or "").splitlines(),
+            lineterm="", n=0,
+        ):
+            print("     ", line[:160])
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if argv[0:1] == ["capture"] and len(argv) == 2:
+        with open(argv[1], "w", encoding="utf-8") as f:
+            json.dump(capture(), f, ensure_ascii=False, indent=2, sort_keys=True)
+        print("captured ->", argv[1])
+        return 0
+    if argv[0:1] == ["diff"] and len(argv) == 3:
+        with open(argv[1], encoding="utf-8") as f:
+            before = json.load(f)
+        with open(argv[2], encoding="utf-8") as f:
+            after = json.load(f)
+        return _diff(before, after)
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

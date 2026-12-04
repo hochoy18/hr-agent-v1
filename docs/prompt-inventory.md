@@ -33,9 +33,27 @@ Issue #2(T1)的交付物:Phase 0 纯重构收口后,全项目静态 prompt 骨�
 邮件 prompt 中原第三种记忆标号"历史上下文:"(2 处)随宿主合并统一改走
 `fragments.memory_header`,不再存在第三种句式。
 
+被舍弃的端点文案原文存档(取自 git `2d1cd08:backend/app/api/v1/endpoints/hr_workflows.py`,
+仅作记录,代码中已不存在;`dify_queries.py` docstring 所指的记录即本段):
+
+```text
+# generate-jd 旧引导句(其后"岗位名称：/部门：/经验要求："标签行版式与共享 builder 相同)
+请基于给定要求，生成岗位JD。要求如下：{requirements}
+
+# generate-scoring-criteria 旧骨架(固定权重版;\n 表示原串中的显式换行符)
+请基于以下JD内容，生成详细的简历评分标准：\n{jd_content}
+\n请生成包含以下维度的评分标准：
+1. 技能匹配度（40%）
+2. 工作经验匹配度（30%）
+3. 教育背景匹配度（15%）
+4. 项目经验匹配度（15%）
+\n每个维度请提供具体的评分细则和分数区间。
+(再追加 岗位名称/经验要求/学历要求/技能要求 标签行)
+```
+
 ### 3. 渲染文本 diff 证据(一次性 golden 对比,接缝 ② 的补充判据)
 
-合并前后各渲染一次同一组入口(相同样例输入:记忆文本、用户需求、SKILL.md 占位、
+合并前后各渲染一次同一组调用点(相同样例输入:记忆文本、用户需求、SKILL.md 占位、
 JD 样例),对比 13 个渲染键:
 
 - **字节一致(7)**:`core._format_memory_for_prompt`(空/非空)——面试候选解析、
@@ -132,6 +150,9 @@ JD 样例),对比 13 个渲染键:
 
 - 机械判据:全量 `pytest`(含 dify_deepeval 离线模式)绿 = 行为零 diff 的接缝 ②。
 - 结构性不变量:`tests/test_phase0_prompt_convergence.py` 断言三集群"字面量只出现在
-  事实源文件"+ 死 prompt 已删,防再漂移。
-- 渲染 diff 证据:见本文"一.3";对比脚本为一次性工具(会话产物),清单与取舍以本文为准。
+  事实源文件" + 死 prompt 已删,防再漂移;扫描范围为 `backend/app/`、`backend/skills/`、
+  `backend/scripts/`(`backend/tests/` 因测试文件自带针脚字面量而按设计排除)。
+- 渲染 diff 证据:见本文"一.3";对比工具已入库 `backend/scripts/prompt_render_diff.py`
+  (capture/diff 两模式,基线可用 `git stash`/历史 checkout 复跑),证据可复现。
+  清单与措辞取舍以本文为准。
 - 本票未触碰任何 MLflow 能力;Phase 1 起 `app/prompts/` 常量即 sync 的事实源。

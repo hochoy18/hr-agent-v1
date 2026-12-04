@@ -771,7 +771,7 @@ class _AgentServiceCoreMixin:
         return normalized
 
     def _format_memory_for_prompt(self, memory_context: str) -> str:
-        # 头句单一来源在 app.prompts.fragments(ADR 0003 的 fragments.memory_header);
+        # 头句事实源在 app.prompts.fragments(ADR 0003 的 fragments.memory_header);
         # 本函数保持既有"块 + 空行"形状,面试/编辑链渲染字节不变。
         section = build_memory_section(memory_context)
         return f"{section}\n\n" if section else ""

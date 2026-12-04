@@ -39,8 +39,8 @@ from app.services.job_description_service import JobDescriptionService
 from app.schemas.resume_evaluation import ResumeEvaluationResult
 from app.api.deps import get_current_user
 from app.core.logging import logger
-from app.schemas.job_description import JDGenerateRequest
 from app.prompts.dify_queries import build_jd_query, build_scoring_criteria_query
+from app.schemas.job_description import JDGenerateRequest
 from app.schemas.scoring_criteria import ScoringCriteriaGenerateRequest
 from app.schemas.exam import ExamGenerateRequest, ExamSubmitRequest
 from app.services.kb_selection_service import KBSelectionService
@@ -192,7 +192,7 @@ async def generate_job_description(
     try:
         dify_service = DifyService()
         
-        # 构建查询内容(骨架与 agent 链共用,单一来源在 app/prompts/dify_queries)
+        # 构建查询内容(骨架与 agent 链共用,事实源在 app/prompts/dify_queries)
         query = build_jd_query(
             request.requirements,
             {
@@ -260,7 +260,7 @@ async def generate_scoring_criteria(
     try:
         dify_service = DifyService()
         
-        # 构建查询内容(骨架与 agent 链共用,单一来源在 app/prompts/dify_queries)
+        # 构建查询内容(骨架与 agent 链共用,事实源在 app/prompts/dify_queries)
         scoring_fields = {"岗位名称": request.job_title}
         if request.requirements:
             scoring_fields["经验要求"] = request.requirements.get("experience")

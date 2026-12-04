@@ -1,5 +1,7 @@
 import re
 
+# 顶层 app 导入的前提:本脚本仅由 ScriptedSkillPhase 经 importlib 在后端进程内加载
+# (backend/ 在 sys.path),不存在独立运行环境;若将来需沙箱外执行,改回函数内延迟导入。
 from app.prompts.skill_email import build_skill_email_draft_prompt
 
 EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -49,7 +51,7 @@ async def run_draft_phase(context: dict) -> dict:
     confirmation_action = context.get("confirmation_action", "send_email")
     draft_override = str(context.get("draft_text") or "").strip()
 
-    # 骨架单一来源在 app/prompts/skill_email(与 Agent 流式路径共用,Phase 0 合并)
+    # 骨架事实源在 app/prompts/skill_email(与 Agent 流式路径共用,Phase 0 合并)
     prompt = build_skill_email_draft_prompt(message, memory_context, skill_markdown)
 
     if draft_override:

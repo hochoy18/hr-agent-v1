@@ -6,7 +6,7 @@
 措辞取舍:取 skill 脚本版——它是主生成路径且约束是超集("你是专业 HR"角色句、
 主题/正文结构提示、"不要把具体的面试题目发给候选人"防泄漏条款);core 流式路径
 由此对齐获得这些约束,差异记录见 docs/prompt-inventory.md。
-`skill_markdown`(SKILL.md 注入)与记忆块是数据槽,骨架文本仅此一处。
+`skill_markdown`(SKILL.md 注入)与记忆内容是数据块,指令骨架仅此一处。
 """
 from __future__ import annotations
 
