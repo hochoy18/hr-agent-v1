@@ -11,6 +11,7 @@ from typing import List, Dict, Any, Optional, AsyncGenerator
 # 移除了LangChain导入以避免兼容性问题
 
 from app.core.config import settings
+from app.core.observability import trace_embedding
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +142,7 @@ class LLMService:
             logger.error(f"流式传输响应时出错: {e}")
             raise
 
+    @trace_embedding
     async def generate_embedding(self, text: str) -> List[float]:
         """
         使用配置的嵌入API为文本生成嵌入

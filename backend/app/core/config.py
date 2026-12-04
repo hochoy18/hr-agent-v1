@@ -167,6 +167,12 @@ class Settings(BaseSettings):
     # 上下文设置
     CONTEXT_LIMIT: int = Field(10, description="要检索的上下文文档数量")  # 要检索的上下文文档数量
 
+    # MLflow GenAI 可观测性（本地 tracking server：trace 自动采集 + 会话聚合）
+    # MLFLOW_ENABLED=False 时 observability 全部退化为 no-op，对现有链路零影响
+    MLFLOW_ENABLED: bool = False
+    MLFLOW_TRACKING_URI: str = "http://127.0.0.1:5000"
+    MLFLOW_EXPERIMENT_NAME: str = "hr-ai"
+
     # 日志设置
     LOG_LEVEL: str = "INFO"
     LOG_FORMAT: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

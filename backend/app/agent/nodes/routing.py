@@ -8,6 +8,7 @@ from langgraph.config import RunnableConfig
 
 from app.agent import reasoning
 from app.agent.state import AgentState
+from app.core.observability import set_trace_context
 from app.services.agent_service import AgentService
 
 logger = logging.getLogger(__name__)
@@ -21,10 +22,15 @@ async def route_intent_node(state: AgentState, config: RunnableConfig) -> Dict[s
     user_id = config["configurable"]["user_id"]
     normalized_attachments = state.get("attachments") or []
 
+    # 直通与决策两条路径都经过本节点：尽早把会话/用户绑到当前 trace（UI 按 session 聚合），
+    # 后续环节即使报错，trace 也能按会话定位
+    set_trace_context(session_id=conversation_id, user=user_id)
+
     # 文件流等端点的直通执行：跳过决策与记忆，直达目标节点
     preset = state.get("preset_intent")
     if preset:
         logger.info("LangGraph 路由直通 preset=%s", preset)
+        set_trace_context(tags={"route.intent": preset, "route.source": "preset"})
         return {
             "intent": preset,
             "agent_plan": {"mode": "tool", "intent": preset, "reason": "端点直通执行。", "reply": None, "source": "preset"},
@@ -62,6 +68,13 @@ async def route_intent_node(state: AgentState, config: RunnableConfig) -> Dict[s
         dest_node = intent
 
     logger.info("LangGraph 路由完成 intent=%s dest=%s source=%s", intent, dest_node, agent_plan.get("source"))
+    set_trace_context(
+        tags={
+            "route.intent": intent,
+            "route.dest_node": dest_node,
+            "route.source": agent_plan.get("source"),
+        }
+    )
     return {
         "intent": intent,
         "agent_plan": agent_plan,
