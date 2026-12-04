@@ -1140,33 +1140,3 @@ class ResumeEvaluationService:
             logger.error(f"更新简历状态失败: {e}")
             await self.db.rollback()
             raise
-
-
-    def _build_evaluation_prompt(
-        self,
-        evaluation_model: str,
-        jd_info: JobDescriptionResponse,
-        resume_text: str,
-        candidate_name: Optional[str] = None
-    ) -> str:
-        """构建评价提示词"""
-        base_prompt = f"""
-        {evaluation_model}
-
-        职位信息：
-        - 职位名称: {jd_info.title}
-        - 部门: {jd_info.department or "未知部门"}
-        - 职位要求: {jd_info.requirements}
-        - 技能要求: {jd_info.skills}
-        - 教育要求: {jd_info.education}
-        - 工作经验要求: {jd_info.experience_level or "不限"}
-
-        简历内容：
-        """
-
-        if candidate_name:
-            base_prompt += f"候选人：{candidate_name}\n"
-
-        base_prompt += f"简历内容：\n{resume_text}\n\n请严格按照JSON格式返回评价结果。"
-
-        return base_prompt

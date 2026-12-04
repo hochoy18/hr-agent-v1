@@ -19,6 +19,8 @@ from typing import Any, Dict, Optional, Tuple
 from langchain_core.messages import AIMessageChunk, HumanMessage, SystemMessage
 from langgraph.config import get_stream_writer
 
+from app.prompts.fragments import build_memory_section
+
 logger = logging.getLogger(__name__)
 
 _agent = None
@@ -72,7 +74,7 @@ async def run_chat_agent(state: Dict[str, Any], config: Dict[str, Any]) -> Tuple
     memory_context = state.get("memory_context") or ""
     messages = []
     if memory_context:
-        messages.append(SystemMessage(content=f"历史对话记忆（供理解当前消息参考）：\n{memory_context}"))
+        messages.append(SystemMessage(content=build_memory_section(memory_context)))
     messages.append(HumanMessage(content=state["user_message"]))
 
     result = await agent.ainvoke({"messages": messages}, _inner_config(config))
@@ -93,7 +95,7 @@ async def run_chat_agent_stream(state: Dict[str, Any], config: Dict[str, Any]) -
     memory_context = state.get("memory_context") or ""
     messages = []
     if memory_context:
-        messages.append(SystemMessage(content=f"历史对话记忆（供理解当前消息参考）：\n{memory_context}"))
+        messages.append(SystemMessage(content=build_memory_section(memory_context)))
     messages.append(HumanMessage(content=state["user_message"]))
 
     writer = get_stream_writer()

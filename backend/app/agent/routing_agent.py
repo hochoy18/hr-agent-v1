@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.agent.llm import get_router_model
 from app.agent.tools.router_tools import ROUTER_TOOLS
 from app.core.config import settings
+from app.prompts.fragments import build_memory_section
 
 if TYPE_CHECKING:
     from app.services.agent_service import AgentService
@@ -131,9 +132,7 @@ async def run_router_agent(
 
     messages = []
     if memory_context:
-        messages.append(
-            SystemMessage(content=f"历史对话记忆（供理解当前消息参考）：\n{memory_context}")
-        )
+        messages.append(SystemMessage(content=build_memory_section(memory_context)))
     messages.append(
         HumanMessage(
             content=(

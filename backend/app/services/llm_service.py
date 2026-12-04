@@ -175,30 +175,6 @@ class LLMService:
             raise
 
 
-    async def summarize_text(self, text: str, max_length: int = 200) -> str:
-        """
-        使用LLM总结文本
-        """
-        try:
-            prompt = f"""请用不超过{max_length}个词提供以下文本的简洁摘要：
-
-{text}
-
-摘要:"""
-
-            response = await self.client.chat.completions.create(
-                model=self.llm_model,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.7,
-                max_tokens=max_length * 2  # 为令牌留出一些缓冲区
-            )
-
-            return response.choices[0].message.content.strip()
-
-        except Exception as e:
-            logger.error(f"总结文本时出错: {e}")
-            raise
-
     async def generate_structured(
         self,
         system_prompt: str,

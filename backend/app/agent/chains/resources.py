@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.models.conversation import Conversation, Message, MessageRole
 from app.models.document import Document
 from app.models.resume_evaluation import ResumeEvaluation, ResumeStatus
+from app.prompts.dify_queries import build_jd_query, build_scoring_criteria_query
 from app.schemas.agent import AgentArtifact, AgentChatResponse, AgentStep
 from app.schemas.interview_plan import InterviewPlanCreate
 from app.schemas.job_description import JobDescriptionCreate, JobDescriptionUpdate
@@ -571,21 +572,17 @@ class _AgentServiceResourcesMixin:
                 yield delta
 
     def _build_jd_query(self, original_text: str, parsed: Dict[str, Any]) -> str:
-        query_parts = [f"请基于以下招聘需求生成一份专业、完整、适合发布的中文岗位JD：{original_text}"]
-        field_map = {
-            "job_title": "岗位名称",
-            "department": "部门",
-            "location": "工作地点",
-            "salary": "薪资范围",
-            "experience": "经验要求",
-            "education": "学历要求",
+        fields = {
+            "岗位名称": parsed.get("job_title"),
+            "部门": parsed.get("department"),
+            "工作地点": parsed.get("location"),
+            "薪资范围": parsed.get("salary"),
+            "经验要求": parsed.get("experience"),
+            "学历要求": parsed.get("education"),
         }
-        for key, label in field_map.items():
-            if parsed.get(key):
-                query_parts.append(f"{label}：{parsed[key]}")
         if parsed.get("skills"):
-            query_parts.append(f"技能要求：{'、'.join(parsed['skills'])}")
-        return "\n".join(query_parts)
+            fields["技能要求"] = "、".join(parsed["skills"])
+        return build_jd_query(original_text, fields)
 
     async def _generate_interview_plan_content(
         self,
@@ -765,10 +762,7 @@ class _AgentServiceResourcesMixin:
                 yield delta
 
     def _build_scoring_criteria_query(self, jd_content: str) -> str:
-        return (
-            f"请基于以下JD内容，生成简历初筛评分标准，总分100分。\n\n{jd_content}\n\n"
-            "请包含技能匹配、工作经验、教育背景、项目经验、加分项和淘汰项，并给出可操作的分值区间。"
-        )
+        return build_scoring_criteria_query(jd_content)
 
     async def _save_job_description(
         self,

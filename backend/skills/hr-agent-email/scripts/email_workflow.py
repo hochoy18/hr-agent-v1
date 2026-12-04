@@ -1,5 +1,6 @@
 import re
 
+from app.prompts.skill_email import build_skill_email_draft_prompt
 
 EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
@@ -48,20 +49,8 @@ async def run_draft_phase(context: dict) -> dict:
     confirmation_action = context.get("confirmation_action", "send_email")
     draft_override = str(context.get("draft_text") or "").strip()
 
-    memory_block = f"历史上下文：\n{memory_context}\n" if memory_context else ""
-    prompt = (
-        "你正在执行 hr-agent-email skill。请先遵循下面的 SKILL.md 工作流，再完成当前任务。\n\n"
-        f"{skill_markdown}\n\n"
-        "当前执行阶段：draft phase。\n"
-        "你是专业 HR。请根据 skill 工作流生成一封中文候选人邮件草稿。\n"
-        "请优先按以下结构输出：\n"
-        "主题：...\n"
-        "\n"
-        "正文：\n"
-        "要求：包含主题、称呼、正文、下一步动作、署名占位；如果关键信息缺失，用【待补充】标注，不要编造具体时间地点。不要把具体的面试题目发给候选人\n"
-        f"{memory_block}"
-        f"用户需求：{message}"
-    )
+    # 骨架单一来源在 app/prompts/skill_email(与 Agent 流式路径共用,Phase 0 合并)
+    prompt = build_skill_email_draft_prompt(message, memory_context, skill_markdown)
 
     if draft_override:
         draft = draft_override

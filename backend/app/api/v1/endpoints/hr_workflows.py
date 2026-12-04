@@ -40,6 +40,7 @@ from app.schemas.resume_evaluation import ResumeEvaluationResult
 from app.api.deps import get_current_user
 from app.core.logging import logger
 from app.schemas.job_description import JDGenerateRequest
+from app.prompts.dify_queries import build_jd_query, build_scoring_criteria_query
 from app.schemas.scoring_criteria import ScoringCriteriaGenerateRequest
 from app.schemas.exam import ExamGenerateRequest, ExamSubmitRequest
 from app.services.kb_selection_service import KBSelectionService
@@ -191,17 +192,15 @@ async def generate_job_description(
     try:
         dify_service = DifyService()
         
-        # 构建查询内容
-        query_parts = [f"请基于给定要求，生成岗位JD。要求如下：{request.requirements}"]
-        
-        if request.position_title:
-            query_parts.append(f"岗位名称：{request.position_title}")
-        if request.department:
-            query_parts.append(f"部门：{request.department}")
-        if request.experience_level:
-            query_parts.append(f"经验要求：{request.experience_level}")
-        
-        query = "\n".join(query_parts)
+        # 构建查询内容(骨架与 agent 链共用,单一来源在 app/prompts/dify_queries)
+        query = build_jd_query(
+            request.requirements,
+            {
+                "岗位名称": request.position_title,
+                "部门": request.department,
+                "经验要求": request.experience_level,
+            },
+        )
         
         # 额外输入参数
         additional_inputs = {}
@@ -261,33 +260,18 @@ async def generate_scoring_criteria(
     try:
         dify_service = DifyService()
         
-        # 构建查询内容
-        query_parts = [
-            f"请基于以下JD内容，生成详细的简历评分标准：\n{request.jd_content}",
-            "\n请生成包含以下维度的评分标准：",
-            "1. 技能匹配度（40%）",
-            "2. 工作经验匹配度（30%）", 
-            "3. 教育背景匹配度（15%）",
-            "4. 项目经验匹配度（15%）",
-            "\n每个维度请提供具体的评分细则和分数区间。"
-        ]
-        
-        if request.job_title:
-            query_parts.append(f"\n岗位名称：{request.job_title}")
-            
+        # 构建查询内容(骨架与 agent 链共用,单一来源在 app/prompts/dify_queries)
+        scoring_fields = {"岗位名称": request.job_title}
         if request.requirements:
-            if request.requirements.get('experience'):
-                query_parts.append(f"经验要求：{request.requirements['experience']}")
-            if request.requirements.get('education'):
-                query_parts.append(f"学历要求：{request.requirements['education']}")
-            if request.requirements.get('skills'):
-                skills = request.requirements['skills']
-                if isinstance(skills, list):
-                    query_parts.append(f"技能要求：{', '.join(skills)}")
-                else:
-                    query_parts.append(f"技能要求：{skills}")
-        
-        query = "\n".join(query_parts)
+            scoring_fields["经验要求"] = request.requirements.get("experience")
+            scoring_fields["学历要求"] = request.requirements.get("education")
+            skills = request.requirements.get("skills")
+            if isinstance(skills, list):
+                scoring_fields["技能要求"] = "、".join(skills)
+            elif skills:
+                scoring_fields["技能要求"] = skills
+
+        query = build_scoring_criteria_query(request.jd_content, scoring_fields)
         
         # 额外输入参数
         additional_inputs = {

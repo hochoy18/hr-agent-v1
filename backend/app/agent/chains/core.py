@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.document import Document
 from app.models.resume_evaluation import ResumeEvaluation, ResumeStatus
+from app.prompts.fragments import build_memory_section
+from app.prompts.skill_email import build_skill_email_draft_prompt
 from app.schemas.agent import AgentArtifact, AgentChatResponse, AgentStep
 from app.schemas.interview_plan import InterviewPlanCreate
 from app.schemas.job_description import JobDescriptionCreate, JobDescriptionUpdate
@@ -289,7 +291,7 @@ class _AgentServiceCoreMixin:
             # 读取SKILL.md工作流
             skill_markdown = phase.load_skill_instructions()
             # 构造草稿prompt
-            prompt = self._build_skill_email_draft_prompt(message, memory_context, skill_markdown)
+            prompt = build_skill_email_draft_prompt(message, memory_context, skill_markdown)
             async for delta in self.llm_service.stream_response(prompt):
                 full_text += delta
                 yield {"type": "delta", "delta": delta}
@@ -325,18 +327,6 @@ class _AgentServiceCoreMixin:
         )
         response = response.model_copy(update={"message": full_text.strip() or response.message})
         yield {"type": "final", "response": response.model_dump()}
-
-    def _build_skill_email_draft_prompt(self, message: str, memory_context: str, skill_markdown: str) -> str:
-        memory_block = f"历史上下文：\n{memory_context}\n" if memory_context else ""
-        return (
-            "你正在执行 hr-agent-email skill。请先遵循下面的 SKILL.md 工作流，再完成当前任务。\n\n"
-            f"{skill_markdown}\n\n"
-            "当前执行阶段：draft phase。\n"
-            "请根据 skill 工作流生成一封中文候选人邮件草稿。\n"
-            "要求：包含主题、称呼、正文、下一步动作、署名占位；如果关键信息缺失，用【待补充】标注，不要编造具体时间地点。\n"
-            f"{memory_block}"
-            f"用户需求：{message}"
-        )
 
     async def _handle_skill_intent(
         self,
@@ -781,12 +771,10 @@ class _AgentServiceCoreMixin:
         return normalized
 
     def _format_memory_for_prompt(self, memory_context: str) -> str:
-        if not memory_context:
-            return ""
-        return (
-            "历史对话记忆（仅用于理解上下文和指代，不要逐字复述）：\n"
-            f"{memory_context}\n\n"
-        )
+        # 头句单一来源在 app.prompts.fragments(ADR 0003 的 fragments.memory_header);
+        # 本函数保持既有"块 + 空行"形状,面试/编辑链渲染字节不变。
+        section = build_memory_section(memory_context)
+        return f"{section}\n\n" if section else ""
 
     def _build_memory_augmented_prompt(self, message: str, memory_context: str) -> str:
         if not memory_context:
