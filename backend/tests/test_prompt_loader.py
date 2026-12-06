@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+from types import SimpleNamespace
 
 import pytest
 
@@ -172,6 +173,24 @@ class TestRegistryHitAndCache:
         clear_prompt_cache()
         load_prompt(GLOBAL_SYSTEM)
         assert len(calls) == 2
+
+    def test_ensure_tracking_uri_pins_experiment(self, monkeypatch):
+        """回归:首次数数必须同时钉住实验,否则 link 记到 Default 实验(评审发现的坑)。"""
+        import mlflow
+
+        seen: list = []
+        monkeypatch.setattr(mlflow, "set_tracking_uri", lambda uri: seen.append(("uri", uri)))
+        monkeypatch.setattr(
+            mlflow, "set_experiment",
+            lambda name: seen.append(("exp", name)) or SimpleNamespace(experiment_id="1"),
+        )
+        monkeypatch.setattr(loader, "_tracking_uri_set", False)
+        loader._ensure_tracking_uri()
+        loader._ensure_tracking_uri()  # 只跑一次
+        assert seen == [
+            ("uri", settings.MLFLOW_TRACKING_URI),
+            ("exp", settings.MLFLOW_EXPERIMENT_NAME),
+        ]
 
 
 class TestFallbackOnFailure:

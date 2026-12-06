@@ -72,7 +72,18 @@ cd backend
 - **幂等**:内容 hash(content_sha)与 registry 最新版一致 → skip,不产生新版本;
   重复跑安全。有漂移(改了文案再 sync)→ 注册新版本。
 - **归属**:每个新版本自动打 tag:`git_sha / git_author / git_message / content_sha /
-  source_path`——UI 里能回溯这版文案来自哪个 commit。
+  source_path`——UI 里能回溯这版文案来自哪个 commit。归属以**注册时刻**为准:若注册时
+  事实源文件尚未提交,tag 会标"uncommitted",之后 sync 因内容未变而 skip,**不会**回头
+  刷新归属;需要校正时手工一次性改版本 tag(只动元数据,不影响 content_sha 幂等):
+  `mlflow.genai.set_prompt_version_tag("global.system", 1, "git_sha", "<40位sha>")`。
+- **实验关联纪律**:mlflow 把"该 prompt 在哪些实验被使用"记在 prompt tag
+  `_mlflow_experiment_ids` 上,register/load(link_to_model=True) 按**当前活跃实验**
+  追加。`sync_prompts.py` 与运行时 loader 都已显式 `set_experiment(MLFLOW_EXPERIMENT_NAME)`
+  钉住业务实验,所以正常路径永不关联 Default(0)。但**手写一次性脚本**(晋升、改 tag、
+  调试)若不设实验就调 load/register,会把 prompt 关联进 Default——脚本开头务必照抄
+  `sync_prompts.py` 的 set_tracking_uri + set_experiment 两行。prompt 级 tag 只能用
+  `mlflow.genai.set_prompt_tag / set_prompt_version_tag / delete_prompt_tag`,通用
+  registered_model tag API 对 prompt 会直接抛错。
 - **sync 失联必炸**:sync 是发布动作,registry 不可达时报错退出 1,不会静默
   (与运行时的"回退不阻断"纪律相反,勿混淆)。
 
@@ -97,6 +108,12 @@ mlflow.genai.set_prompt_alias("global.system", "production", <旧版本号>)
 registry → 进程内 TTL 缓存(默认 60s)→ 兜底常量。
 registry 失联/别名未晋升/内容形状不符 → WARNING + 兜底常量,**请求绝不中断**。
 
+> **注意:"失联回退"≠"慢服务器"**。端口拒连(进程没跑)会秒级失败秒回退;但 server
+> **活着而响应慢**时,mlflow REST 客户端会退避重试,T2 的 fetch 没有设每请求超时预算,
+> 表现为**每次 TTL 到期后的第一个请求挂 2-3 分钟**然后照常成功。保证不了 server 健康时,
+> 要么关 `MLFLOW_PROMPTS_ENABLED`,要么把 TTL 调大;超时预算本身留待后续 ticket 决策
+> (T3/T6),不在 T2 修。
+
 ```bash
 # backend/.env 灰度开关
 MLFLOW_PROMPTS_ENABLED=true
@@ -118,6 +135,8 @@ MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
 | UI 能开但 trace 不落库 | backend `.env` 的 `MLFLOW_ENABLED`、`MLFLOW_TRACKING_URI`;跑 p0 脚本 |
 | 日志 `Prompt registry 解析失败,回退兜底常量` | server 挂了或 `@production` 未晋升;`sync_prompts.py --dry-run` + 晋升命令 |
 | 日志 `shape/形状不符` | 有人在 UI 直接改了 prompt 内容(漂移)→ 以 Git 为准重跑 sync,再核对别名 |
+| 请求偶发挂几分钟随后照常成功 | server 活着但慢,fetch 无超时预算(见第四节注意);查 server 负载/executor,临时关 `MLFLOW_PROMPTS_ENABLED` |
+| UI 里 prompt 关联出 Default 实验 | 某次手写脚本没 `set_experiment`(见"实验关联纪律");用 `mlflow.genai.set_prompt_tag` 把 `_mlflow_experiment_ids` 里的 `0` 去掉,脚本补两行 |
 | MinIO 403/连接失败 | `docker logs mlflow-minio`;bucket 没了就重跑 `docker compose up minio-init` |
 | PG 迁移/元数据问题 | `docker exec -it pg16_vector psql -U pghr -d mlflow`(表前缀 `prompts`/`logged_models`/`trace*`) |
 | 本机 curl :5000 返回 AirPlay 页面 | 用了 `0.0.0.0` 语义的探测;固定用 `http://127.0.0.1:5000` |

@@ -82,13 +82,20 @@ def _whitelist_allows(name: str) -> bool:
 
 
 def _ensure_tracking_uri() -> None:
-    """prompt 解析与 trace 初始化解耦:首次取数前自行指向 tracking server。"""
+    """prompt 解析与 trace 初始化解耦:首次取数前自行指向 tracking server。
+
+    同时要显式设活跃实验:mlflow 把 load_prompt(link_to_model=True)的使用关系记在
+    prompt tag `_mlflow_experiment_ids` 上,按当前活跃实验追加——不设在
+    MLFLOW_ENABLED=false 的部署里会落进 Default(0),污染默认实验(同 sync 的坑)。
+    实验名只是配置引用,不依赖 trace 开关,解耦语义不变。
+    """
     global _tracking_uri_set
     if _tracking_uri_set:
         return
     import mlflow
 
     mlflow.set_tracking_uri(settings.MLFLOW_TRACKING_URI)
+    mlflow.set_experiment(settings.MLFLOW_EXPERIMENT_NAME)
     _tracking_uri_set = True
 
 
