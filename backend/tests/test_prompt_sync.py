@@ -114,6 +114,8 @@ def fake_mlflow(monkeypatch):
     monkeypatch.setattr(mlflow.genai, "load_prompt", reg.load)
     monkeypatch.setattr(mlflow.genai, "register_prompt", reg.register)
     monkeypatch.setattr(mlflow, "set_tracking_uri", lambda uri: None)
+    # sync 会显式 set_experiment(避免注册关联落进 Default),fake 一并拦下
+    monkeypatch.setattr(mlflow, "set_experiment", lambda name: None)
     return reg
 
 

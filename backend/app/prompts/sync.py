@@ -151,6 +151,9 @@ def run_sync(
         targets = {n: targets[n] for n in wanted}
 
     mlflow.set_tracking_uri(tracking_uri or settings.MLFLOW_TRACKING_URI)
+    # register_prompt 会把名字追加进 tag `_mlflow_experiment_ids`(UI 的实验×prompt 关联视图);
+    # 不显式 set_experiment 会落进 Default(0),污染默认实验。关联到业务主实验。
+    mlflow.set_experiment(settings.MLFLOW_EXPERIMENT_NAME)
 
     latest: Dict[str, Optional[RegistryLatest]] = {}
     for name in sorted(targets):
