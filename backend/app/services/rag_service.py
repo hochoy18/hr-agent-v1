@@ -12,9 +12,9 @@ from sqlalchemy import text
 
 # LangChain导入
 from langchain_core.documents import Document as LangChainDocument
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.output_parsers import StrOutputParser
-from langchain_core.runnables import RunnablePassthrough
 from langchain_postgres import PGVector
 from langchain_openai import ChatOpenAI
 
@@ -116,19 +116,8 @@ class RAGService:
             if not getattr(settings, "KB_QUERY_ENHANCE_ENABLED", False):
                 return {"rewritten_query": question, "expanded_keywords": []}
 
-            system_prompt = (
-                "你是一个检索查询增强器。\n"
-                "通过对上下文理解，理解用户真实意图，输出更清晰的检索查询和若干关键术语扩展。\n"
-                "返回严格的 JSON 对象：{{\"rewritten_query\": \"...\", \"expanded_keywords\": [\"...\"]}}。\n"
-                "注意：扩展术语需短而准，避免过长句子。"
-            )
-
             conversation_history = conversation_history or []
-            prompt = ChatPromptTemplate.from_messages([
-                ("system", system_prompt),
-                MessagesPlaceholder(variable_name="chat_history"),
-                ("human", "原始查询：{question}\n请返回 JSON 格式结果")
-            ])
+            messages = self._query_enhance_messages(question, conversation_history)
 
             enhancer_api_key, enhancer_base_url, enhancer_model = settings.chat_endpoint
             enhancer_llm = ChatOpenAI(
@@ -139,17 +128,7 @@ class RAGService:
                 max_tokens=512
             )
 
-            chain = (
-                {
-                    "question": RunnablePassthrough(),
-                    "chat_history": lambda x: conversation_history
-                }
-                | prompt
-                | enhancer_llm
-                | StrOutputParser()
-            )
-
-            raw = chain.invoke(question)
+            raw = (enhancer_llm | StrOutputParser()).invoke(messages)
             rewritten_query = question
             expanded_keywords: List[str] = []
 
@@ -175,6 +154,39 @@ class RAGService:
         except Exception as e:
             logger.warning(f"查询增强失败: {e}")
             return {"rewritten_query": question, "expanded_keywords": []}
+
+    def _query_enhance_messages(
+        self, question: str, conversation_history: List[Dict[str, str]]
+    ) -> List[BaseMessage]:
+        """查询改写往返(T4 渲染接缝):system 骨架 + 原始对话历史 + human 框架。
+
+        历史是**数据**,经 MessagesPlaceholder 转 LangChain 消息(role 非法的
+        dict 在这里抛 ValueError,由 _enhance_query_for_kb 外层捕获回退原问句);
+        骨架文本 T4 起由 prompts loader 三级解析渲染,不再走 LangChain 模板载体。
+        """
+        system_prompt = (
+            "你是一个检索查询增强器。\n"
+            "通过对上下文理解，理解用户真实意图，输出更清晰的检索查询和若干关键术语扩展。\n"
+            "返回严格的 JSON 对象：{{\"rewritten_query\": \"...\", \"expanded_keywords\": [\"...\"]}}。\n"
+            "注意：扩展术语需短而准，避免过长句子。"
+        )
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", system_prompt),
+            MessagesPlaceholder(variable_name="chat_history"),
+            ("human", "原始查询：{question}\n请返回 JSON 格式结果")
+        ])
+        return prompt.format_messages(question=question, chat_history=conversation_history)
+
+    @staticmethod
+    def _to_chat_history(conversation_history: List[Dict[str, str]]) -> List[BaseMessage]:
+        """生成链的对话历史:仅认 user/assistant,其余角色跳过(迁移前语义)。"""
+        formatted: List[BaseMessage] = []
+        for msg in conversation_history:
+            if msg.get("role") == "user":
+                formatted.append(HumanMessage(content=msg.get("content", "")))
+            elif msg.get("role") == "assistant":
+                formatted.append(AIMessage(content=msg.get("content", "")))
+        return formatted
 
     async def _tsvector_search(
         self,
@@ -402,19 +414,20 @@ class RAGService:
                 })
             return docs, sources
 
-    def _create_rag_chain_with_docs(self, docs: List[LangChainDocument], conversation_history: List[Dict[str, str]]):
-        """创建带预检索文档的RAG链。"""
-        from langchain_core.messages import HumanMessage, AIMessage
-        
-        # 转换对话历史格式
-        formatted_history = []
-        for msg in conversation_history:
-            if msg.get("role") == "user":
-                formatted_history.append(HumanMessage(content=msg.get("content", "")))
-            elif msg.get("role") == "assistant":
-                formatted_history.append(AIMessage(content=msg.get("content", "")))
+    def _kb_answer_messages(
+        self,
+        docs: List[LangChainDocument],
+        conversation_history: List[Dict[str, str]],
+        question: str,
+    ) -> List[BaseMessage]:
+        """RAG 有上下文回答的送模型消息序列(T4 渲染接缝)。
 
-        # 创建提示模板
+        骨架=``rag.answer``(system 含 {{context}} 槽 + human {{question}} 槽);
+        检索文档正文序列化后走**数据块**槽位(ADR 0003),对话历史仅是消息数据,
+        由代码组装在 system 与 human 之间——最终序列与迁移前
+        (ChatPromptTemplate + MessagesPlaceholder)逐条一致。
+        """
+        context = "\n\n".join(doc.page_content for doc in docs)
         system_prompt = """你是一个智能助手，基于提供的上下文信息回答用户问题。
 
                         上下文信息：
@@ -428,24 +441,32 @@ class RAGService:
             MessagesPlaceholder(variable_name="chat_history"),
             ("human", "{question}")
         ])
-
-        # 格式化文档
-        def format_docs(docs_list):
-            return "\n\n".join(doc.page_content for doc in docs_list)
-
-        # 使用预检索文档创建链
-        rag_chain = (
-            {
-                "context": lambda x: format_docs(docs),
-                "question": RunnablePassthrough(),
-                "chat_history": lambda x: formatted_history
-            }
-            | prompt
-            | self.llm
-            | StrOutputParser()
+        return prompt.format_messages(
+            context=context,
+            question=question,
+            chat_history=self._to_chat_history(conversation_history),
         )
 
-        return rag_chain
+    def _kb_routing_prompt(self, question: str) -> str:
+        """KB-GENERAL 分类 prompt 文本(T4 渲染接缝)。
+
+        骨架=``rag.kb_routing``(单条 user 消息形状,同 chat.answer_with_memory
+        先例);待分类问题走 {{question}} 数据块槽,渲染成品直接
+        invoke 给确定性分类器 LLM(迁移前是 f-string 内联拼整段,形状不变)。
+        """
+        return (
+            "你是一个分类器。判断该问题是否需要基于知识库内容回答还是由大模型自主回答。\n"
+            "只有用户在明显是闲聊的内容才输出GENERAL。\n"
+            "其他情况都输出KB\n"
+            "示例：\n"
+            "问：讲个笑话\n答：GENERAL\n"
+            "问：你好\n答：GENERAL\n"
+            "问：你是谁\n答：GENERAL\n"
+            "问：作首诗\n答：GENERAL\n"
+            "而其他情况或者判断不准的时候，都输出KB\n"
+            "重要规则：你只需要输出一个词。只能回答KB或者GENERAL。不要解释，不要说其他任何话。\n"
+            f"问：{question}\n答："
+        )
 
     def _should_use_knowledge_base(self, question: str) -> bool:
         """决定用户问题是否应使用知识库检索。
@@ -469,19 +490,7 @@ class RAGService:
                 return False
 
             # 带明确指令和示例的基于LLM的分类
-            classification_prompt = (
-                "你是一个分类器。判断该问题是否需要基于知识库内容回答还是由大模型自主回答。\n"
-                "只有用户在明显是闲聊的内容才输出GENERAL。\n"
-                "其他情况都输出KB\n"
-                "示例：\n"
-                "问：讲个笑话\n答：GENERAL\n"
-                "问：你好\n答：GENERAL\n"
-                "问：你是谁\n答：GENERAL\n"
-                "问：作首诗\n答：GENERAL\n"
-                "而其他情况或者判断不准的时候，都输出KB\n"
-                "重要规则：你只需要输出一个词。只能回答KB或者GENERAL。不要解释，不要说其他任何话。\n"
-                f"问：{question}\n答："
-            )
+            classification_prompt = self._kb_routing_prompt(question)
             # 使用确定性分类器LLM
             from langchain_openai import ChatOpenAI
             classifier_api_key, classifier_base_url, classifier_model = settings.chat_endpoint
@@ -504,18 +513,15 @@ class RAGService:
             logger.warning(f"KB意图检测失败，默认使用KB: {e}")
             return True
 
-    def _create_general_chat_chain(self, conversation_history: List[Dict[str, str]]):
-        """不带KB上下文的通用聊天链。"""
-        from langchain_core.messages import HumanMessage, AIMessage
-        
-        # 转换对话历史格式
-        formatted_history = []
-        for msg in conversation_history:
-            if msg.get("role") == "user":
-                formatted_history.append(HumanMessage(content=msg.get("content", "")))
-            elif msg.get("role") == "assistant":
-                formatted_history.append(AIMessage(content=msg.get("content", "")))
-        
+    def _general_chat_messages(
+        self, conversation_history: List[Dict[str, str]], question: str
+    ) -> List[BaseMessage]:
+        """无 KB 上下文直答的送模型消息序列(T4 渲染接缝)。
+
+        骨架=``rag.general_answer``(system 固定文案 + human {{question}});
+        历史数据组装在两者之间,最终序列与迁移前逐条一致
+        (KB 未命中与无文档回退两个分支共用本接缝)。
+        """
         system_prompt = (
             "你是一个智能助手。直接根据用户问题进行回答，不使用任何知识库上下文。"
             "保持回答准确、简洁、有帮助。"
@@ -525,16 +531,10 @@ class RAGService:
             MessagesPlaceholder(variable_name="chat_history"),
             ("human", "{question}")
         ])
-        chain = (
-            {
-                "question": RunnablePassthrough(),
-                "chat_history": lambda x: formatted_history
-            }
-            | prompt
-            | self.llm
-            | StrOutputParser()
+        return prompt.format_messages(
+            question=question,
+            chat_history=self._to_chat_history(conversation_history),
         )
-        return chain
 
     async def ask_question_stream(
         self,
@@ -646,9 +646,9 @@ class RAGService:
                     "content": "说明：以下回复为通用闲聊内容，不是从知识库中获取的。\n\n"
                 }
                 try:
-                    general_chain = self._create_general_chat_chain(conversation_history)
+                    general_messages = self._general_chat_messages(conversation_history, question)
                     # 使用真正的流式输出
-                    async for chunk in general_chain.astream({"question": question}):
+                    async for chunk in (self.llm | StrOutputParser()).astream(general_messages):
                         # 处理不同类型的chunk
                         if isinstance(chunk, str):
                             if chunk.strip():  # 只发送非空字符串
@@ -774,8 +774,8 @@ class RAGService:
                 }
 
                 try:
-                    general_chain = self._create_general_chat_chain(conversation_history)
-                    async for chunk in general_chain.astream({"question": question}):
+                    general_messages = self._general_chat_messages(conversation_history, question)
+                    async for chunk in (self.llm | StrOutputParser()).astream(general_messages):
                         if isinstance(chunk, str):
                             if chunk.strip():
                                 yield {"type": "chunk", "content": chunk}
@@ -806,13 +806,13 @@ class RAGService:
                 "num_sources": len(sources)
             }
 
-            # 使用预检索文档创建RAG链（无额外检索）
-            rag_chain = self._create_rag_chain_with_docs(relevant_docs, conversation_history)
+            # 预检索文档已渲染进取舍消息序列(无额外检索)
+            rag_messages = self._kb_answer_messages(relevant_docs, conversation_history, question)
 
             # 流式传输LLM的响应
             try:
                 # 使用真正的流式输出
-                async for chunk in rag_chain.astream({"question": question}):
+                async for chunk in (self.llm | StrOutputParser()).astream(rag_messages):
                     # 处理不同类型的chunk
                     if isinstance(chunk, str):
                         if chunk.strip():  # 只发送非空字符串

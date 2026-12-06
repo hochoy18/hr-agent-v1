@@ -7,11 +7,14 @@
 
 capture 走"当前代码"渲染同一组调用点(相同样例输入):global.system(LLMService 默认
 system)、router.react_decision 的 system/human 往返(routing_agent._react_roundtrip
-接缝)、记忆块/邮件草稿/JD 与评分 query/两个 REST 端点的 Dify query。
+接缝)、记忆块/邮件草稿/JD 与评分 query/两个 REST 端点的 Dify query、rag 分组四段
+(rag_service 的 _kb_routing_prompt/_query_enhance_messages/_kb_answer_messages/
+_general_chat_messages 四接缝,T4)。
 diff 输出哪些键字节一致、哪些变了。T2 接入加载器后(白名单默认关闭),
 `global.system` 键必须保持字节不变;T3 接入 router/chat/fragments 后,含
 `router.react_decision.*` 在内的全部键同判据(白名单关闭态字节不变;开启态由
-scripts/test_mlflow_p3_chat_chain.py 在真实 registry 上复核)。
+scripts/test_mlflow_p3_chat_chain.py 在真实 registry 上复核);T4 同判据覆盖
+`rag.*`(开启态复核见 scripts/test_mlflow_p4_rag_chain.py)。
 Phase 0 结论(2026-12-04,commit 664fbe2):13 键中 7 键字节一致——面试/编辑链的
 core._format_memory_for_prompt 及 resources 两个 query builder 在内;6 键变化全部
 对应 docs/prompt-inventory.md 的取舍记录,无第三类差异。
@@ -33,6 +36,15 @@ MEM = "用户: 帮我生成JD\n助手: 好的，已完成"
 MSG = "写一封面试邀约邮件"
 SKILL_MD = "SKILL.md 工作流正文"
 JD_CONTENT = "岗位：后端工程师\n职责：…\n要求：…"
+RAG_Q = "新员工入职一年有几天年假?"
+# 含一条非 user/assistant 历史:钉住两条组装语义——生成链跳过、改写链经
+# MessagesPlaceholder 转 SystemMessage(迁移前后必须同形状)
+RAG_HISTORY = [
+    {"role": "user", "content": "公司假期政策是什么"},
+    {"role": "system", "content": "此条仅改写链可见"},
+    {"role": "assistant", "content": "有年假和调休"},
+]
+RAG_DOCS_TEXT = ["年假：入职满一年享有5天年假", "调休：加班可按1:1折算调休"]
 
 
 def capture() -> dict:
@@ -71,6 +83,24 @@ def capture() -> dict:
     )
     golden["router.react_decision.system"] = router_system
     golden["router.react_decision.human"] = router_human
+
+    # rag 分组四段(T4):送模型消息序列整体入键(role+序+内容字节全钉),
+    # rag_service 四接缝接 loader 后须字节不变
+    from langchain_core.documents import Document as LCDoc
+
+    from app.services.rag_service import RAGService
+
+    rag = object.__new__(RAGService)  # 接缝是纯渲染,不需要 __init__ 的 LLM/存储
+    docs = [LCDoc(page_content=t, metadata={"document_id": f"d{i}", "chunk_index": 0})
+            for i, t in enumerate(RAG_DOCS_TEXT)]
+
+    def msg_seq(messages) -> str:
+        return "\u0001".join(f"{m.type}\u0002{m.content}" for m in messages)
+
+    golden["rag.kb_routing.prompt"] = rag._kb_routing_prompt(RAG_Q)
+    golden["rag.query_enhance.messages"] = msg_seq(rag._query_enhance_messages(RAG_Q, RAG_HISTORY))
+    golden["rag.answer.messages"] = msg_seq(rag._kb_answer_messages(docs, RAG_HISTORY, RAG_Q))
+    golden["rag.general_answer.messages"] = msg_seq(rag._general_chat_messages(RAG_HISTORY, RAG_Q))
 
     from app.prompts.skill_email import build_skill_email_draft_prompt
 
