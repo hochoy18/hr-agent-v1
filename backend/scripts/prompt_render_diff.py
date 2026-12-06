@@ -9,12 +9,17 @@ capture 走"当前代码"渲染同一组调用点(相同样例输入):global.sys
 system)、router.react_decision 的 system/human 往返(routing_agent._react_roundtrip
 接缝)、记忆块/邮件草稿/JD 与评分 query/两个 REST 端点的 Dify query、rag 分组四段
 (rag_service 的 _kb_routing_prompt/_query_enhance_messages/_kb_answer_messages/
-_general_chat_messages 四接缝,T4)。
+_general_chat_messages 四接缝,T4)、interview 分组三宿主七键
+(interview_service 的 speaker_role_messages/qa_judge_messages/analysis_messages 三
+接缝,含 analysis 配对失败兜底变体)与 judge.dify_eval 的 system(dify_eval_judge
+._messages,T5)。
 diff 输出哪些键字节一致、哪些变了。T2 接入加载器后(白名单默认关闭),
 `global.system` 键必须保持字节不变;T3 接入 router/chat/fragments 后,含
 `router.react_decision.*` 在内的全部键同判据(白名单关闭态字节不变;开启态由
 scripts/test_mlflow_p3_chat_chain.py 在真实 registry 上复核);T4 同判据覆盖
-`rag.*`(开启态复核见 scripts/test_mlflow_p4_rag_chain.py)。
+`rag.*`(开启态复核见 scripts/test_mlflow_p4_rag_chain.py);T5 同判据覆盖
+`interview.*`/`judge.*` 八键(迁移前基线捕获自未重构代码,开启态复核见
+scripts/test_mlflow_p5_interview_chain.py)。
 Phase 0 结论(2026-12-04,commit 664fbe2):13 键中 7 键字节一致——面试/编辑链的
 core._format_memory_for_prompt 及 resources 两个 query builder 在内;6 键变化全部
 对应 docs/prompt-inventory.md 的取舍记录,无第三类差异。
@@ -101,6 +106,61 @@ def capture() -> dict:
     golden["rag.query_enhance.messages"] = msg_seq(rag._query_enhance_messages(RAG_Q, RAG_HISTORY))
     golden["rag.answer.messages"] = msg_seq(rag._kb_answer_messages(docs, RAG_HISTORY, RAG_Q))
     golden["rag.general_answer.messages"] = msg_seq(rag._general_chat_messages(RAG_HISTORY, RAG_Q))
+
+    # 面试链三宿主 + 评估裁判(T5):interview_service 的 speaker_role_messages/
+    # qa_judge_messages/analysis_messages 接缝、dify_eval_judge._messages 的 system,
+    # 接 loader 后白名单关闭态须字节不变(样本输入与迁移前捕获脚本逐字相同,
+    # 含 analysis 的配对失败兜底变体)
+    from app.services.interview_service import (
+        analysis_messages,
+        qa_judge_messages,
+        speaker_role_messages,
+    )
+    from app.services.qa_pairing import QAPair
+
+    dify_dir = str(BACKEND / "tests" / "dify_deepeval")
+    if dify_dir not in sys.path:  # tests/ 非包,按 conftest 同款路径注入
+        sys.path.insert(0, dify_dir)
+    from dify_eval_judge import QwenJudgeModel
+
+    t5_pairs = [
+        QAPair(index=0, question="请做个自我介绍。", answer="我在上一家公司负责订单系统,处理量日均十万单。",
+               question_turns=[0], answer_turns=[1], question_speakers=["面试官A"], answer_speaker="张三"),
+        QAPair(index=1, question="并发量多少?", answer="", question_turns=[2], answer_turns=[],
+               question_speakers=["面试官A"], answer_speaker=""),
+        QAPair(index=2, question="为什么换工作?", answer="想转向更偏架构的岗位。", question_turns=[3, 4],
+               answer_turns=[5], question_speakers=["面试官A", "面试官B"], answer_speaker="张三"),
+    ]
+    t5_qa = [
+        {"question": "请做个自我介绍。", "answer": "我在上一家公司负责订单系统。", "verdict": "完全切题",
+         "substance": "data", "followup": "deep", "note": "给出了模块与量级。"},
+        {"question": "并发量多少?", "answer": "", "verdict": "未作答", "substance": "",
+         "followup": "none", "note": "候选人没有回应。"},
+        {"question": "为什么换工作?", "answer": "想转向更偏架构的岗位。", "verdict": "部分切题",
+         "substance": "claim", "followup": "shallow", "note": "只给动机没给依据。"},
+        {"question": "订单系统怎么拆的?", "answer": "按业务域拆了四个服务。", "verdict": "完全切题",
+         "substance": "data", "followup": "none", "note": "给出了拆分口径。"},
+    ]
+    t5_unprompted = [SimpleNamespace(speaker="张三", text="我先介绍一下自己。\n五年后端经验。")]
+    t5_interview = SimpleNamespace(candidate_name="张三", candidate_position="后端工程师",
+                                   transcript="面试官A: 开始\n张三: 好的")
+    t5_dialogue = SimpleNamespace(text="面试官A(00:00:01): 开始\n张三(00:00:05): 好的",
+                                  candidate_speaker="张三")
+    t5_roster = "- 张三（12 段,3400 字）\n- 面试官A（15 段,5100 字）"
+    t5_sample = "张三(00:00:05): 好的\n面试官A(00:00:10): 介绍下你的项目"
+
+    sr_sys, sr_user = speaker_role_messages("张三", "后端工程师", t5_roster, t5_sample)
+    golden["interview.speaker_role.system"] = sr_sys
+    golden["interview.speaker_role.user"] = sr_user
+    qj_sys, qj_user = qa_judge_messages(t5_pairs, "张三")
+    golden["interview.qa_judge.system"] = qj_sys
+    golden["interview.qa_judge.user"] = qj_user
+    an_sys, an_user, _ = analysis_messages(t5_interview, None, t5_dialogue, t5_qa, t5_unprompted)
+    golden["interview.analysis.system"] = an_sys
+    golden["interview.analysis.user"] = an_user
+    _, an_fallback, _ = analysis_messages(t5_interview, None, t5_dialogue, None, None)
+    golden["interview.analysis.user(fallback)"] = an_fallback
+    golden["judge.dify_eval.system"] = QwenJudgeModel._messages("GEval 模板正文")[0]["content"]
 
     from app.prompts.skill_email import build_skill_email_draft_prompt
 

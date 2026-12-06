@@ -42,9 +42,7 @@ docker compose down           # 停止(数据在 PG 卷与 minio_data 卷,不丢
 ## 三、健康检查
 
 ```bash
-curl -s http://127.0.0.1:5000/healthping                          # → OK
-curl -s http://127.0.0.1:5000/api/3.0/mlflow/health              # 服务级(备用口径)
-curl -s http://127.0.0.1:5000/api/2.0/mlflow/prompts/search?max_results=1 -H "Accept: application/json"
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5000/health   # → 200(mlflow 3.18 起 /healthping 已 404)
 ```
 
 UI:`http://127.0.0.1:5000`(Experiments = trace;Prompts = registry;GenAI 评估入口同在此)。
@@ -56,6 +54,8 @@ cd backend
 .venv/bin/python scripts/test_mlflow_p0.py          # trace/autolog/gateway 链路
 .venv/bin/python scripts/test_mlflow_p2_prompts.py  # prompt 解析→trace 可见→失联回退
 .venv/bin/python scripts/test_mlflow_p3_chat_chain.py  # 对话主链灰度+晋升/回滚演练(会真实写 registry)
+.venv/bin/python scripts/test_mlflow_p4_rag_chain.py   # 知识库链灰度+两级回滚演练(同上)
+.venv/bin/python scripts/test_mlflow_p5_interview_chain.py  # 面试链+评估裁判灰度、rules 数据块、两级回滚演练(同上)
 ```
 
 ## 四、Prompt Registry 工作流(ADR 0001-0003)
@@ -119,7 +119,7 @@ registry 失联/别名未晋升/内容形状不符 → WARNING + 兜底常量,**
 ```bash
 # backend/.env 灰度开关
 MLFLOW_PROMPTS_ENABLED=true
-MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat,rag   # 分组是启用最小单位;清空白名单=整体回滚
+MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat,rag,interview,judge   # 分组是启用最小单位;清空白名单=整体回滚
 MLFLOW_PROMPTS_ALIAS=production
 MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
 ```
@@ -164,6 +164,35 @@ loader 解析,无烘焙路径**,晋升/回滚 ≤TTL 秒生效,重启进程不�
 - **检索数据永不进 registry**:`{{context}}`/`{{question}}` 是数据块槽位,UI 里
   看到的模板就是占位符形状;删槽改形状会被守卫拦(WARNING+兜底重渲染)。
 
+### 面试链与评估裁判灰度状态(T5)
+
+T5 把 `interview.speaker_role`、`interview.qa_judge`、`interview.analysis` 三宿主
+与 `judge.dify_eval` 接入白名单(`MLFLOW_PROMPTS_GROUPS` 追加 `interview,judge`),
+事实源 `app/prompts/interview.py`(+ catalog 的 judge 单 system),自研载体模块
+`app/services/interview_prompts.py` 自此退役。面试链同样**每请求经 loader 解析,
+无烘焙路径**,晋升/回滚 ≤TTL 秒生效。
+
+- **规则档位=数据块素材,不单独立户**(AC2):`app/rules/interview_rules_v1.json`
+  经 `app/rules/render.py` 渲染的档位文本走 `{{rule_header}}`/`{{field_definitions}}`/
+  `{{scoring_rules}}` 槽,每次渲染取**当前**规则文件——宿主 prompt 版本演进与
+  `rule_version` 互不冻结(registry 里也不存在任何"档位"户头,自检脚本第 2 步核过)。
+  `interview_rules_v1.json` 的 `applies_to` 即按 registry 户头名列举。
+- **自研版本号退役**(AC4):`INTERVIEW_ANALYSIS_PROMPT_VERSION = "v3.5-rule-scored"`
+  已删;评价结果 `prompt_version` 改记 `interview.analysis@vN`(registry/cache 命中)
+  或 `@fallback`(白名单直通、失联、或形状守卫回退)——打标前先按 `render_messages_safe`
+  同判据核对形状,**实发字节来自哪版就记哪版**,守卫回退时不为 registry 版本背书。
+- **judge 分组=测试侧白名单**:`dify_eval_judge._messages` 按名字取裁判 system;
+  `judge` 不在白名单(或 server 失联)时直通兜底常量、零网络,离线评估套件不受影响。
+- **分组已整组在场**:T7 迁 `interview.plan_query`/`interview.candidate_resolve` 时
+  无须再动白名单——一旦登记并 sync+晋升,即随已启用的 `interview` 分组自动走
+  registry(分组是启用最小单位,没有逐名字爬坡;想让新户头先观察,就先别 sync 它)。
+- **两级回滚都已演练**(`test_mlflow_p5_interview_chain.py` 第 4 步,TTL 缩到 5s):
+  1. `@production` 别名移动只作用于 `interview.analysis`:标记版秒级生效、同版下档位
+     口径仍随规则文件,其余名字(含同分组与 rag/judge)版本与渲染均不受影响;指回
+     旧版秒级回到事实源字节,演练版本已删除,终态与 Git 一致;
+  2. 白名单移出 `interview,judge`(最轻):四名字零网络回兜底、`prompt_version` 记
+     `@fallback`,其余分组照走 registry。
+
 ## 五、排障入口
 
 | 症状 | 第一现场 |
@@ -182,7 +211,9 @@ loader 解析,无烘焙路径**,晋升/回滚 ≤TTL 秒生效,重启进程不�
 ## 六、判据工具
 
 - `scripts/prompt_render_diff.py`:迁移前后渲染对照。判据=**白名单关闭态**全部键
-  字节不变(T2 `global.system` 14 键;T3 补 `router.react_decision.*` 双键后 16/16)。
+  字节不变(T2 `global.system` 14 键;T3 补 `router.react_decision.*` 双键 16/16;
+  T4 补 `rag.*` 四键 20/20;T5 补 `interview.*` 七键 + `judge.dify_eval.system`
+  共 28 键,迁移前基线捕获自未重构代码,八键 8/8 字节一致)。
 - `scripts/test_mlflow_p2_prompts.py`:AC1(registry 解析 + trace 可见版本)、
   AC3(失联回退不阻断)的真实环境回归入口。
 - `scripts/test_mlflow_p3_chat_chain.py`:对话主链(router/chat/fragments)真实环境
@@ -191,3 +222,9 @@ loader 解析,无烘焙路径**,晋升/回滚 ≤TTL 秒生效,重启进程不�
   loader 别名解析,语义一致)。会真实写 registry,但终态 @production 落回
   与 Git 一致的版本,不留漂移。**注意**:脚本内的晋升是 §四 人工纪律的演练等价物,
   仅限自测;正常晋升仍须评估通过后人工执行。
+- `scripts/test_mlflow_p4_rag_chain.py`:知识库链(rag 四户头)真实环境端到端 +
+  两级回滚演练(别名移动 @ rag.answer、白名单移出 rag);同款写 registry、终态归位。
+- `scripts/test_mlflow_p5_interview_chain.py`:面试链(三宿主 + judge)真实环境
+  端到端,含 AC2 数据块判据(档位文本=当前规则文件渲染成品、registry 无档位户头)、
+  AC4 版本打标(`prompt_version` 随实发字节)与两级回滚演练(别名移动只作用
+  interview.analysis 且同版档位不冻结;白名单移出 interview,judge 零网络回退)。

@@ -106,10 +106,10 @@ JD 样例),对比 13 个渲染键:
 | --- | --- | --- | --- |
 | `interview.plan_query` | `app/agent/chains/resources.py` `_build_interview_plan_query`(wf4) | resources.py 同步/流式 | 近重复(vs `endpoint.plan_query`) |
 | `interview.candidate_resolve` | `app/agent/chains/core.py` `_resolve_interview_candidate` | agent_service.py:223 | 活跃(记忆块经 fragments) |
-| `interview.speaker_role` | `app/services/interview_prompts.py` `INTERVIEW_SPEAKER_ROLE_SYSTEM_PROMPT`(+ interview_service.py:1185 user 框架) | generate_structured(候选人说话人指认) | 活跃;自研版本号 `v3.5-rule-scored` 由 registry name/version 取代(ADR 0001) |
-| `interview.qa_judge` | `INTERVIEW_QA_PAIRS_SYSTEM_PROMPT`(+ interview_service.py `build_qa_judge_prompt` user 头部) | 逐组判定 | 活跃;`app/rules/interview_rules_v1.json` + `app/rules/render.py` 渲染的档位文本是渲染素材,随宿主 prompt 走,不单独立户 |
-| `interview.analysis` | `INTERVIEW_ANALYSIS_SYSTEM_PROMPT`(+ interview_service.py `_build_user_prompt` 两变体) | 打分调用 | 活跃;同上,rules 素材不单立 |
-| `judge.dify_eval` | `tests/dify_deepeval/dify_eval_judge.py:155`(system "你是严格的评估裁判…") | deepeval 裁判 | 测试侧,Phase 2 与评估闭环一起登记 |
+| `interview.speaker_role` | `app/prompts/interview.py` `SPEAKER_ROLE_SYSTEM`+`SPEAKER_ROLE_USER`(迁移前:`app/services/interview_prompts.py` + interview_service 内联 user 框架;载体模块 T5 退役) | generate_structured(候选人说话人指认) | T5 已迁 registry(`speaker_role_messages` 接缝);转写节选/说话人列表走数据块槽 |
+| `interview.qa_judge` | `app/prompts/interview.py` `QA_JUDGE_SYSTEM`+`QA_JUDGE_USER`(迁移前:同上载体) | 逐组判定 | T5 已迁 registry(`qa_judge_messages` 接缝);`app/rules/interview_rules_v1.json` + `app/rules/render.py` 渲染的档位文本经 `{{rule_header}}`/`{{field_definitions}}` 数据块槽注入,每次随当前规则文件,不单独立户(AC2) |
+| `interview.analysis` | `app/prompts/interview.py` `ANALYSIS_SYSTEM`+`ANALYSIS_USER`(迁移前:同上载体 + `_build_user_prompt` 两变体;两变体差 T5 起为槽值,骨架唯一) | 打分调用 | T5 已迁 registry(`analysis_messages` 接缝);derivation 档位表走 `{{scoring_rules}}` 槽,同判据;自研版本常量 `v3.5-rule-scored` 退役,evaluation.prompt_version 记 `interview.analysis@vN`/`@fallback`(AC4) |
+| `judge.dify_eval` | `app/prompts/catalog.py` `JUDGE_DIFY_EVAL_SYSTEM`(迁移前:`tests/dify_deepeval/dify_eval_judge.py` 内联"你是严格的评估裁判…") | deepeval 裁判 | T5 已登记(`dify_eval_judge._messages` 按名字引用,AC3);`judge` 不在白名单时直通兜底常量、零网络(测试离线纪律) |
 
 ### exam / email / resume / rag / kb / docs(Phase 3 扫尾)
 
