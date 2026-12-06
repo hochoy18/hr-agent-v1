@@ -116,12 +116,13 @@ JD 样例),对比 13 个渲染键:
 | 名字 | 事实源位置 | 调用点 | 状态/备注 |
 | --- | --- | --- | --- |
 | `exam.intent_parse` | `app/api/v1/endpoints/hr_workflows.py` 试卷意图解析 prompt(wf5 task=parse_exam_intent) | endpoints/hr_workflows.py | 活跃 |
-| `exam.generate_query` | `app/services/exam_service.py` `generate_exam` 组装("请基于以下文档内容生成一份{subject}试卷" 等 5 段 + `chains/core.py` `_build_exam_special_requirements` 注入) | wf5(exam_service.py:843/855、endpoints) | 活跃;core 特需句(8:2 配比)与 exam_service 面试方案分支句式近重复(同 prompt 内两段,Phase 3 归一) |
-| `exam.repair_query` | `app/agent/chains/core.py` `_generate_missing_exam_questions`("这是补题请求…") | 补题 → exam_service.generate_exam | 活跃 |
-| `exam.grade_answer` | `app/services/exam_service.py` `submit_exam` 逐题评分 query | wf6(exam_service.py:1263) | 活跃 |
-| `email.skill_draft` | `app/prompts/skill_email.py` `build_skill_email_draft_prompt` | core.py 流式、`skills/hr-agent-email/scripts/email_workflow.py` | P0;SKILL.md 保持数据注入,不进 registry(ADR 0003) |
-| `resume.jd_auto_match` | `app/services/resume_evaluation_service.py` `_match_best_jd` | 邮件收件自动匹配 | 活跃 |
-| `resume.evaluate_model` | `app/services/resume_evaluation_service.py` `_get_default_evaluation_model` | wf3 query 载荷(`_call_dify_evaluation`) | 活跃 |
+| `exam.generate_query` | `app/prompts/exam.py` `EXAM_GENERATE_QUERY_USER`(迁移前:`app/services/exam_service.py` `generate_exam` 内联组装,常规模板;`chains/core.py` `_build_exam_special_requirements` 注入保留) | wf5(exam_service、endpoints) | T8 已迁 registry(`_build_exam_generate_query` 接缝);标题/题量/分值等配置行留在调用点序列化,走 `{{requirements}}` 槽。core 特需句(8:2 配比)与面试方案分支句式近重复,**归一 deferred 到 Phase 3**——迁移只收编不改写,保与迁移前逐字节一致 |
+| `exam.generate_query_with_plan` | `app/prompts/exam.py` `EXAM_GENERATE_QUERY_WITH_PLAN_USER`(迁移前:exam_service `generate_exam` 面试方案分支内联) | wf5 方案分支 | T8 已迁 registry;两分支=两宿主(ADR 0003 不做模板分支),8:2 配比句与题数行(`本次共 N 题…`)分走骨架与 `{{count_lines}}` 数据块槽 |
+| `exam.repair_query` | `app/prompts/exam.py` `EXAM_REPAIR_QUERY_USER`(迁移前:`app/agent/chains/core.py` `_generate_missing_exam_questions` 内联) | 补题 → exam_service.generate_exam | T8 已迁 registry(`_build_exam_repair_requirements` 接缝);渲染成品再作为 `{{requirements}}` 数据块进出题宿主,补题指令本身只此一处 |
+| `exam.grade_answer` | `app/prompts/exam.py` `EXAM_GRADE_ANSWER_USER`(迁移前:exam_service `submit_exam` 逐题内联) | wf6 逐题阅卷 | T8 已迁 registry(`_build_exam_grade_query` 接缝);可选"选项："行整段走 `{{options_section}}` 块值;选择题直接判分路径不触本宿主 |
+| `email.skill_draft` | `app/prompts/skill_email.py` `EMAIL_SKILL_DRAFT_USER` + loader 化 `build_skill_email_draft_prompt` | core.py 流式、`skills/hr-agent-email/scripts/email_workflow.py` | P0 → T8 已迁 registry(两调用点签名不变、零改动);SKILL.md 全文经 `{{skill_markdown}}` 数据块槽注入,不进 registry(ADR 0003,T8 测试含结构性断言) |
+| `resume.jd_auto_match` | `app/prompts/resume.py` `RESUME_JD_AUTO_MATCH_USER`(迁移前:`resume_evaluation_service.py` `_match_best_jd` 内联) | 邮件收件自动匹配 | T8 已迁 registry(`_match_best_jd` 接缝);主题/简历/JD JSON 走槽,8000/12000 截断与尾部 `"\n\n "` 遗留拼接留在调用点 |
+| `resume.evaluate_model` | `app/prompts/resume.py` `RESUME_EVALUATE_MODEL_USER`(迁移前:`resume_evaluation_service.py` `_get_default_evaluation_model` 返回内联文本) | wf3 query 载荷(`_call_dify_evaluation`) | T8 已迁 registry(零槽静态宿主);**远程 scoring-criteria 存在时 `_get_evaluation_model` 整体覆盖默认文案,该路径不经过 loader**(AC2 原样保留,registry 只管默认文案) |
 | `rag.query_enhance` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_enhance_query_for_kb` 内 ChatPromptTemplate) | KB_QUERY_ENHANCE_ENABLED 门控 | T4 已迁 registry;改前为全项目唯一 LangChain 模板载体,载体自此退役 |
 | `rag.answer` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_create_rag_chain_with_docs`) | RAG 有上下文回答 | T4 已迁 registry(`_kb_answer_messages` 接缝) |
 | `rag.kb_routing` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_should_use_knowledge_base` f-string 内联) | 知识库路由分类 | T4 已迁 registry(`_kb_routing_prompt` 接缝) |
@@ -138,9 +139,11 @@ JD 样例),对比 13 个渲染键:
 
 ## 三、计数核对
 
-- 本清单具名资产 **36 个**(含 1 个 fragment、1 个测试侧 judge、2 个 endpoint 遗留、
-  3 组近重复)。Phase 3 消解近重复(`jd.parse_requirements`↔端点、`interview.plan_query`↔端点、
-  `global.context_wrap` 双写、exam 内部双句式)后约 **30 个**。
+- 本清单具名资产 **37 个**(含 1 个 fragment、1 个测试侧 judge、2 个 endpoint 遗留、
+  3 组近重复)。T8 把 exam 出题拆成常规模板与面试方案模板两行(两分支=两宿主,
+  原为 1 行)故 +1。Phase 3 消解近重复(`jd.parse_requirements`↔端点、
+  `interview.plan_query`↔端点、`global.context_wrap` 双写、exam 特需句↔方案分支
+  8:2 句式)后约 **31 个**。
 - 与 spec 里"约 25 个"的估算差 +5 左右:估算基于早期人工盘点,本次全量扫描把端点遗留、
   自动匹配、文档分割等小调用点显性化了。**建议后续票以本清单为准**;"~25" 视为同数量级估算。
 - 调用点侧(代码位置数):Phase 0 前约 39(spec 口径),收口后事实源定义数即本表,

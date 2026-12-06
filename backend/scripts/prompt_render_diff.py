@@ -19,7 +19,10 @@ diff 输出哪些键字节一致、哪些变了。T2 接入加载器后(白名�
 scripts/test_mlflow_p3_chat_chain.py 在真实 registry 上复核);T4 同判据覆盖
 `rag.*`(开启态复核见 scripts/test_mlflow_p4_rag_chain.py);T5 同判据覆盖
 `interview.*`/`judge.*` 八键(迁移前基线捕获自未重构代码,开启态复核见
-scripts/test_mlflow_p5_interview_chain.py)。
+scripts/test_mlflow_p5_interview_chain.py);T8 同判据覆盖 `exam.*`/`resume.*` 十一键
+与邮件草稿链键(generate_exam/submit_exam/补题装配/_match_best_jd/默认评分标准
+均走公开入口捕获,基线捕获自未重构代码,开启态复核见
+scripts/test_mlflow_p8_exam_resume_email_chain.py)。
 Phase 0 结论(2026-12-04,commit 664fbe2):13 键中 7 键字节一致——面试/编辑链的
 core._format_memory_for_prompt 及 resources 两个 query builder 在内;6 键变化全部
 对应 docs/prompt-inventory.md 的取舍记录,无第三类差异。
@@ -50,6 +53,17 @@ RAG_HISTORY = [
     {"role": "assistant", "content": "有年假和调休"},
 ]
 RAG_DOCS_TEXT = ["年假：入职满一年享有5天年假", "调休：加班可按1:1折算调休"]
+
+# T8 试卷/阅卷/补题 + JD 匹配样本输入(迁移前后同一脚本逐字复用)
+EXAM_SUBJECT = "前端开发"
+EXAM_TITLE = "前端笔试卷"
+EXAM_DESC = "考察基础与工程实践"
+EXAM_TYPES = ["single_choice", "multiple", "short_answer"]
+EXAM_COUNTS = {"single_choice": 4, "multiple_choice": 2, "short_answer": 2}
+EXAM_TOTAL = 100
+EXAM_SPECIAL = "重点考察 Vue 与性能优化"
+EXAM_PLAN_SPECIAL = "当前面试方案：追问并发短板；风险点：项目经历存疑"
+EXAM_GRADE_TEXT = "请说明 Vue3 响应式原理的主要设计思路，并指出与 Vue2 的关键差异。"
 
 
 def capture() -> dict:
@@ -178,6 +192,166 @@ def capture() -> dict:
     }
     golden["resources._build_jd_query"] = res._build_jd_query("招一名后端工程师", parsed)
     golden["resources._build_scoring_criteria_query"] = res._build_scoring_criteria_query(JD_CONTENT)
+
+    # 试卷后台链 + 简历链(T8):generate_exam 两分支/submit_exam 逐题评分/
+    # _generate_missing_exam_questions 补题装配/_match_best_jd/默认评分标准。
+    # 捕获走公开入口,重构接缝后同入口重跑,同判据:白名单关闭态须字节不变;
+    # 邮件草稿链(email_draft_builder/email_workflow 两键)与上述键一起收口。
+    from uuid import UUID, uuid4
+
+    from app.services.agent_service import AgentService
+    from app.services.exam_service import ExamService
+    from app.services.resume_evaluation_service import ResumeEvaluationService
+
+    exam_queries: list = []
+
+    class _T8Dify:
+        async def call_workflow_sync(self, workflow_type=None, query=None,
+                                     conversation_id=None, additional_inputs=None):
+            exam_queries.append(query)
+            return {"answer": "10"}
+
+        async def call_workflow_stream(self, workflow_type=None, query=None,
+                                       additional_inputs=None):
+            exam_queries.append(query)
+            yield "x"
+
+    class _T8NoDB:
+        async def execute(self, *a, **k):
+            raise RuntimeError("offline capture: 不触库")
+
+    # 只隔离文档 I/O(文档内容进 additional_inputs 而非 query,不影响本 golden 键)
+    import app.services.exam_service as exs
+
+    class _T8DocService:
+        def __init__(self, db):
+            pass
+
+        async def get_by_id(self, file_id, user_id):
+            raise RuntimeError("offline capture: 不读文档")
+
+    exs.EnhancedDocumentService = _T8DocService
+
+    def _t8_exam_service():
+        svc = object.__new__(ExamService)
+        svc.db = _T8NoDB()
+        svc.dify_service = _T8Dify()
+        return svc
+
+    svc = _t8_exam_service()
+    for key, kwargs in (
+        ("exam.generate_query.query", dict(
+            title=EXAM_TITLE, description=EXAM_DESC, question_types=EXAM_TYPES,
+            question_counts=EXAM_COUNTS, special_requirements=EXAM_SPECIAL)),
+        ("exam.generate_query.query(minimal)", dict(title="", description=None)),
+        ("exam.generate_query_with_plan.query", dict(
+            title=EXAM_TITLE, description=EXAM_DESC, question_types=EXAM_TYPES,
+            question_counts=EXAM_COUNTS, special_requirements=EXAM_PLAN_SPECIAL)),
+        ("exam.generate_query_with_plan.query(nocount)", dict(
+            title=EXAM_TITLE, special_requirements=EXAM_PLAN_SPECIAL)),
+    ):
+        exam_queries.clear()
+        asyncio.run(svc.generate_exam(
+            subject=EXAM_SUBJECT, total_score=EXAM_TOTAL, user_id="u-t8",
+            knowledge_files=[{"id": "doc-1"}], stream=False, **kwargs,
+        ))
+        golden[key] = exam_queries[-1]
+
+    exam_queries.clear()
+    async def _drain_stream():
+        gen = await svc.generate_exam(
+            title=EXAM_TITLE, subject=EXAM_SUBJECT, total_score=EXAM_TOTAL,
+            user_id="u-t8", question_counts=EXAM_COUNTS,
+            knowledge_files=[{"id": "doc-1"}], stream=True,
+        )
+        async for _ in gen:
+            pass
+    asyncio.run(_drain_stream())
+    golden["exam.generate_query.query(stream)"] = exam_queries[-1]
+
+    def _t8_submit(question_type, options):
+        q = SimpleNamespace(id=uuid4(), order_index=1, question_type=question_type,
+                            question_text=EXAM_GRADE_TEXT, options=options,
+                            correct_answer="参考要点：Proxy 拦截 + ref 语义",
+                            explanation="主要差异在依赖收集机制", score=20)
+        exam = SimpleNamespace(id=uuid4(), questions=[q], title=EXAM_TITLE,
+                               description=EXAM_DESC, total_score=EXAM_TOTAL, duration=60)
+
+        class _GradeDB:
+            def add(self, obj):
+                pass
+
+            async def commit(self):
+                pass
+
+            async def execute(self, *a, **k):
+                return SimpleNamespace(scalar_one_or_none=lambda: exam)
+
+        svc2 = object.__new__(ExamService)
+        svc2.db = _GradeDB()
+        svc2.dify_service = _T8Dify()
+        exam_queries.clear()
+        asyncio.run(svc2.submit_exam(
+            exam_id=str(exam.id), student_name="张三", department="研发部",
+            answers={str(q.id): "用了 Proxy，双向依赖"}, exam_content="{}",
+        ))
+        return exam_queries[-1]
+
+    golden["exam.grade_answer.query"] = _t8_submit("简答题", None)
+    golden["exam.grade_answer.query(options)"] = _t8_submit("简答题", ["A: 甲", "B: 乙"])
+
+    repair_seen: dict = {}
+
+    class _T8RepairSvc:
+        def _parse_exam_content(self, content):
+            return [{"type": "单选题"}, {"type": "单选题"}]
+
+        async def generate_exam(self, **kwargs):
+            repair_seen.clear()
+            repair_seen.update(kwargs)
+            return {"answer": "补题题干|单选题|选项A；选项B|A|10|解析一"}
+
+    agent = object.__new__(AgentService)
+    agent.db = None
+    for key, special in (
+        ("exam.repair_query.requirements", EXAM_SPECIAL),
+        ("exam.repair_query.requirements(nobase)", " 无 "),
+    ):
+        repair_seen.clear()
+        asyncio.run(agent._generate_missing_exam_questions(
+            _T8RepairSvc(),
+            {"title": EXAM_TITLE, "subject": EXAM_SUBJECT, "total_score": EXAM_TOTAL,
+             "description": EXAM_DESC, "knowledge_files": [{"id": "doc-1"}],
+             "question_counts": {"single_choice": 3, "multiple_choice": 1, "short_answer": 1},
+             "special_requirements": special},
+            "已生成题干A|单选题|选项A；选项B|A|10|解析A\n***\n已生成题干B|单选题|选项C；选项D|C|10|解析B",
+            uuid4(), None,
+        ))
+        golden[key] = repair_seen["special_requirements"]
+
+    jd_seen: dict = {}
+
+    class _T8LLM:
+        async def generate_response(self, message=None, **kwargs):
+            jd_seen["message"] = message
+            return "未匹配"
+
+    jd_svc = object.__new__(ResumeEvaluationService)
+    jd_svc.db = None
+    jd_svc.llm_service = _T8LLM()
+    # 固定样本 JD UUID:否则每次 capture 的随机 id 会让本键无法复现比对
+    jd_uuid = UUID("11111111-1111-1111-1111-111111111111")
+
+    async def _t8_fetch_jds(user_id):
+        return [SimpleNamespace(id=jd_uuid, title="后端工程师",
+                                requirements="Python/Go", skills="K8s")]
+
+    jd_svc._fetch_jds = _t8_fetch_jds
+    asyncio.run(jd_svc._match_best_jd(
+        "应聘 后端工程师 岗位", "五年后端经验，主力 Python。\n" * 500, str(uuid4()),
+    ))
+    golden["resume.jd_auto_match.llm_input"] = jd_seen["message"]
+    golden["resume.evaluate_model.default"] = jd_svc._get_default_evaluation_model()
 
     spec = importlib.util.spec_from_file_location(
         "email_workflow_capture", BACKEND / "skills" / "hr-agent-email" / "scripts" / "email_workflow.py"

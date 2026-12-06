@@ -56,6 +56,7 @@ cd backend
 .venv/bin/python scripts/test_mlflow_p3_chat_chain.py  # 对话主链灰度+晋升/回滚演练(会真实写 registry)
 .venv/bin/python scripts/test_mlflow_p4_rag_chain.py   # 知识库链灰度+两级回滚演练(同上)
 .venv/bin/python scripts/test_mlflow_p5_interview_chain.py  # 面试链+评估裁判灰度、rules 数据块、两级回滚演练(同上)
+.venv/bin/python scripts/test_mlflow_p8_exam_resume_email_chain.py  # 试卷/简历/邮件链灰度、AC2 远程覆盖、两级回滚演练(同上)
 .venv/bin/python scripts/test_mlflow_p6_deepeval_ab.py      # deepeval A/B 注入 + AC2 红绿闭环 + --check 同判据演练(同上;活体段可用 P6_SKIP_LIVE_AB=1 跳过)
 ```
 
@@ -126,7 +127,7 @@ registry 失联/别名未晋升/内容形状不符 → WARNING + 兜底常量,**
 ```bash
 # backend/.env 灰度开关
 MLFLOW_PROMPTS_ENABLED=true
-MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat,rag,interview,judge   # 分组是启用最小单位;清空白名单=整体回滚
+MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat,rag,interview,judge,exam,resume,email   # 分组是启用最小单位;清空白名单=整体回滚
 MLFLOW_PROMPTS_ALIAS=production
 MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
 ```
@@ -234,6 +235,40 @@ T5 把 `interview.speaker_role`、`interview.qa_judge`、`interview.analysis` �
   2. 白名单移出 `interview,judge`(最轻):四名字零网络回兜底、`prompt_version` 记
      `@fallback`,其余分组照走 registry。
 
+### 试卷/简历/邮件链灰度状态(T8)
+
+T8 把 `exam.generate_query`、`exam.generate_query_with_plan`、`exam.repair_query`、
+`exam.grade_answer`、`resume.jd_auto_match`、`resume.evaluate_model` 六宿主与
+`email.skill_draft` 接入白名单(`MLFLOW_PROMPTS_GROUPS` 追加 `exam,resume,email`),
+事实源 `app/prompts/exam.py`、`app/prompts/resume.py`、`app/prompts/skill_email.py`。
+三个链都**每请求经 loader 解析**(exam 出题/阅卷在 wf5/wf6 组装点,JD 匹配与默认
+评分标准在 resume 服务,邮件草稿在两处共用 builder),无烘焙路径,晋升/回滚 ≤TTL 秒生效。
+
+- **出题两分支=两宿主,不做模板分支**(ADR 0003):面试方案 8:2 配比句在
+  `exam.generate_query_with_plan` 骨架里,题数行、试卷标题/题量/分值等配置行走
+  `{{count_lines}}`/`{{requirements}}` 数据块槽,序列化留在调用点;补题指令
+  `exam.repair_query` 的渲染成品再作为数据块进出题宿主(一层套一层,都是槽)。
+- **SKILL.md 不进 registry**(AC3):`email.skill_draft` 模板只有
+  `{{skill_markdown}}` 占位;技能正文经调用点读出后整段作槽值注入。结构性断言在
+  `tests/test_prompt_t8_exam_resume_email_chain.py`(catalog 任何模板都不含技能
+  正文),p8 脚本第 2 步在真实 registry 上复核。
+- **远程评分标准覆盖逻辑原样保留**(AC2):远端 `scoring-criteria/by-jd` 有
+  `content` 时 `_get_evaluation_model` 整体返回远程文本、**不经过 loader**;
+  缺失/异常才回 `resume.evaluate_model` 宿主——registry 只管这份默认文案。
+  离线(`TestRemoteCriteriaOverride`)与真实环境(p8 第 4 步,取数 spy)双向钉住。
+- **字节判据**:白名单关闭态 `prompt_render_diff.py` 全 39 键(新增 `exam.*` 九键 +
+  `resume.*` 两键,邮件链旧键同测)与迁移前逐字节一致,基线捕获自未重构的 HEAD
+  worktree;开启态复核 = p8 脚本第 1 步。
+- **两级回滚都已演练**(`test_mlflow_p8_exam_resume_email_chain.py`,TTL 缩到 5s):
+  1. `@production` 别名移动只作用于 `exam.grade_answer`:标记版秒级生效、数据块照旧,
+     同组他名与 interview/rag 版本渲染均不受影响;指回旧版秒级回到事实源字节,
+     演练版本已删除,终态与 Git 一致;
+  2. 白名单移出 `exam,resume,email`(最轻):七宿主零网络回兜底(渲染=事实源字节),
+     其余分组照走 registry。
+- **exam 内部双句式归一 deferred**:`chains/core.py` 特需句与方案分支 8:2 句式的
+  合并属 Phase 3 改写,与"只迁移不改写"的字节判据冲突,T8 不动(inventory 备注)。
+  `exam.intent_parse` 与端点 prompts 属 T9。
+
 ## 五、排障入口
 
 | 症状 | 第一现场 |
@@ -256,7 +291,8 @@ T5 把 `interview.speaker_role`、`interview.qa_judge`、`interview.analysis` �
 - `scripts/prompt_render_diff.py`:迁移前后渲染对照。判据=**白名单关闭态**全部键
   字节不变(T2 `global.system` 14 键;T3 补 `router.react_decision.*` 双键 16/16;
   T4 补 `rag.*` 四键 20/20;T5 补 `interview.*` 七键 + `judge.dify_eval.system`
-  共 28 键,迁移前基线捕获自未重构代码,八键 8/8 字节一致)。
+  共 28 键,迁移前基线捕获自未重构代码,八键 8/8 字节一致;T8 补 `exam.*` 九键 +
+  `resume.*` 两键共 39/39,基线捕获自未重构的 HEAD worktree,邮件链键同测回归)。
 - `scripts/test_mlflow_p2_prompts.py`:AC1(registry 解析 + trace 可见版本)、
   AC3(失联回退不阻断)的真实环境回归入口。
 - `scripts/test_mlflow_p3_chat_chain.py`:对话主链(router/chat/fragments)真实环境
@@ -278,6 +314,10 @@ T5 把 `interview.speaker_role`、`interview.qa_judge`、`interview.analysis` �
   preflight 判红、畸形/未知名注入 UsageError);第 5 步活体两轮 A/B(jd_001 在
   v_base/v_mark 各跑一轮,同 experiment 两份报告 resolved_versions 不同,可用
   `P6_SKIP_LIVE_AB=1` 跳过)。同款写 registry、终态归位。
+- `scripts/test_mlflow_p8_exam_resume_email_chain.py`:试卷/简历/邮件链真实环境
+  端到端,含 AC3 户头恰好七个与 registry 版无技能正文复核、AC2 远程覆盖零取数
+  观察(spy)与两级回滚演练(别名移动 @ exam.grade_answer;白名单移出
+  exam,resume,email 零网络回退)。同款写 registry、终态归位。
 - `tests/test_prompt_consistency.py`:全量 pytest 内置的一致性门(AC2/AC3),与
-  `sync_prompts.py --check` 共用 `check_drift`;server 可达时真体检 12 户头,
-  红绿机制另有离线镜像用例(不依赖 server)。
+  `sync_prompts.py --check` 共用 `check_drift`;server 可达时真体检全量户头
+  (T8 起 19 个),红绿机制另有离线镜像用例(不依赖 server)。
