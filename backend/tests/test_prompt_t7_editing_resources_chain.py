@@ -739,9 +739,13 @@ class TestStructuralLiterals:
                 f"句式 {lead!r} 应在且仅在 {owner},实际 {hits.get(lead)}"
             )
 
-    def test_endpoint_legacy_wording_untouched(self):
-        """端点遗留两文案(T9 归一)不撞本组句式:仍留在 hr_workflows.py 原位。"""
+    def test_endpoint_legacy_wording_normalized_at_t9(self):
+        """端点遗留两文案已由 T9 归一退出 hr_workflows.py:wf1 走 jd.parse_requirements、
+        wf4 走 interview.plan_query 宿主 builder(链侧句式也不回潮,单一户头);
+        归一取舍与预期渲染差异记录在 docs/prompt-inventory.md T9 节。"""
         text = (BACKEND / "app" / "api" / "v1" / "endpoints" / "hr_workflows.py").read_text(encoding="utf-8")
-        assert "你是一个招聘助手。请从以下中文需求中提取结构化字段" in text
-        assert "请根据简历和JD要求生成面试方案。" in text
+        assert "你是一个招聘助手。请从以下中文需求中提取结构化字段" not in text
+        assert "请根据简历和JD要求生成面试方案" not in text
         assert "你是招聘助手。请从用户需求中提取结构化字段" not in text
+        assert "build_jd_parse_requirements_prompt" in text
+        assert "build_interview_plan_query_prompt" in text

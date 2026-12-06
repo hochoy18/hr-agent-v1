@@ -26,7 +26,14 @@ scripts/test_mlflow_p8_exam_resume_email_chain.py);T7 同判据覆盖
 `editing.*`/`resources.*`/`jd.*`/`interview.*` 十二键(编辑链四宿主、删除解析、
 需求提取、候选解析两变体、面试计划 query 均走公开入口 + 记录型假 LLM 捕获,
 jd/criteria 两个生成 query 复用既有 resources._build_* 与 endpoint.* 键,基线捕获自
-未重构代码,开启态复核见 scripts/test_mlflow_p7_editing_resources_chain.py)。
+未重构代码,开启态复核见 scripts/test_mlflow_p7_editing_resources_chain.py);T9 同判据覆盖
+`global.context_wrap`/`global.suggestions`/`router.intent_classify`/`kb.document_select`/
+`docs.semantic_split`/`endpoint.papers-parse-intent.query`/`exam.special_requirements.*`
+等旁路扫尾键(llm_service/intent_service/kb_selection/enhanced_document 与三个端点均走
+公开入口 + 记录型假客户端捕获;唯三归一键 `endpoint.parse-requirements.query`、
+`endpoint.generate-interview-plan.query`、`exam.special_requirements.context*` 的变化
+对应 docs/prompt-inventory.md 的 T9 取舍记录,其余键白名单关闭态须字节不变;开启态复核
+见 scripts/test_mlflow_p9_bypass_sweep_chain.py)。
 Phase 0 结论(2026-12-04,commit 664fbe2):13 键中 7 键字节一致——面试/编辑链的
 core._format_memory_for_prompt 及 resources 两个 query builder 在内;6 键变化全部
 对应 docs/prompt-inventory.md 的取舍记录,无第三类差异。
@@ -76,6 +83,30 @@ REWRITE_INSTRUCTIONS = "把薪资改成 35-60K，并补充 K8s 技能要求"
 DELETE_MSG = "删掉刚才生成的后端工程师 JD"
 REQUIREMENTS_TEXT = "招一名杭州后端工程师，3年以上经验，本科，30-50K，会Python和Go"
 RESOLVE_MSG = "给张三生成面试计划"
+
+# T9 旁路扫尾样本输入(迁移前后同一脚本逐字复用)
+CTX = "年假制度：入职满一年 5 天"
+SUGG_QUERY = "年假怎么算"
+SUGG_CTX = "公司考勤制度文档"
+INTENT_Q = "帮我把这份简历打个分"
+KB_QUESTION = "年假怎么算"
+KB_CANDIDATES = [
+    {"document_id": "d1", "filename": "考勤制度.pdf", "knowledge_base_id": "kb1"},
+    {"document_id": "d2", "filename": "岗位说明书.docx", "knowledge_base_id": None},
+]
+SEM_CONTENT = "第一章 入职培训\n正文甲。\n第二章 考勤制度\n正文乙。"
+SEM_POINTS = "第一章 入职培训~~第二章 考勤制度"
+EXAM_INTENT_TEXT = "生成一份 Java 基础试卷，总分100，时长90分钟，单选题10道"
+EXAM_CTX_PLAN = {
+    "special_requirements": EXAM_SPECIAL,
+    "interview_plan_context": {"title": "后端工程师面试方案", "content": "风险点：并发经验薄弱"},
+}
+EXAM_CTX_PLAN_NOBASE = {**EXAM_CTX_PLAN, "special_requirements": ""}
+EXAM_CTX_PLAN_EMPTY = {
+    "special_requirements": EXAM_SPECIAL,
+    "interview_plan_context": {"title": "后端工程师面试方案", "content": ""},
+}
+EXAM_CTX_NONE = {"special_requirements": EXAM_SPECIAL}
 
 
 def capture() -> dict:
@@ -538,6 +569,135 @@ def capture() -> dict:
         queries.clear()
         asyncio.run(hwe.generate_scoring_criteria(req, current_user=None, db=None))
         golden[key] = queries[0]
+
+    # 旁路扫尾(T9,Issue #10):global.context_wrap 双写点、global.suggestions、
+    # router.intent_classify、kb.document_select、docs.semantic_split、端点三处
+    # (parse-requirements 归一到 jd.parse_requirements、generate-interview-plan
+    # 归一到 interview.plan_query、papers/parse-intent 新宿主 exam.intent_parse)
+    # 与 core._build_exam_special_requirements 的 8:2 双句式归一。捕获全走公开入口 +
+    # 记录型假客户端;白名单关闭态除上述归一键外须字节不变,开启态复核见
+    # scripts/test_mlflow_p9_bypass_sweep_chain.py。
+    from app.schemas.intent import ExamIntentParseRequest, RequirementParseRequest
+
+    def _t9_client(sink, reply_content="x"):
+        async def create(model=None, messages=None, stream=False, **kw):
+            sink.append("\u0001".join(f"{m['role']}\u0002{m['content']}" for m in messages))
+            if stream:
+                async def _gen():
+                    yield SimpleNamespace(
+                        choices=[SimpleNamespace(delta=SimpleNamespace(content="x"))]
+                    )
+                    yield SimpleNamespace(choices=[])
+                return _gen()
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content=reply_content))]
+            )
+        return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+    llm_seen: list = []
+    t9_llm = LLMService()
+    t9_llm.client = _t9_client(llm_seen)
+
+    llm_seen.clear()
+    asyncio.run(t9_llm.generate_response(INTENT_Q, context=CTX))
+    golden["global.context_wrap.generate"] = llm_seen[-1]
+
+    llm_seen.clear()
+    async def _t9_drain():
+        async for _ in t9_llm.stream_response(INTENT_Q, context=CTX):
+            pass
+    asyncio.run(_t9_drain())
+    golden["global.context_wrap.stream"] = llm_seen[-1]
+
+    llm_seen.clear()
+    asyncio.run(t9_llm.generate_suggestions(SUGG_QUERY, SUGG_CTX))
+    golden["global.suggestions.messages"] = llm_seen[-1]
+
+    from app.services.intent_service import IntentService
+
+    intent_seen: list = []
+
+    class _T9Gen:
+        async def generate_response(self, message=None, **kwargs):
+            intent_seen.append(message)
+            return "resume_screening"
+
+    intent_svc = IntentService(db=None)
+    intent_svc.llm_service = _T9Gen()
+    asyncio.run(intent_svc.classify_intent_with_llm(INTENT_Q))
+    golden["router.intent_classify.prompt"] = intent_seen[-1]
+
+    from app.services.kb_selection_service import KBSelectionService
+
+    kb_seen: list = []
+    kb_svc = object.__new__(KBSelectionService)
+    kb_svc.llm_service = SimpleNamespace(
+        llm_model="fake",
+        client=_t9_client(kb_seen, reply_content='{"document_id": "d1", "confidence": 0.9}'),
+    )
+    asyncio.run(kb_svc.select_best_document(KB_QUESTION, KB_CANDIDATES))
+    golden["kb.document_select.messages"] = kb_seen[-1]
+
+    from app.services.enhanced_document_service import EnhancedDocumentService
+
+    sem_seen: list = []
+    sem_svc = object.__new__(EnhancedDocumentService)
+    sem_svc.llm_service = SimpleNamespace(llm_model="fake", client=_t9_client(sem_seen, reply_content=SEM_POINTS))
+    asyncio.run(sem_svc.get_semantic_split_points(SEM_CONTENT))
+    golden["docs.semantic_split.messages"] = sem_seen[-1]
+
+    queries.clear()
+    asyncio.run(hwe.parse_requirements(
+        RequirementParseRequest(text=REQUIREMENTS_TEXT), current_user=None, db=None,
+    ))
+    golden["endpoint.parse-requirements.query"] = queries[0]
+
+    queries.clear()
+    asyncio.run(hwe.parse_exam_intent(
+        ExamIntentParseRequest(text=EXAM_INTENT_TEXT),
+        current_user=SimpleNamespace(id=UUID(int=8)), db=None,
+    ))
+    golden["endpoint.papers-parse-intent.query"] = queries[0]
+
+    # wf4 端点:只隔离 I/O(评价记录/JD/KB 选择均为固定样本)
+    class _T9EvalDB:
+        async def execute(self, *a, **k):
+            return SimpleNamespace(scalar_one_or_none=lambda: SimpleNamespace(
+                resume_content="五年后端经验，主力 Python。",
+                job_description_id="11111111-1111-1111-1111-111111111111",
+            ))
+
+    class _T9JDService:
+        def __init__(self, db):
+            pass
+
+        async def get_job_description(self, jd_id, user_id):
+            return SimpleNamespace(content=JD_CONTENT)
+
+    class _T9NoKB:
+        def __init__(self, db):
+            pass
+
+        async def select_kb_for_question(self, question, user_id, max_candidates=100):
+            return {}
+
+    hwe.JobDescriptionService = _T9JDService
+    hwe.KBSelectionService = _T9NoKB
+    queries.clear()
+    asyncio.run(hwe.generate_interview_plan_by_resume(
+        resume_id="r-1", conversation_id=None, stream=False,
+        current_user=SimpleNamespace(id=UUID(int=9)), db=_T9EvalDB(),
+    ))
+    golden["endpoint.generate-interview-plan.query"] = queries[0]
+
+    for key, exam in (
+        ("exam.special_requirements.context", EXAM_CTX_PLAN),
+        ("exam.special_requirements.context(nobase)", EXAM_CTX_PLAN_NOBASE),
+        ("exam.special_requirements.context(empty)", EXAM_CTX_PLAN_EMPTY),
+        ("exam.special_requirements(noctx)", EXAM_CTX_NONE),
+    ):
+        # _clean_optional_value 在 resources mixin 上,须经组合后的 AgentService 实例
+        golden[key] = agent._build_exam_special_requirements(exam)
 
     return golden
 
