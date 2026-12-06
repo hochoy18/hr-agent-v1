@@ -15,7 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.document import Document
 from app.models.resume_evaluation import ResumeEvaluation, ResumeStatus
+from app.prompts.catalog import CHAT_ANSWER_WITH_MEMORY
 from app.prompts.fragments import build_memory_section
+from app.prompts.loader import load_prompt, message_text_safe
 from app.prompts.skill_email import build_skill_email_draft_prompt
 from app.schemas.agent import AgentArtifact, AgentChatResponse, AgentStep
 from app.schemas.interview_plan import InterviewPlanCreate
@@ -777,14 +779,20 @@ class _AgentServiceCoreMixin:
         return f"{section}\n\n" if section else ""
 
     def _build_memory_augmented_prompt(self, message: str, memory_context: str) -> str:
+        # 宿主骨架事实源在 catalog 的 ``chat.answer_with_memory``(单条 user 消息
+        # 骨架,ADR 0003;registry→缓存→兜底,ADR 0002):UI 预览只见
+        # {{memory_section}}/{{message}} 占位,渲染成品完整。
+        # 记忆块组合走 build_memory_section(片段头同样可版本化);记忆为空的短路
+        # 行为留在调用方——无记忆时本模板不参与渲染,与迁移前一致。
         if not memory_context:
             return message
-        return (
-            "请结合以下历史对话记忆回答当前用户消息。"
-            "如果用户使用“继续、这个、刚才、上一个”等指代，请从历史中解析；"
-            "如果历史无关，不要强行引用。\n\n"
-            f"{self._format_memory_for_prompt(memory_context)}"
-            f"当前用户消息：{message}"
+        return message_text_safe(
+            load_prompt(CHAT_ANSWER_WITH_MEMORY),
+            {
+                "memory_section": build_memory_section(memory_context),
+                "message": message,
+            },
+            role="user",
         )
 
     async def _resolve_interview_candidate(

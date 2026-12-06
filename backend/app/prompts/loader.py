@@ -18,7 +18,10 @@ trace 链接:registry 命中时 ``mlflow.genai.load_prompt(link_to_model=True)``
 prompt 版本分组。链接是附加信息,任何失败静默,绝不影响解析结果。
 
 动态数据块经 ``{{slot}}`` 槽位由调用方传入(ADR 0003);渲染由本模块统一做,
-不再经 LangChain prompt 模板载体。
+不再经 LangChain prompt 模板载体。调用点一律走带守卫的入口(``render_text_safe`` /
+``render_messages_safe`` / ``message_text_safe`` / ``system_prompt_text``):registry
+内容形状不符(槽位集增减、角色序变化)→ WARNING + 按兜底常量重渲染,渲染异常绝不
+打到业务。
 """
 from __future__ import annotations
 
@@ -28,7 +31,7 @@ import threading
 import time
 from dataclasses import dataclass, replace
 from types import SimpleNamespace
-from typing import Any, Dict, List, Mapping, Optional, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Union
 
 from app.core.config import settings
 from app.prompts.catalog import PROMPTS, PromptSpec, prompt_group
@@ -238,18 +241,127 @@ def render_text(
     return _fill(resolved.template, variables or {})
 
 
-def _single_system_text(
-    resolved: ResolvedPrompt, variables: Optional[Mapping[str, Any]]
+def _single_message_text(
+    resolved: ResolvedPrompt, variables: Optional[Mapping[str, Any]], *, role: str
 ) -> str:
-    """要求模板为"单条 system message"形状并取其文本;形状不符抛 ValueError。"""
+    """要求模板为"单条 role message"形状并取其文本;形状不符抛 ValueError。"""
     messages = render_messages(resolved, variables)
-    systems = [m["content"] for m in messages if m["role"] == "system"]
-    if len(messages) != 1 or len(systems) != 1:
+    picked = [m["content"] for m in messages if m["role"] == role]
+    if len(messages) != 1 or len(picked) != 1:
         raise ValueError(
-            f"{resolved.name} 模板非单条 system message 形状(实际 {len(messages)} 条),"
+            f"{resolved.name} 模板非单条 {role} message 形状(实际 {len(messages)} 条),"
             "调用点应改用 render_messages 按完整形状取用"
         )
-    return systems[0]
+    return picked[0]
+
+
+# ---- 带形状守卫的渲染(T3 调用点入口) ----
+
+
+def _declared_slots(template: Union[str, List[Dict[str, str]]]) -> Set[str]:
+    """模板声明的 {{slot}} 名集合(str 片段或 messages 骨架均查)。"""
+    if isinstance(template, str):
+        return set(_SLOT_RE.findall(template))
+    declared = set()
+    for m in template:
+        declared.update(_SLOT_RE.findall(str(m.get("content", ""))))
+    return declared
+
+
+def _check_slots(template: Union[str, List[Dict[str, str]]], variables: Mapping[str, Any]) -> None:
+    """声明槽位集必须与调用点数据块键完全一致。
+
+    只查"缺槽"不够——registry 版被**删**槽时 _fill 会静默丢数据(多余的
+    variables 键被无视),所以做双向相等断言:缺=渲染会炸,多=数据会丢,都是形状不符。
+    """
+    declared = _declared_slots(template)
+    if declared != set(variables):
+        raise ValueError(
+            f"模板槽位集与调用点数据块不符: registry 声明 {sorted(declared)} 调用点提供 {sorted(set(variables))}"
+        )
+
+
+def _render_guarded(
+    resolved: ResolvedPrompt,
+    variables: Mapping[str, Any],
+    render_fn: Callable[[ResolvedPrompt, Mapping[str, Any]], Any],
+) -> Any:
+    """registry/cache 形状不符 → WARNING + 按 catalog 兜底常量重渲染(ADR 0002)。
+
+    - 兜底路径(含白名单直通)不套 try:槽位集与 catalog 不符是代码 bug(catalog 与
+      调用点必须同步演进,单测钉住),要炸在开发期而不是静默上线;
+    - registry 路径上 render_fn 的任何 TypeError/ValueError/KeyError(形状/槽位集/
+      角色序不符,常因有人 UI 直改)都回退,请求绝不中断。
+    """
+    if resolved.source == SOURCE_FALLBACK:
+        return render_fn(resolved, variables)
+    try:
+        return render_fn(resolved, variables)
+    except (TypeError, ValueError, KeyError) as exc:
+        logger.warning(
+            "Prompt registry 内容形状不符,回退兜底常量: name=%s alias=%s version=%s (%s: %s)",
+            resolved.name, resolved.alias, resolved.version, type(exc).__name__, exc,
+        )
+        return render_fn(_fallback(PROMPTS[resolved.name], resolved.alias), variables)
+
+
+def render_text_safe(
+    resolved: ResolvedPrompt, variables: Optional[Mapping[str, Any]] = None
+) -> str:
+    """render_text + 槽位守卫 + 回退(T3 文本/片段调用点入口)。"""
+    variables = variables or {}
+
+    def _render(res: ResolvedPrompt, vars_: Mapping[str, Any]) -> str:
+        _check_slots(res.template, vars_)
+        return render_text(res, vars_)
+
+    return _render_guarded(resolved, variables, _render)
+
+
+def render_messages_safe(
+    resolved: ResolvedPrompt,
+    variables: Optional[Mapping[str, Any]] = None,
+    *,
+    roles: Optional[Sequence[str]] = None,
+) -> List[Dict[str, str]]:
+    """render_messages + 槽位/角色序守卫 + 回退(T3 messages 调用点入口)。
+
+    roles: 可选角色序列契约(如 router 的 ("system", "user"));registry 版被改成
+    别的往返形状时守卫回退,调用点按下标取用不会错位。
+    """
+    variables = variables or {}
+
+    def _render(res: ResolvedPrompt, vars_: Mapping[str, Any]) -> List[Dict[str, str]]:
+        _check_slots(res.template, vars_)
+        msgs = render_messages(res, vars_)
+        if roles is not None:
+            got = [m["role"] for m in msgs]
+            if got != list(roles):
+                raise ValueError(f"模板角色序不符: 期望 {list(roles)} 实际 {got}")
+        return msgs
+
+    return _render_guarded(resolved, variables, _render)
+
+
+def message_text_safe(
+    resolved: ResolvedPrompt,
+    variables: Optional[Mapping[str, Any]] = None,
+    *,
+    role: str = "user",
+) -> str:
+    """单条 message 宿主模板 → 填充后文本 + 槽位/形状守卫 + 回退。
+
+    ADR 0003 下宿主模板登记为 chat messages;当调用点只需要其中唯一一条
+    (如 chat 兜底的单条 user 骨架,默认 system 由 global.system 承载)时,
+    用本入口取文本——registry 版若多出别的消息/换角色,形状守卫回退兜底。
+    """
+    variables = variables or {}
+
+    def _render(res: ResolvedPrompt, vars_: Mapping[str, Any]) -> str:
+        _check_slots(res.template, vars_)
+        return _single_message_text(res, vars_, role=role)
+
+    return _render_guarded(resolved, variables, _render)
 
 
 def system_prompt_text(name: str, variables: Optional[Mapping[str, Any]] = None) -> str:
@@ -259,13 +371,10 @@ def system_prompt_text(name: str, variables: Optional[Mapping[str, Any]] = None)
     回退兜底常量并 WARNING——绝不让渲染异常打到业务请求上。
     """
     resolved = load_prompt(name)
-    if resolved.source == SOURCE_FALLBACK:
-        return _single_system_text(resolved, variables)
-    try:
-        return _single_system_text(resolved, variables)
-    except (TypeError, ValueError, KeyError) as exc:
-        logger.warning(
-            "Prompt registry 内容形状不符,回退兜底常量: name=%s alias=%s version=%s (%s: %s)",
-            name, resolved.alias, resolved.version, type(exc).__name__, exc,
-        )
-        return _single_system_text(_fallback(PROMPTS[name], resolved.alias), variables)
+    variables = variables or {}
+
+    def _render(res: ResolvedPrompt, vars_: Mapping[str, Any]) -> str:
+        _check_slots(res.template, vars_)
+        return _single_message_text(res, vars_, role="system")
+
+    return _render_guarded(resolved, variables, _render)

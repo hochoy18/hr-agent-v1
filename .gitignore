@@ -19,6 +19,8 @@ venv/
 backend/logs/
 backend/uploads/
 *.log
+# mlflow 客户端在无 tracking server 时落的本地 SQLite 库(正式部署=PG,见 runbook)
+backend/mlflow.db
 
 # 测试/调试产物
 .playwright-mcp/

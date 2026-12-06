@@ -55,6 +55,7 @@ backend 应用侧自检(需 server 在跑):
 cd backend
 .venv/bin/python scripts/test_mlflow_p0.py          # trace/autolog/gateway 链路
 .venv/bin/python scripts/test_mlflow_p2_prompts.py  # prompt 解析→trace 可见→失联回退
+.venv/bin/python scripts/test_mlflow_p3_chat_chain.py  # 对话主链灰度+晋升/回滚演练(会真实写 registry)
 ```
 
 ## 四、Prompt Registry 工作流(ADR 0001-0003)
@@ -112,12 +113,13 @@ registry 失联/别名未晋升/内容形状不符 → WARNING + 兜底常量,**
 > **活着而响应慢**时,mlflow REST 客户端会退避重试,T2 的 fetch 没有设每请求超时预算,
 > 表现为**每次 TTL 到期后的第一个请求挂 2-3 分钟**然后照常成功。保证不了 server 健康时,
 > 要么关 `MLFLOW_PROMPTS_ENABLED`,要么把 TTL 调大;超时预算本身留待后续 ticket 决策
-> (T3/T6),不在 T2 修。
+> (T3 未做,归 T6),不在 T2 修。注意:对话主链开灰后(router/chat 每请求解析),
+> 慢服务器窗口内受影响的不止 global.system,主链请求同样可能拖慢——server 不健康先关总闸。
 
 ```bash
 # backend/.env 灰度开关
 MLFLOW_PROMPTS_ENABLED=true
-MLFLOW_PROMPTS_GROUPS=global,fragments   # 分组是启用最小单位;清空白名单=整体回滚
+MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat   # 分组是启用最小单位;清空白名单=整体回滚
 MLFLOW_PROMPTS_ALIAS=production
 MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
 ```
@@ -126,6 +128,24 @@ MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
   该路径晋升/回滚需重启 backend 进程**才生效(LLMService 主路径无此限制)。
 - 紧急回滚三板斧:改别名(秒级,重启后生效于烘焙路径)→ 清空白名单分组
   (新请求立即走兜底常量)→ 重启进程。
+
+### 对话主链灰度状态(T3)
+
+T3 把 `router.react_decision`、`chat.answer_with_memory`、`fragments.memory_header`
+三个户头接入白名单,可开 `MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat` 让
+**路由→闲聊→记忆**整条链走 registry。三条链的晋升时效不同,回滚要心里有数:
+
+- **router(T3 起改为每请求解析)**:system 不再烘焙进编译图,而是作为输入消息首条
+  注入,`_get_router_agent()` 退化为与 intents 无关的进程内单例。@production 移动
+  **≤TTL 秒生效,无需重编译或重启**(默认 60s=最迟 60s;新进程/清缓存立即。
+  回滚演练见 `test_mlflow_p3_chat_chain.py` 第 4 步,演练把 TTL 缩到 5s 观察自然到期)。
+- **chat 兜底宿主**(`_build_memory_augmented_prompt`):同样每请求经 loader 解析,
+  ≤TTL 秒生效(与 router 同一条别名解析路径)。
+- **chat agent 子图**(`nodes/chat_agent.py` 的 `global.system`):仍是构建时刻烘焙,
+  该路径晋升/回滚需重启进程——这是已知差异,非 T3 引入。
+
+> T3 前 `router` 的 system 文本烘焙进 `_router_agents[(intents, system)]` 缓存键,
+> 晋升要等该 intents 组合的新 key 触发重编译;现在编译图不携带 system,单例只建一次。
 
 ## 五、排障入口
 
@@ -144,7 +164,13 @@ MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
 
 ## 六、判据工具
 
-- `scripts/prompt_render_diff.py`:迁移前后渲染对照(T2 判据:`global.system`
-  接入 loader 后 14/14 键字节不变)。
+- `scripts/prompt_render_diff.py`:迁移前后渲染对照。判据=**白名单关闭态**全部键
+  字节不变(T2 `global.system` 14 键;T3 补 `router.react_decision.*` 双键后 16/16)。
 - `scripts/test_mlflow_p2_prompts.py`:AC1(registry 解析 + trace 可见版本)、
   AC3(失联回退不阻断)的真实环境回归入口。
+- `scripts/test_mlflow_p3_chat_chain.py`:对话主链(router/chat/fragments)真实环境
+  端到端 + **@production 晋升/回滚演练**(第 4 步:注册临时标记版本→晋升→解析到新文案
+  →指回旧版→TTL 自然到期秒级生效→删除演练版本;只演 router,chat/fragments 同走
+  loader 别名解析,语义一致)。会真实写 registry,但终态 @production 落回
+  与 Git 一致的版本,不留漂移。**注意**:脚本内的晋升是 §四 人工纪律的演练等价物,
+  仅限自测;正常晋升仍须评估通过后人工执行。
