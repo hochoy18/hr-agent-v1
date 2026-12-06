@@ -5,8 +5,10 @@
     python scripts/prompt_render_diff.py capture after.json    # 改动后
     python scripts/prompt_render_diff.py diff before.json after.json
 
-capture 走"当前代码"渲染同一组调用点(相同样例输入):记忆块/邮件草稿/JD 与评分 query/
-两个 REST 端点的 Dify query。diff 输出哪些键字节一致、哪些变了。
+capture 走"当前代码"渲染同一组调用点(相同样例输入):global.system(LLMService 默认
+system)、记忆块/邮件草稿/JD 与评分 query/两个 REST 端点的 Dify query。
+diff 输出哪些键字节一致、哪些变了。T2 接入加载器后(白名单默认关闭),
+`global.system` 键必须保持字节不变——该判据用本工具复跑。
 Phase 0 结论(2026-12-04,commit 664fbe2):13 键中 7 键字节一致——面试/编辑链的
 core._format_memory_for_prompt 及 resources 两个 query builder 在内;6 键变化全部
 对应 docs/prompt-inventory.md 的取舍记录,无第三类差异。
@@ -36,6 +38,11 @@ def capture() -> dict:
     golden: dict = {}
     core = object.__new__(_AgentServiceCoreMixin)
     res = object.__new__(_AgentServiceResourcesMixin)
+
+    # global.system:所有 generate/stream_response 的默认 system(T2 接 loader 后须字节不变)
+    from app.services.llm_service import LLMService
+
+    golden["global.system"] = LLMService().system_prompt
 
     golden["core._format_memory_for_prompt"] = core._format_memory_for_prompt(MEM)
     golden["core._format_memory_for_prompt(empty)"] = core._format_memory_for_prompt("")

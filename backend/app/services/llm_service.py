@@ -12,6 +12,8 @@ from typing import List, Dict, Any, Optional, AsyncGenerator
 
 from app.core.config import settings
 from app.core.observability import trace_embedding
+from app.prompts.catalog import GLOBAL_SYSTEM, GLOBAL_SYSTEM_TEXT
+from app.prompts.loader import system_prompt_text
 
 logger = logging.getLogger(__name__)
 
@@ -38,20 +40,14 @@ class LLMService:
         logger.debug(f"Embedding config - Base URL: {self.embedding_base_url}")
         logger.debug(f"Embedding config - Model: {self.embedding_model}")
 
-        # HR Agent 当前产品能力提示：避免普通聊天夸大成通用 HR 咨询助手
-        self.system_prompt = """你是招聘场景的 HR Agent 助手，不是通用人力资源政策/薪酬/绩效咨询助手。
+        # HR Agent 当前产品能力提示（global.system）：事实源常量在 app/prompts/catalog.py。
+        # 本属性是兜底常量镜像（ADR 0002）；请求实际生效的文本由 _resolve_system_prompt
+        # 按 registry → TTL 缓存 → 兜底常量解析，白名单未启用时与迁移前字节一致。
+        self.system_prompt = GLOBAL_SYSTEM_TEXT
 
-        你当前能帮助用户完成：
-        - 生成岗位 JD，并生成简历评分标准
-        - 上传简历后，基于指定 JD 进行简历评分/筛选
-        - 基于已评分候选人生成面试计划
-        - 基于上传文档生成笔试试卷；如果有当前面试方案，可按约 8:2 结合文档和面试方案出题
-        - 生成邮件通知草稿，但不会自动发送
-        - 通过聊天删除已生成的 JD、简历评分记录、面试方案、试卷
-
-        如果用户询问“你能做什么/有哪些能力”，只介绍以上能力。
-        不要宣称可以处理员工薪酬福利、绩效管理、劳动法合规、员工关系冲突等当前产品未接入的泛 HR 咨询能力。
-        如果用户提出超出当前工具范围的需求，礼貌说明暂不支持，并建议转为当前支持的招聘闭环任务。"""
+    def _resolve_system_prompt(self) -> str:
+        """本次请求的默认 system 文本：三级解析（ADR 0002），失联回退不抛错。"""
+        return system_prompt_text(GLOBAL_SYSTEM)
 
     async def generate_response(
         self,
@@ -67,7 +63,7 @@ class LLMService:
         model/temperature 可覆盖默认值（如路由决策用 qwen-turbo + 低温度）。
         """
         try:
-            messages = [{"role": "system", "content": self.system_prompt}]
+            messages = [{"role": "system", "content": self._resolve_system_prompt()}]
 
             # 添加对话历史
             if conversation_history:
@@ -104,7 +100,7 @@ class LLMService:
         生成流式响应
         """
         try:
-            messages = [{"role": "system", "content": self.system_prompt}]
+            messages = [{"role": "system", "content": self._resolve_system_prompt()}]
 
             # 添加对话历史
             if conversation_history:

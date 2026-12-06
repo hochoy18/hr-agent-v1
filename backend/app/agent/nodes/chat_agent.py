@@ -34,12 +34,16 @@ def _build_agent():
 
         from app.agent.llm import get_chat_model
         from app.agent.tools.chat_tools import CHAT_TOOLS
-        from app.services.llm_service import LLMService
+        from app.prompts.catalog import GLOBAL_SYSTEM
+        from app.prompts.loader import system_prompt_text
 
         _agent = create_agent(
             model=get_chat_model(),
             tools=CHAT_TOOLS,
-            system_prompt=LLMService().system_prompt,
+            # global.system 经三级解析取用（ADR 0002）。注意：编译图进程内缓存，
+            # system 文本烘焙在构建时刻的解析值里——@production 晋升/回滚后本路径
+            # 需重启进程生效（LLMService 的 generate/stream 路径无此限制），见 runbook。
+            system_prompt=system_prompt_text(GLOBAL_SYSTEM),
             # 显式关闭子 agent 持久化：它默认自带 InMemorySaver，checkpoint 循环会
             # 强制要求 config 带 thread_id，而主图的 thread_id 不应泄漏进子图。
             # 会话连续性由每轮注入 memory_context 实现。

@@ -1,0 +1,131 @@
+# MLflow 运维手册(部署 · 健康检查 · Prompt 工作流)
+
+> 适用范围:P0 可观测(trace)+ AI Gateway + P1/T2 起用的 Prompt Registry。
+> 决策依据:`docs/adr/0001-0003`;术语以 `CONTEXT.md` 为准(事实源/同步/晋升/回滚/漂移/兜底常量)。
+
+## 一、部署形态
+
+compose 在**仓库外**目录:`~/Desktop/AI/202607_智泊/直播/HR-Agent/mlflow/`
+(含 `docker-compose.yml`、`init_bucket.py`、`.env`)。三个组件:
+
+| 组件 | 容器名 | 镜像 | 端口(宿主) |
+|---|---|---|---|
+| MLflow 3.x Tracking Server | mlflow-server | `ghcr.io/mlflow/mlflow:v3.18.0-full` | **127.0.0.1:5000**(另绑 `[::1]:5000`) |
+| MinIO(artifacts 对象存储) | mlflow-minio | `minio/minio:RELEASE.2023-03-20T20-16-18Z` | 9000(API)/ 9001(Console) |
+| PostgreSQL backend store | pg16_vector(**仓外既有容器**,非本 compose 管理) | `pgvector/pgvector:pg16` | 5432 |
+
+关键设计:
+
+- **backend store = PG**:`postgresql://pghr:<PG_PASSWORD>@host.docker.internal:5432/mlflow`。
+  库 `mlflow` 需提前在 PG 中建好;实验/prompt/trace 元数据都在 PG,重启不丢。
+  容器经 `host.docker.internal:host-gateway` 访问宿主机 PG。
+- **artifacts = MinIO**:`--artifacts-destination s3://mlflow-artifacts`,server 侧
+  `MLFLOW_S3_ENDPOINT_URL=http://minio:9000`(容器网络内地址)。一次性容器
+  `minio-init` 用镜像自带 boto3 创建 bucket(新版 `minio/mc` 镜像已下架)。
+- **端口只绑 127.0.0.1**:macOS AirPlay 接收器占 `*:5000`,绑 0.0.0.0 起不来;
+  本机 `http://localhost:5000` 不受影响。需局域网访问时关 AirPlay 或改映射 `5001:5000`。
+- **job 引擎 = executor**:v3.18 默认 Huey 引擎每 @job 常驻 consumer 进程(~2GB),
+  8GB 本机扛不住;`MLFLOW_SERVER_JOB_EXECUTION_ENGINE=executor` 改单 runner 线程执行,
+  并把 judge/online-scoring 并发压到 2。tracking/UI/artifacts 不受影响。
+
+## 二、启动与停止
+
+```bash
+cd ~/Desktop/AI/202607_智泊/直播/HR-Agent/mlflow
+docker compose up -d          # 首次会自动跑 minio-init 建 bucket
+docker compose logs -f mlflow # 起不来时第一现场
+docker compose down           # 停止(数据在 PG 卷与 minio_data 卷,不丢)
+```
+
+前置:pg16_vector 容器在跑(`docker ps | grep pg16_vector`)。
+
+## 三、健康检查
+
+```bash
+curl -s http://127.0.0.1:5000/healthping                          # → OK
+curl -s http://127.0.0.1:5000/api/3.0/mlflow/health              # 服务级(备用口径)
+curl -s http://127.0.0.1:5000/api/2.0/mlflow/prompts/search?max_results=1 -H "Accept: application/json"
+```
+
+UI:`http://127.0.0.1:5000`(Experiments = trace;Prompts = registry;GenAI 评估入口同在此)。
+
+backend 应用侧自检(需 server 在跑):
+
+```bash
+cd backend
+.venv/bin/python scripts/test_mlflow_p0.py          # trace/autolog/gateway 链路
+.venv/bin/python scripts/test_mlflow_p2_prompts.py  # prompt 解析→trace 可见→失联回退
+```
+
+## 四、Prompt Registry 工作流(ADR 0001-0003)
+
+**方向永远是 Git → registry 单向同步;registry 里手改内容 = 漂移,禁止。**
+事实源:`backend/app/prompts/`(catalog.py 登记名字与兜底常量,fragments.py 等存文案)。
+
+```bash
+cd backend
+.venv/bin/python scripts/sync_prompts.py --dry-run   # 先看计划
+.venv/bin/python scripts/sync_prompts.py             # 幂等同步全量 catalog
+.venv/bin/python scripts/sync_prompts.py --names global.system
+```
+
+- **幂等**:内容 hash(content_sha)与 registry 最新版一致 → skip,不产生新版本;
+  重复跑安全。有漂移(改了文案再 sync)→ 注册新版本。
+- **归属**:每个新版本自动打 tag:`git_sha / git_author / git_message / content_sha /
+  source_path`——UI 里能回溯这版文案来自哪个 commit。
+- **sync 失联必炸**:sync 是发布动作,registry 不可达时报错退出 1,不会静默
+  (与运行时的"回退不阻断"纪律相反,勿混淆)。
+
+**晋升 @production**(评估通过后,人工执行):
+
+```bash
+cd backend && .venv/bin/python - <<'EOF'
+import mlflow, mlflow.genai
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+pv = mlflow.genai.load_prompt("global.system")        # 最新已同步版本
+mlflow.genai.set_prompt_alias("global.system", "production", pv.version)
+EOF
+```
+
+**回滚**:把 @production 移回旧版本号即可,无需发版:
+
+```bash
+mlflow.genai.set_prompt_alias("global.system", "production", <旧版本号>)
+```
+
+**运行时解析**(ADR 0002,`app/prompts/loader.py`):
+registry → 进程内 TTL 缓存(默认 60s)→ 兜底常量。
+registry 失联/别名未晋升/内容形状不符 → WARNING + 兜底常量,**请求绝不中断**。
+
+```bash
+# backend/.env 灰度开关
+MLFLOW_PROMPTS_ENABLED=true
+MLFLOW_PROMPTS_GROUPS=global,fragments   # 分组是启用最小单位;清空白名单=整体回滚
+MLFLOW_PROMPTS_ALIAS=production
+MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
+```
+
+- 晋升后 ≤TTL 秒生效;**chat agent 子图(langgraph)在构建时刻烘焙 prompt,
+  该路径晋升/回滚需重启 backend 进程**才生效(LLMService 主路径无此限制)。
+- 紧急回滚三板斧:改别名(秒级,重启后生效于烘焙路径)→ 清空白名单分组
+  (新请求立即走兜底常量)→ 重启进程。
+
+## 五、排障入口
+
+| 症状 | 第一现场 |
+|---|---|
+| server 起不来 | `docker compose logs mlflow`;多为 PG 容器没跑 / `mlflow` 库不存在 / 5000 被占 |
+| UI 能开但 trace 不落库 | backend `.env` 的 `MLFLOW_ENABLED`、`MLFLOW_TRACKING_URI`;跑 p0 脚本 |
+| 日志 `Prompt registry 解析失败,回退兜底常量` | server 挂了或 `@production` 未晋升;`sync_prompts.py --dry-run` + 晋升命令 |
+| 日志 `shape/形状不符` | 有人在 UI 直接改了 prompt 内容(漂移)→ 以 Git 为准重跑 sync,再核对别名 |
+| MinIO 403/连接失败 | `docker logs mlflow-minio`;bucket 没了就重跑 `docker compose up minio-init` |
+| PG 迁移/元数据问题 | `docker exec -it pg16_vector psql -U pghr -d mlflow`(表前缀 `prompts`/`logged_models`/`trace*`) |
+| 本机 curl :5000 返回 AirPlay 页面 | 用了 `0.0.0.0` 语义的探测;固定用 `http://127.0.0.1:5000` |
+| gateway 调用 404 | `GATEWAY_BASE_URL` 应为 `http://127.0.0.1:5000/gateway/mlflow/v1`;回退直连=注释该行重启 |
+
+## 六、判据工具
+
+- `scripts/prompt_render_diff.py`:迁移前后渲染对照(T2 判据:`global.system`
+  接入 loader 后 14/14 键字节不变)。
+- `scripts/test_mlflow_p2_prompts.py`:AC1(registry 解析 + trace 可见版本)、
+  AC3(失联回退不阻断)的真实环境回归入口。

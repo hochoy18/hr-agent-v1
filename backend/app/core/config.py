@@ -197,6 +197,18 @@ class Settings(BaseSettings):
     MLFLOW_TRACKING_URI: str = "http://127.0.0.1:5000"
     MLFLOW_EXPERIMENT_NAME: str = "hr-ai"
 
+    # MLflow Prompt Registry 运行时解析（ADR 0002；与上面的 trace 开关相互独立）：
+    #   MLFLOW_PROMPTS_ENABLED=False（默认）= 所有调用点直通兜底常量，零网络；
+    #   MLFLOW_PROMPTS_GROUPS = 分组白名单（名字首段），逗号分隔，如 "global,router"；
+    #     启用与回滚的最小单位是分组（CONTEXT.md「分组」），未列入的分组不受影响；
+    #   MLFLOW_PROMPTS_ALIAS = 解析用的 registry 别名，默认 production（人工晋升，ADR 0001）；
+    #   MLFLOW_PROMPTS_CACHE_TTL_SECONDS = 进程内解析缓存 TTL，0 = 每次直连 registry。
+    # registry 失联自动回退兜底常量并打 WARNING，绝不阻断业务。
+    MLFLOW_PROMPTS_ENABLED: bool = False
+    MLFLOW_PROMPTS_GROUPS: str = ""
+    MLFLOW_PROMPTS_ALIAS: str = "production"
+    MLFLOW_PROMPTS_CACHE_TTL_SECONDS: int = 60
+
     # 日志设置
     LOG_LEVEL: str = "INFO"
     LOG_FORMAT: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
