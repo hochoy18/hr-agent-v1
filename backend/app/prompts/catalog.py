@@ -11,9 +11,11 @@
 
 Phase 1(T2 tracer bullet)先登记 global.system 与 fragments.memory_header 走通
 端到端;T3 补对话主链 router.react_decision 与 chat.answer_with_memory(宿主模板留
-``{{memory_section}}`` 槽组合片段)。其余名字按 docs/prompt-inventory.md 的分组在
-Phase 2/3 逐组进表(rag→T4、interview→T5、editing/resources→T7、exam/resume/email→T8、
-端点旁路→T9)。邮件草稿、JD/评分 query 的事实源仍是带运行时参数的 builder
+``{{memory_section}}`` 槽组合片段);T4 补知识库问答 rag.answer / rag.general_answer /
+rag.kb_routing / rag.query_enhance 四段(LangChain prompt 模板载体自此退役,全项目
+唯一使用者)。其余名字按 docs/prompt-inventory.md 的分组在 Phase 2/3 逐组进表
+(interview→T5、editing/resources→T7、exam/resume/email→T8、端点旁路→T9)。
+邮件草稿、JD/评分 query 的事实源仍是带运行时参数的 builder
 (``skill_email.py``/``dify_queries.py``),messages 模板化后进表;它们的记忆块
 经 ``build_memory_section`` 组合,片段自 T3 起同样走 registry。
 """
@@ -30,6 +32,10 @@ GLOBAL_SYSTEM = "global.system"
 FRAGMENTS_MEMORY_HEADER = "fragments.memory_header"
 ROUTER_REACT_DECISION = "router.react_decision"
 CHAT_ANSWER_WITH_MEMORY = "chat.answer_with_memory"
+RAG_ANSWER = "rag.answer"
+RAG_GENERAL_ANSWER = "rag.general_answer"
+RAG_KB_ROUTING = "rag.kb_routing"
+RAG_QUERY_ENHANCE = "rag.query_enhance"
 
 # ---- 事实源常量(= sync 载荷 = 兜底常量) ----
 
@@ -98,6 +104,60 @@ CHAT_ANSWER_WITH_MEMORY_TEXT = (
 )
 
 
+# RAG 有上下文回答(T4):system 骨架含 {{context}} 数据块槽(检索文档正文由调用方
+# 拼接后填入,原文里的 24 空格缩进行逐字节保留),human 仅 {{question}}。原文自
+# app/services/rag_service.py `_kb_answer_messages` 的 ChatPromptTemplate 逐字搬移;
+# LangChain f-string 的 {slot} 单花括号在此换成 loader 的 {{slot}}(判据见
+# prompt_render_diff 的 `rag.answer.messages` 键,接入前后字节不变)。
+RAG_ANSWER_SYSTEM = (
+    "你是一个智能助手，基于提供的上下文信息回答用户问题。\n"
+    "\n"
+    "                        上下文信息：\n"
+    "                        {{context}}\n"
+    "                        \n"
+    "                        请根据上下文信息回答用户的问题。如果上下文信息不足以回答问题，请诚实地说明。\n"
+    "                        保持回答准确、有用且简洁。"
+)
+
+# 闲聊变体(T4):KB 意图判为 GENERAL、或 KB 无命中时走这条,不注入任何检索上下文。
+# 原文自 rag_service.py `_general_chat_messages` 逐字搬移。
+RAG_GENERAL_ANSWER_SYSTEM = (
+    "你是一个智能助手。直接根据用户问题进行回答，不使用任何知识库上下文。"
+    "保持回答准确、简洁、有帮助。"
+)
+
+# KB-GENERAL 意图分类(T4):单条 user 消息形状(同 chat.answer_with_memory 先例),
+# 渲染成品直接 invoke 给确定性分类器。原文自 rag_service.py `_kb_routing_prompt`
+# 的 f-string 逐字搬移,待分类问题换 {{question}} 槽。
+RAG_KB_ROUTING_TEXT = (
+    "你是一个分类器。判断该问题是否需要基于知识库内容回答还是由大模型自主回答。\n"
+    "只有用户在明显是闲聊的内容才输出GENERAL。\n"
+    "其他情况都输出KB\n"
+    "示例：\n"
+    "问：讲个笑话\n答：GENERAL\n"
+    "问：你好\n答：GENERAL\n"
+    "问：你是谁\n答：GENERAL\n"
+    "问：作首诗\n答：GENERAL\n"
+    "而其他情况或者判断不准的时候，都输出KB\n"
+    "重要规则：你只需要输出一个词。只能回答KB或者GENERAL。不要解释，不要说其他任何话。\n"
+    "问：{{question}}\n"
+    "答："
+)
+
+# 查询改写(T4,KB_QUERY_ENHANCE_ENABLED 门控):system 里的 JSON 示例在 LangChain
+# 载体时代写作双花括号 {{ }} 转义(渲染后为单花括号字面);loader 不做转义,
+# 事实源直接登记渲染成品形状——单花括号对不匹配 {{slot}} 槽位正则,原样输出。
+# 原文自 rag_service.py `_query_enhance_messages` 逐字搬移。
+RAG_QUERY_ENHANCE_SYSTEM = (
+    "你是一个检索查询增强器。\n"
+    "通过对上下文理解，理解用户真实意图，输出更清晰的检索查询和若干关键术语扩展。\n"
+    '返回严格的 JSON 对象：{"rewritten_query": "...", "expanded_keywords": ["..."]}。\n'
+    "注意：扩展术语需短而准，避免过长句子。"
+)
+
+RAG_QUERY_ENHANCE_USER = "原始查询：{{question}}\n请返回 JSON 格式结果"
+
+
 @dataclass(frozen=True)
 class PromptSpec:
     """一个 prompt 资产的登记项。
@@ -158,6 +218,41 @@ PROMPTS: Mapping[str, PromptSpec] = {
             # ADR 0003):渲染成品直接送 LLMService 的 message 位,默认 system
             # 由 global.system 承载,故只登记一条;宿主经 message_text_safe 取文本
             template=[{"role": "user", "content": CHAT_ANSWER_WITH_MEMORY_TEXT}],
+            source_path="app/prompts/catalog.py",
+        ),
+        PromptSpec(
+            name=RAG_ANSWER,
+            # KB 命中回答:检索文档正文走 {{context}} 数据块、问题走 {{question}};
+            # 对话历史是消息数据由调用方组装在两条之间,不进模板(ADR 0003)
+            template=[
+                {"role": "system", "content": RAG_ANSWER_SYSTEM},
+                {"role": "user", "content": "{{question}}"},
+            ],
+            source_path="app/prompts/catalog.py",
+        ),
+        PromptSpec(
+            name=RAG_GENERAL_ANSWER,
+            # 闲聊变体(意图 GENERAL/无命中直答):system 固定文案 + {{question}}
+            template=[
+                {"role": "system", "content": RAG_GENERAL_ANSWER_SYSTEM},
+                {"role": "user", "content": "{{question}}"},
+            ],
+            source_path="app/prompts/catalog.py",
+        ),
+        PromptSpec(
+            name=RAG_KB_ROUTING,
+            # KB-GENERAL 分类:单条 user 消息骨架,渲染成品直接 invoke 分类器
+            template=[{"role": "user", "content": RAG_KB_ROUTING_TEXT}],
+            source_path="app/prompts/catalog.py",
+        ),
+        PromptSpec(
+            name=RAG_QUERY_ENHANCE,
+            # 查询改写(KB_QUERY_ENHANCE_ENABLED 门控):system 骨架(含 JSON 示例
+            # 字面)+ human 原始查询槽;历史同样由调用方组装
+            template=[
+                {"role": "system", "content": RAG_QUERY_ENHANCE_SYSTEM},
+                {"role": "user", "content": RAG_QUERY_ENHANCE_USER},
+            ],
             source_path="app/prompts/catalog.py",
         ),
     )

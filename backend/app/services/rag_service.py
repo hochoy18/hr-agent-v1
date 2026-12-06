@@ -2,6 +2,13 @@
 RAG检索增强生成服务：
     使用LangChain、PGVector、ChatOpenAI、rerank 服务和 PostgreSQL全文检索，
     把问题扩展、向量检索、关键词检索、结果合并重排、上下文拼接、最终回答串起来。若判断问题不需要知识库，也能走普通聊天链路。
+
+Prompt 接线(T4):四段指令骨架事实源在 app/prompts/catalog.py(rag 分组
+answer/general_answer/kb_routing/query_enhance),本模块只序列化数据块
+(检索上下文/原始问题)填 ``{{slot}}``,经 loader 三级解析渲染(ADR 0002/0003);
+LangChain ChatPromptTemplate 载体已退役——本模块曾是全项目唯一使用者。
+渲染接缝 _kb_routing_prompt/_query_enhance_messages/_kb_answer_messages/
+_general_chat_messages 兼作 scripts/prompt_render_diff.py 的 rag.* 键复现入口。
 """
 import logging
 import re
@@ -12,8 +19,8 @@ from sqlalchemy import text
 
 # LangChain导入
 from langchain_core.documents import Document as LangChainDocument
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages.utils import convert_to_messages
 from langchain_core.output_parsers import StrOutputParser
 from langchain_postgres import PGVector
 from langchain_openai import ChatOpenAI
@@ -22,6 +29,13 @@ from app.services.embedding_service import get_embedding_service
 from app.services.rerank_service import get_rerank_service
 from app.core.config import settings
 from app.core.observability import is_enabled, set_span_attributes, set_span_outputs, traced_span
+from app.prompts.catalog import (
+    RAG_ANSWER,
+    RAG_GENERAL_ANSWER,
+    RAG_KB_ROUTING,
+    RAG_QUERY_ENHANCE,
+)
+from app.prompts.loader import load_prompt, message_text_safe, render_messages_safe
 
 logger = logging.getLogger(__name__)
 
@@ -158,24 +172,27 @@ class RAGService:
     def _query_enhance_messages(
         self, question: str, conversation_history: List[Dict[str, str]]
     ) -> List[BaseMessage]:
-        """查询改写往返(T4 渲染接缝):system 骨架 + 原始对话历史 + human 框架。
+        """查询改写往返(T4 渲染接缝):``rag.query_enhance`` 骨架 + 原始对话历史。
 
-        历史是**数据**,经 MessagesPlaceholder 转 LangChain 消息(role 非法的
-        dict 在这里抛 ValueError,由 _enhance_query_for_kb 外层捕获回退原问句);
-        骨架文本 T4 起由 prompts loader 三级解析渲染,不再走 LangChain 模板载体。
+        system/user 骨架经 loader 三级解析渲染 {{question}}(registry→缓存→兜底,
+        ADR 0002);历史是**数据**,沿用 MessagesPlaceholder 时代的 dict 转换语义
+        (convert_to_messages:role 非法在这里抛 ValueError,由 _enhance_query_for_kb
+        外层捕获回退原问句),组装在骨架两条之间,与迁移前序列逐条一致。
         """
-        system_prompt = (
-            "你是一个检索查询增强器。\n"
-            "通过对上下文理解，理解用户真实意图，输出更清晰的检索查询和若干关键术语扩展。\n"
-            "返回严格的 JSON 对象：{{\"rewritten_query\": \"...\", \"expanded_keywords\": [\"...\"]}}。\n"
-            "注意：扩展术语需短而准，避免过长句子。"
+        if not isinstance(conversation_history, list):
+            # MessagesPlaceholder 同语义:list 之外一律拒绝(否则 convert_to_messages
+            # 会静默拆开 dict/str 造成行为漂移)
+            raise ValueError(
+                f"chat_history should be a list of messages, got {type(conversation_history)}"
+            )
+        msgs = render_messages_safe(
+            load_prompt(RAG_QUERY_ENHANCE), {"question": question}, roles=("system", "user")
         )
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", system_prompt),
-            MessagesPlaceholder(variable_name="chat_history"),
-            ("human", "原始查询：{question}\n请返回 JSON 格式结果")
-        ])
-        return prompt.format_messages(question=question, chat_history=conversation_history)
+        return [
+            SystemMessage(content=msgs[0]["content"]),
+            *convert_to_messages(conversation_history),
+            HumanMessage(content=msgs[1]["content"]),
+        ]
 
     @staticmethod
     def _to_chat_history(conversation_history: List[Dict[str, str]]) -> List[BaseMessage]:
@@ -422,30 +439,22 @@ class RAGService:
     ) -> List[BaseMessage]:
         """RAG 有上下文回答的送模型消息序列(T4 渲染接缝)。
 
-        骨架=``rag.answer``(system 含 {{context}} 槽 + human {{question}} 槽);
-        检索文档正文序列化后走**数据块**槽位(ADR 0003),对话历史仅是消息数据,
-        由代码组装在 system 与 human 之间——最终序列与迁移前
-        (ChatPromptTemplate + MessagesPlaceholder)逐条一致。
+        骨架=``rag.answer``(system 含 {{context}} 槽 + human {{question}} 槽,
+        loader 三级解析渲染);检索文档正文序列化后走**数据块**槽位(ADR 0003),
+        对话历史仅是消息数据,由代码组装在 system 与 human 之间——最终序列与
+        迁移前(ChatPromptTemplate + MessagesPlaceholder)逐条一致。
         """
         context = "\n\n".join(doc.page_content for doc in docs)
-        system_prompt = """你是一个智能助手，基于提供的上下文信息回答用户问题。
-
-                        上下文信息：
-                        {context}
-                        
-                        请根据上下文信息回答用户的问题。如果上下文信息不足以回答问题，请诚实地说明。
-                        保持回答准确、有用且简洁。"""
-
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", system_prompt),
-            MessagesPlaceholder(variable_name="chat_history"),
-            ("human", "{question}")
-        ])
-        return prompt.format_messages(
-            context=context,
-            question=question,
-            chat_history=self._to_chat_history(conversation_history),
+        msgs = render_messages_safe(
+            load_prompt(RAG_ANSWER),
+            {"context": context, "question": question},
+            roles=("system", "user"),
         )
+        return [
+            SystemMessage(content=msgs[0]["content"]),
+            *self._to_chat_history(conversation_history),
+            HumanMessage(content=msgs[1]["content"]),
+        ]
 
     def _kb_routing_prompt(self, question: str) -> str:
         """KB-GENERAL 分类 prompt 文本(T4 渲染接缝)。
@@ -454,18 +463,8 @@ class RAGService:
         先例);待分类问题走 {{question}} 数据块槽,渲染成品直接
         invoke 给确定性分类器 LLM(迁移前是 f-string 内联拼整段,形状不变)。
         """
-        return (
-            "你是一个分类器。判断该问题是否需要基于知识库内容回答还是由大模型自主回答。\n"
-            "只有用户在明显是闲聊的内容才输出GENERAL。\n"
-            "其他情况都输出KB\n"
-            "示例：\n"
-            "问：讲个笑话\n答：GENERAL\n"
-            "问：你好\n答：GENERAL\n"
-            "问：你是谁\n答：GENERAL\n"
-            "问：作首诗\n答：GENERAL\n"
-            "而其他情况或者判断不准的时候，都输出KB\n"
-            "重要规则：你只需要输出一个词。只能回答KB或者GENERAL。不要解释，不要说其他任何话。\n"
-            f"问：{question}\n答："
+        return message_text_safe(
+            load_prompt(RAG_KB_ROUTING), {"question": question}, role="user"
         )
 
     def _should_use_knowledge_base(self, question: str) -> bool:
@@ -518,23 +517,18 @@ class RAGService:
     ) -> List[BaseMessage]:
         """无 KB 上下文直答的送模型消息序列(T4 渲染接缝)。
 
-        骨架=``rag.general_answer``(system 固定文案 + human {{question}});
-        历史数据组装在两者之间,最终序列与迁移前逐条一致
+        骨架=``rag.general_answer``(system 固定文案 + human {{question}} 槽,
+        loader 三级解析渲染);历史数据组装在两者之间,最终序列与迁移前逐条一致
         (KB 未命中与无文档回退两个分支共用本接缝)。
         """
-        system_prompt = (
-            "你是一个智能助手。直接根据用户问题进行回答，不使用任何知识库上下文。"
-            "保持回答准确、简洁、有帮助。"
+        msgs = render_messages_safe(
+            load_prompt(RAG_GENERAL_ANSWER), {"question": question}, roles=("system", "user")
         )
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", system_prompt),
-            MessagesPlaceholder(variable_name="chat_history"),
-            ("human", "{question}")
-        ])
-        return prompt.format_messages(
-            question=question,
-            chat_history=self._to_chat_history(conversation_history),
-        )
+        return [
+            SystemMessage(content=msgs[0]["content"]),
+            *self._to_chat_history(conversation_history),
+            HumanMessage(content=msgs[1]["content"]),
+        ]
 
     async def ask_question_stream(
         self,
