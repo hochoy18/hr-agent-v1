@@ -119,7 +119,7 @@ registry 失联/别名未晋升/内容形状不符 → WARNING + 兜底常量,**
 ```bash
 # backend/.env 灰度开关
 MLFLOW_PROMPTS_ENABLED=true
-MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat   # 分组是启用最小单位;清空白名单=整体回滚
+MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat,rag   # 分组是启用最小单位;清空白名单=整体回滚
 MLFLOW_PROMPTS_ALIAS=production
 MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
 ```
@@ -146,6 +146,23 @@ T3 把 `router.react_decision`、`chat.answer_with_memory`、`fragments.memory_h
 
 > T3 前 `router` 的 system 文本烘焙进 `_router_agents[(intents, system)]` 缓存键,
 > 晋升要等该 intents 组合的新 key 触发重编译;现在编译图不携带 system,单例只建一次。
+
+### 知识库问答链灰度状态(T4)
+
+T4 把 `rag.kb_routing`、`rag.query_enhance`、`rag.answer`、`rag.general_answer`
+四个户头接入白名单(`MLFLOW_PROMPTS_GROUPS` 追加 `rag`),LangChain
+`ChatPromptTemplate` 载体自此退役——rag 链模板与 router/chat 一样**每请求经
+loader 解析,无烘焙路径**,晋升/回滚 ≤TTL 秒生效,重启进程不是必需动作。
+
+- **查询改写开关**:`KB_QUERY_ENHANCE_ENABLED=false` 时在解析之前就短路(连
+  loader 与模型都不触碰,白名单开着也一样),回滚 rag 分组不必关这个开关,反之亦然。
+- **两级回滚都已演练**(`test_mlflow_p4_rag_chain.py` 第 4 步,演练把 TTL 缩到
+  5s 观察自然到期):
+  1. 白名单移出 `rag`(最轻):rag 四名字零网络回兜底,其他已启用分组不受影响;
+  2. `@production` 别名移动(单名字级):指回旧版秒级生效,窗口内 router/chat
+     照走 registry、字节=事实源;演练版本已删除,终态与 Git 一致。
+- **检索数据永不进 registry**:`{{context}}`/`{{question}}` 是数据块槽位,UI 里
+  看到的模板就是占位符形状;删槽改形状会被守卫拦(WARNING+兜底重渲染)。
 
 ## 五、排障入口
 
