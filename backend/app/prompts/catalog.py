@@ -13,8 +13,11 @@ Phase 1(T2 tracer bullet)先登记 global.system 与 fragments.memory_header 走
 端到端;T3 补对话主链 router.react_decision 与 chat.answer_with_memory(宿主模板留
 ``{{memory_section}}`` 槽组合片段);T4 补知识库问答 rag.answer / rag.general_answer /
 rag.kb_routing / rag.query_enhance 四段(LangChain prompt 模板载体自此退役,全项目
-唯一使用者)。其余名字按 docs/prompt-inventory.md 的分组在 Phase 2/3 逐组进表
-(interview→T5、editing/resources→T7、exam/resume/email→T8、端点旁路→T9)。
+唯一使用者);T5 补面试链 interview.speaker_role / interview.qa_judge /
+interview.analysis 三宿主(模板在 interview.py,rules 渲染的档位文本按数据块槽走)
+与评估裁判 judge.dify_eval。其余名字按 docs/prompt-inventory.md 的分组在 Phase 3
+逐组进表(editing/resources/interview.plan_query/candidate_resolve→T7、
+exam/resume/email→T8、端点旁路→T9)。
 邮件草稿、JD/评分 query 的事实源仍是带运行时参数的 builder
 (``skill_email.py``/``dify_queries.py``),messages 模板化后进表;它们的记忆块
 经 ``build_memory_section`` 组合,片段自 T3 起同样走 registry。
@@ -25,6 +28,14 @@ from dataclasses import dataclass
 from typing import Dict, List, Mapping, Union
 
 from app.prompts.fragments import MEMORY_HEADER
+from app.prompts.interview import (
+    ANALYSIS_SYSTEM,
+    ANALYSIS_USER,
+    QA_JUDGE_SYSTEM,
+    QA_JUDGE_USER,
+    SPEAKER_ROLE_SYSTEM,
+    SPEAKER_ROLE_USER,
+)
 
 # ---- 名字登记(`<分组>.<角色>`,不可变标识符) ----
 
@@ -36,6 +47,10 @@ RAG_ANSWER = "rag.answer"
 RAG_GENERAL_ANSWER = "rag.general_answer"
 RAG_KB_ROUTING = "rag.kb_routing"
 RAG_QUERY_ENHANCE = "rag.query_enhance"
+INTERVIEW_SPEAKER_ROLE = "interview.speaker_role"
+INTERVIEW_QA_JUDGE = "interview.qa_judge"
+INTERVIEW_ANALYSIS = "interview.analysis"
+JUDGE_DIFY_EVAL = "judge.dify_eval"
 
 # ---- 事实源常量(= sync 载荷 = 兜底常量) ----
 
@@ -158,6 +173,13 @@ RAG_QUERY_ENHANCE_SYSTEM = (
 RAG_QUERY_ENHANCE_USER = "原始查询：{{question}}\n请返回 JSON 格式结果"
 
 
+# 评估裁判(T5):deepeval GEval 的 system 稳态约束,单条 system message 形状
+# (同 global.system 登记先例)。原文自 tests/dify_deepeval/dify_eval_judge.py
+# `_messages` 内联字面逐字搬移(判据见 prompt_render_diff 的 `judge.dify_eval.system`);
+# 评估套件离线纪律:白名单不含 judge 分组时经 loader 直通兜底,零网络。
+JUDGE_DIFY_EVAL_SYSTEM = "你是严格的评估裁判，只输出 JSON，不输出解释。"
+
+
 @dataclass(frozen=True)
 class PromptSpec:
     """一个 prompt 资产的登记项。
@@ -253,6 +275,42 @@ PROMPTS: Mapping[str, PromptSpec] = {
                 {"role": "system", "content": RAG_QUERY_ENHANCE_SYSTEM},
                 {"role": "user", "content": RAG_QUERY_ENHANCE_USER},
             ],
+            source_path="app/prompts/catalog.py",
+        ),
+        PromptSpec(
+            name=INTERVIEW_SPEAKER_ROLE,
+            # 角色标注(T5):姓名对不上转写标签时的单选题;转写节选/说话人名单走数据块槽
+            template=[
+                {"role": "system", "content": SPEAKER_ROLE_SYSTEM},
+                {"role": "user", "content": SPEAKER_ROLE_USER},
+            ],
+            source_path="app/prompts/interview.py",
+        ),
+        PromptSpec(
+            name=INTERVIEW_QA_JUDGE,
+            # 逐组判定(T5):问答组走 {{groups}} 槽;档位口径走 {{rule_header}}/
+            # {{field_definitions}} 槽,由规则文件逐请求渲染,不随宿主版本冻结
+            template=[
+                {"role": "system", "content": QA_JUDGE_SYSTEM},
+                {"role": "user", "content": QA_JUDGE_USER},
+            ],
+            source_path="app/prompts/interview.py",
+        ),
+        PromptSpec(
+            name=INTERVIEW_ANALYSIS,
+            # 四维打分(T5):正常/兜底两变体共用一套槽,可选段整段走块值(模板无分支);
+            # 算分档位口径走 {{scoring_rules}} 槽(规则文件渲染)
+            template=[
+                {"role": "system", "content": ANALYSIS_SYSTEM},
+                {"role": "user", "content": ANALYSIS_USER},
+            ],
+            source_path="app/prompts/interview.py",
+        ),
+        PromptSpec(
+            name=JUDGE_DIFY_EVAL,
+            # 评估裁判(T5):单条 system,同 global.system 登记形状;按名字可被
+            # 评估套件引用(dify_eval_judge._messages 经 system_prompt_text 取用)
+            template=[{"role": "system", "content": JUDGE_DIFY_EVAL_SYSTEM}],
             source_path="app/prompts/catalog.py",
         ),
     )

@@ -11,6 +11,8 @@
 - `fragments.py`:复用且已漂移的共享文本片段(当前唯一:`fragments.memory_header`)。
 - `skill_email.py`:邮件草稿 skill 的宿主 prompt(流式路径与 skill 脚本共用)。
 - `dify_queries.py`:代码侧发给 Dify 工作流的 query 骨架(agent 链与端点共用)。
+- `interview.py`:面试链三宿主文案(角色标注/问答判定/四维打分,system+user
+  骨架,T5)。规则档位文本不烘焙进来——渲染素材由 app/rules 每请求注入数据块槽。
 - `catalog.py`:名字登记(`<分组>.<角色>`)+ 事实源常量/兜底常量(PROMPTS)。
 - `loader.py`:registry → TTL 缓存 → 兜底常量 三级解析 + messages 渲染(ADR 0002)。
 - `sync.py`:Git → registry 的幂等同步引擎(ADR 0001;CLI 在 scripts/sync_prompts.py)。

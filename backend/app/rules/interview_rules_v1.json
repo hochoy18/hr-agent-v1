@@ -2,7 +2,7 @@
   "rule_version": "v1.1",
   "label_version": "interview-label-v1",
   "updated": "2026-11-13",
-  "applies_to": ["INTERVIEW_QA_PAIRS_SYSTEM_PROMPT", "INTERVIEW_ANALYSIS_SYSTEM_PROMPT"],
+  "applies_to": ["interview.qa_judge", "interview.analysis"],
   "scope_note": "本文件是问答判定三个字段（verdict / substance / followup）的唯一取值依据，同时也是提示词的生成源。改档位定义必须先改本文件并升 rule_version，不允许只改提示词。候选人总分只由 4 个维度决定，其中 2 维由本文件的标签按 derivation 推导、2 维由模型按 rubric 打分（见 unscored）。derivation 与 dimension_weights 同时被打分调用读取：代码据此算分，提示词据此渲染档位表。",
 
   "engine_legend": {
@@ -297,7 +297,7 @@
     "consumers": {
       "interview_service._apply_derived_scores": "读 derivation.<维度> 的 weights / bands / min_samples / exclude_group / rounding 算两维分数",
       "interview_service.DIMENSION_WEIGHTS": "读 dimension_weights.weights 折算总分",
-      "interview_prompts.INTERVIEW_ANALYSIS_SYSTEM_PROMPT": "读 derivation 渲染档位表，打分调用同时收到判定统计"
+      "interview.analysis（宿主 prompt，registry 户头）": "derivation 渲染的档位表经 {{scoring_rules}} 数据块槽注入（T5 起不再烘焙，渲染点 interview_service.analysis_messages），打分调用同时收到判定统计"
     },
     "effect": "改本文件的阈值、权重或档位语义名，重跑分析即改变分数与提示词，不需要改代码"
   },

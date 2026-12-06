@@ -151,8 +151,13 @@ class QwenJudgeModel(DeepEvalBaseLLM):
     @staticmethod
     def _messages(prompt: str) -> List[Dict[str, str]]:
         # GEval 模板自带「只返回 JSON」的要求，这里不重复指令，只补一条 system 稳态约束。
+        # T5(Issue #6)：system 按名字 `judge.dify_eval` 引用 catalog 事实源（AC3）；
+        # 白名单未含 judge 分组时 loader 直通兜底常量、零网络（离线纪律）。
+        from app.prompts.catalog import JUDGE_DIFY_EVAL
+        from app.prompts.loader import system_prompt_text
+
         return [
-            {"role": "system", "content": "你是严格的评估裁判，只输出 JSON，不输出解释。"},
+            {"role": "system", "content": system_prompt_text(JUDGE_DIFY_EVAL)},
             {"role": "user", "content": str(prompt)},
         ]
 

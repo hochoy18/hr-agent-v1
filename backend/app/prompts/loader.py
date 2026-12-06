@@ -31,7 +31,7 @@ import threading
 import time
 from dataclasses import dataclass, replace
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from app.core.config import settings
 from app.prompts.catalog import PROMPTS, PromptSpec, prompt_group
@@ -281,28 +281,38 @@ def _check_slots(template: Union[str, List[Dict[str, str]]], variables: Mapping[
         )
 
 
-def _render_guarded(
+def _render_guarded_pair(
     resolved: ResolvedPrompt,
     variables: Mapping[str, Any],
     render_fn: Callable[[ResolvedPrompt, Mapping[str, Any]], Any],
-) -> Any:
-    """registry/cache 形状不符 → WARNING + 按 catalog 兜底常量重渲染(ADR 0002)。
+) -> Tuple[Any, str]:
+    """_render_guarded 的本体:返回 (渲染成品, **实发字节来源**)。
 
+    - registry/cache 形状不符 → WARNING + 按 catalog 兜底常量重渲染(ADR 0002);
+      回退重渲染时实发来源就地报 SOURCE_FALLBACK,调用点无须复刻判据(T5/AC4);
     - 兜底路径(含白名单直通)不套 try:槽位集与 catalog 不符是代码 bug(catalog 与
       调用点必须同步演进,单测钉住),要炸在开发期而不是静默上线;
     - registry 路径上 render_fn 的任何 TypeError/ValueError/KeyError(形状/槽位集/
       角色序不符,常因有人 UI 直改)都回退,请求绝不中断。
     """
     if resolved.source == SOURCE_FALLBACK:
-        return render_fn(resolved, variables)
+        return render_fn(resolved, variables), SOURCE_FALLBACK
     try:
-        return render_fn(resolved, variables)
+        return render_fn(resolved, variables), resolved.source
     except (TypeError, ValueError, KeyError) as exc:
         logger.warning(
             "Prompt registry 内容形状不符,回退兜底常量: name=%s alias=%s version=%s (%s: %s)",
             resolved.name, resolved.alias, resolved.version, type(exc).__name__, exc,
         )
-        return render_fn(_fallback(PROMPTS[resolved.name], resolved.alias), variables)
+        return render_fn(_fallback(PROMPTS[resolved.name], resolved.alias), variables), SOURCE_FALLBACK
+
+
+def _render_guarded(
+    resolved: ResolvedPrompt,
+    variables: Mapping[str, Any],
+    render_fn: Callable[[ResolvedPrompt, Mapping[str, Any]], Any],
+) -> Any:
+    return _render_guarded_pair(resolved, variables, render_fn)[0]
 
 
 def render_text_safe(
@@ -318,16 +328,17 @@ def render_text_safe(
     return _render_guarded(resolved, variables, _render)
 
 
-def render_messages_safe(
+def render_messages_safe_with_source(
     resolved: ResolvedPrompt,
     variables: Optional[Mapping[str, Any]] = None,
     *,
     roles: Optional[Sequence[str]] = None,
-) -> List[Dict[str, str]]:
-    """render_messages + 槽位/角色序守卫 + 回退(T3 messages 调用点入口)。
+) -> Tuple[List[Dict[str, str]], str]:
+    """render_messages_safe 同判据,另报**实发字节来源**(T5/AC4 版本打标入口)。
 
-    roles: 可选角色序列契约(如 router 的 ("system", "user"));registry 版被改成
-    别的往返形状时守卫回退,调用点按下标取用不会错位。
+    守卫转兜底后 ``resolved.source`` 仍记 registry/cache——元数据若照抄解析来源,
+    会给没发出去的版本背书。本入口在回退现场就地报实际来源(SOURCE_FALLBACK 或
+    registry/cache),调用点无须跨模块复刻槽位/角色判据,守卫判据单点在 loader。
     """
     variables = variables or {}
 
@@ -340,7 +351,21 @@ def render_messages_safe(
                 raise ValueError(f"模板角色序不符: 期望 {list(roles)} 实际 {got}")
         return msgs
 
-    return _render_guarded(resolved, variables, _render)
+    return _render_guarded_pair(resolved, variables, _render)
+
+
+def render_messages_safe(
+    resolved: ResolvedPrompt,
+    variables: Optional[Mapping[str, Any]] = None,
+    *,
+    roles: Optional[Sequence[str]] = None,
+) -> List[Dict[str, str]]:
+    """render_messages + 槽位/角色序守卫 + 回退(T3 messages 调用点入口)。
+
+    roles: 可选角色序列契约(如 router 的 ("system", "user"));registry 版被改成
+    别的往返形状时守卫回退,调用点按下标取用不会错位。
+    """
+    return render_messages_safe_with_source(resolved, variables, roles=roles)[0]
 
 
 def message_text_safe(
