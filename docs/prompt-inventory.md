@@ -122,10 +122,10 @@ JD 样例),对比 13 个渲染键:
 | `email.skill_draft` | `app/prompts/skill_email.py` `build_skill_email_draft_prompt` | core.py 流式、`skills/hr-agent-email/scripts/email_workflow.py` | P0;SKILL.md 保持数据注入,不进 registry(ADR 0003) |
 | `resume.jd_auto_match` | `app/services/resume_evaluation_service.py` `_match_best_jd` | 邮件收件自动匹配 | 活跃 |
 | `resume.evaluate_model` | `app/services/resume_evaluation_service.py` `_get_default_evaluation_model` | wf3 query 载荷(`_call_dify_evaluation`) | 活跃 |
-| `rag.query_enhance` | `app/services/rag_service.py` `_enhance_query_for_kb`(ChatPromptTemplate) | KB_QUERY_ENHANCE_ENABLED 门控 | T4 已迁 registry;改前为全项目唯一 LangChain 模板载体,现载体退役 |
-| `rag.answer` | `rag_service.py` `_create_rag_chain_with_docs` | RAG 有上下文回答 | T4 已迁 registry(`_kb_answer_messages` 接缝) |
-| `rag.kb_routing` | `rag_service.py` `_should_use_knowledge_base` | 知识库路由分类 | T4 已迁 registry(`_kb_routing_prompt` 接缝) |
-| `rag.general_answer` | `rag_service.py` `_create_general_chat_chain` | 无知识库直答 | T4 已迁 registry(`_general_chat_messages` 接缝) |
+| `rag.query_enhance` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_enhance_query_for_kb` 内 ChatPromptTemplate) | KB_QUERY_ENHANCE_ENABLED 门控 | T4 已迁 registry;改前为全项目唯一 LangChain 模板载体,载体自此退役 |
+| `rag.answer` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_create_rag_chain_with_docs`) | RAG 有上下文回答 | T4 已迁 registry(`_kb_answer_messages` 接缝) |
+| `rag.kb_routing` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_should_use_knowledge_base` f-string 内联) | 知识库路由分类 | T4 已迁 registry(`_kb_routing_prompt` 接缝) |
+| `rag.general_answer` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_create_general_chat_chain`) | 无知识库直答 | T4 已迁 registry(`_general_chat_messages` 接缝) |
 | `kb.document_select` | `app/services/kb_selection_service.py` `select_best_document`(英文 system) | 文档选择(试卷/意图链共用) | 活跃 |
 | `docs.semantic_split` | `app/services/enhanced_document_service.py` `get_semantic_split_points` | 文档语义分割点 | 活跃 |
 
