@@ -22,7 +22,11 @@ scripts/test_mlflow_p3_chat_chain.py 在真实 registry 上复核);T4 同判据�
 scripts/test_mlflow_p5_interview_chain.py);T8 同判据覆盖 `exam.*`/`resume.*` 十一键
 与邮件草稿链键(generate_exam/submit_exam/补题装配/_match_best_jd/默认评分标准
 均走公开入口捕获,基线捕获自未重构代码,开启态复核见
-scripts/test_mlflow_p8_exam_resume_email_chain.py)。
+scripts/test_mlflow_p8_exam_resume_email_chain.py);T7 同判据覆盖
+`editing.*`/`resources.*`/`jd.*`/`interview.*` 十二键(编辑链四宿主、删除解析、
+需求提取、候选解析两变体、面试计划 query 均走公开入口 + 记录型假 LLM 捕获,
+jd/criteria 两个生成 query 复用既有 resources._build_* 与 endpoint.* 键,基线捕获自
+未重构代码,开启态复核见 scripts/test_mlflow_p7_editing_resources_chain.py)。
 Phase 0 结论(2026-12-04,commit 664fbe2):13 键中 7 键字节一致——面试/编辑链的
 core._format_memory_for_prompt 及 resources 两个 query builder 在内;6 键变化全部
 对应 docs/prompt-inventory.md 的取舍记录,无第三类差异。
@@ -64,6 +68,14 @@ EXAM_TOTAL = 100
 EXAM_SPECIAL = "重点考察 Vue 与性能优化"
 EXAM_PLAN_SPECIAL = "当前面试方案：追问并发短板；风险点：项目经历存疑"
 EXAM_GRADE_TEXT = "请说明 Vue3 响应式原理的主要设计思路，并指出与 Vue2 的关键差异。"
+
+# T7 编辑/资源链样本输入(迁移前后同一脚本逐字复用)
+EDIT_JD_MSG = "把上次那个后端工程师 JD 的薪资改成 35-60K，地点改为长沙"
+EDIT_CRITERIA_MSG = "评分标准里项目经验占比调到 40%"
+REWRITE_INSTRUCTIONS = "把薪资改成 35-60K，并补充 K8s 技能要求"
+DELETE_MSG = "删掉刚才生成的后端工程师 JD"
+REQUIREMENTS_TEXT = "招一名杭州后端工程师，3年以上经验，本科，30-50K，会Python和Go"
+RESOLVE_MSG = "给张三生成面试计划"
 
 
 def capture() -> dict:
@@ -192,6 +204,102 @@ def capture() -> dict:
     }
     golden["resources._build_jd_query"] = res._build_jd_query("招一名后端工程师", parsed)
     golden["resources._build_scoring_criteria_query"] = res._build_scoring_criteria_query(JD_CONTENT)
+
+    # 编辑链/资源链九宿主(T7):JD 与评分标准的修改请求解析 + 重写、删除请求解析、
+    # 需求提取、面试候选解析(记忆开/关两变体)、面试计划 query。捕获走公开入口 +
+    # 记录型假 LLM(重构把内联 prompt 换成 loader 渲染后,同入口重跑仍取到送模型的
+    # 最终文本);jd/criteria 两个生成 query 已由上面 resources._build_* 与
+    # endpoint.generate-* 键覆盖(端点与 agent 链共用 dify_queries builder,同户头)。
+    from uuid import UUID as _T7UUID
+
+    from app.services.agent_service import AgentService
+
+    t7_prompts: list = []
+
+    class _T7LLM:
+        def __init__(self, reply):
+            self.reply = reply
+
+        async def generate_response(self, message=None, **kwargs):
+            t7_prompts.append(message)
+            return self.reply
+
+    def _t7_agent(reply):
+        agent = object.__new__(AgentService)
+        agent.db = None
+        agent.llm_service = _T7LLM(reply)
+        return agent
+
+    jd_edit_agent = _t7_agent('{"keyword":"后端工程师","changes":"薪资改为35-60K","location":"长沙","skills":["Python","Go"]}')
+    for key, memory in (
+        ("editing.jd_request_parse.prompt", MEM),
+        ("editing.jd_request_parse.prompt(nomem)", ""),
+    ):
+        t7_prompts.clear()
+        asyncio.run(jd_edit_agent._parse_jd_edit_request(EDIT_JD_MSG, memory))
+        golden[key] = t7_prompts[-1]
+
+    criteria_edit_agent = _t7_agent('{"keyword":"项目经验","changes":"占比调到40%"}')
+    for key, memory in (
+        ("editing.criteria_request_parse.prompt", MEM),
+        ("editing.criteria_request_parse.prompt(nomem)", ""),
+    ):
+        t7_prompts.clear()
+        asyncio.run(criteria_edit_agent._parse_criteria_edit_request(EDIT_CRITERIA_MSG, memory))
+        golden[key] = t7_prompts[-1]
+
+    for key, method in (
+        ("editing.jd_rewrite.prompt", "_rewrite_jd_content"),
+        ("editing.criteria_rewrite.prompt", "_rewrite_criteria_content"),
+    ):
+        t7_prompts.clear()
+        asyncio.run(getattr(_t7_agent("修改后的正文首行\n其余保持原样"), method)(
+            JD_CONTENT, REWRITE_INSTRUCTIONS
+        ))
+        golden[key] = t7_prompts[-1]
+
+    t7_prompts.clear()
+    asyncio.run(_t7_agent(
+        '{"resource_type":"jd","keyword":"后端工程师","context_reference":true,'
+        '"latest":false,"delete_all":false,"confirm_context_low_scores":false}'
+    )._parse_delete_request(DELETE_MSG))
+    golden["resources.delete_request_parse.prompt"] = t7_prompts[-1]
+
+    req_agent = _t7_agent(
+        '{"job_title":"后端工程师","department":null,"location":"杭州","salary":"30-50K",'
+        '"experience":"3年+","education":"本科","job_type":null,"skills":["Python","Go"],'
+        '"benefits":[],"additional_requirements":null}'
+    )
+    for key, memory in (
+        ("jd.parse_requirements.prompt", MEM),
+        ("jd.parse_requirements.prompt(nomem)", ""),
+    ):
+        t7_prompts.clear()
+        asyncio.run(req_agent._parse_requirements(REQUIREMENTS_TEXT, "conv-t7", memory))
+        golden[key] = t7_prompts[-1]
+
+    resolve_agent = _t7_agent('{"status":"no_specific","requested_name":null,'
+                              '"candidate_id":null,"candidate_name":null,"candidates":[],"reply":null}')
+
+    async def _t7_recent_candidates(user_id):
+        return [
+            {"id": "11111111-1111-1111-1111-111111111111", "name": "张三",
+             "filename": "zhangsan.pdf", "position": "后端工程师", "score": 82},
+            {"id": "22222222-2222-2222-2222-222222222222", "name": None,
+             "filename": "lisi.pdf", "position": None, "score": None},
+        ]
+
+    resolve_agent._recent_resume_candidates = _t7_recent_candidates
+    for key, memory in (
+        ("interview.candidate_resolve.prompt", MEM),
+        ("interview.candidate_resolve.prompt(nomem)", ""),
+    ):
+        t7_prompts.clear()
+        asyncio.run(resolve_agent._resolve_interview_candidate(
+            RESOLVE_MSG, _T7UUID("33333333-3333-3333-3333-333333333333"), memory))
+        golden[key] = t7_prompts[-1]
+
+    golden["interview.plan_query.query"] = res._build_interview_plan_query()
 
     # 试卷后台链 + 简历链(T8):generate_exam 两分支/submit_exam 逐题评分/
     # _generate_missing_exam_questions 补题装配/_match_best_jd/默认评分标准。

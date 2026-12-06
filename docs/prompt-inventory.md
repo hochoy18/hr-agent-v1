@@ -91,21 +91,21 @@ JD 样例),对比 13 个渲染键:
 
 | 名字 | 事实源位置 | 调用点 | 状态/备注 |
 | --- | --- | --- | --- |
-| `jd.generate_query` | `app/prompts/dify_queries.py` `build_jd_query` | resources.py wf1(同步/流式)、endpoints/hr_workflows.py generate-jd | P0 |
-| `jd.parse_requirements` | `app/agent/chains/resources.py` `_parse_requirements` | nodes/jd.py、core.py jd 链 | 近重复(vs `endpoint.requirements_parse`) |
-| `criteria.generate_query` | `app/prompts/dify_queries.py` `build_scoring_criteria_query` | resources.py wf2(同步/流式)、endpoints/hr_workflows.py generate-scoring-criteria | P0 |
-| `editing.jd_request_parse` | `app/agent/chains/editing.py:47` | nodes/editing.py | 活跃 |
-| `editing.criteria_request_parse` | `app/agent/chains/editing.py:117` | nodes/editing.py | 活跃 |
-| `editing.jd_rewrite` | `app/agent/chains/editing.py` `_rewrite_jd_content` | nodes/editing.py | 活跃 |
-| `editing.criteria_rewrite` | `app/agent/chains/editing.py` `_rewrite_criteria_content` | nodes/editing.py | 活跃 |
-| `resources.delete_request_parse` | `app/agent/chains/resources.py:49` | nodes/resources.py | 活跃 |
+| `jd.generate_query` | `app/prompts/dify_queries.py` `JD_GENERATE_QUERY_USER` + loader 化 `build_jd_query`(迁移前:dify_queries 内联组装) | resources.py wf1(同步/流式)、endpoints/hr_workflows.py generate-jd | P0 → T7 已迁 registry(builder 接缝,**AC2:端点与链两处调用共用同名户头,无第二户头——端点零改动即被治理**);需求标签行整段走 `{{label_lines}}` 块值 |
+| `jd.parse_requirements` | `app/prompts/resources.py` `JD_PARSE_REQUIREMENTS_USER`(迁移前:`app/agent/chains/resources.py` `_parse_requirements` 内联) | nodes/jd.py、core.py jd 链 | 近重复(vs `endpoint.requirements_parse`)→ T7 已迁 registry(链侧骨架;端点副本归 Phase 3 归一);记忆段走 `{{memory_section}}` 块值 |
+| `criteria.generate_query` | `app/prompts/dify_queries.py` `CRITERIA_GENERATE_QUERY_USER` + loader 化 `build_scoring_criteria_query`(迁移前:dify_queries 内联组装) | resources.py wf2(同步/流式)、endpoints/hr_workflows.py generate-scoring-criteria | P0 → T7 已迁 registry(同 `jd.generate_query` 接缝,端点/链共用一个户头);可选标签行走 `{{label_lines}}` 块值,`jd_content` 为空时 `\n\n` 邻接保持 |
+| `editing.jd_request_parse` | `app/prompts/editing.py` `EDITING_JD_REQUEST_PARSE_USER`(迁移前:`app/agent/chains/editing.py:47` 内联) | nodes/editing.py | T7 已迁 registry(`build_jd_request_parse_prompt` 接缝);JSON 单花括号字面量原样留在模板,记忆段走 `{{memory_section}}` |
+| `editing.criteria_request_parse` | `app/prompts/editing.py` `EDITING_CRITERIA_REQUEST_PARSE_USER`(迁移前:editing.py:117 内联) | nodes/editing.py | T7 已迁 registry(`build_criteria_request_parse_prompt` 接缝);同左 |
+| `editing.jd_rewrite` | `app/prompts/editing.py` `EDITING_JD_REWRITE_USER`(迁移前:`_rewrite_jd_content` 内联) | nodes/editing.py | T7 已迁 registry(`build_jd_rewrite_prompt` 接缝);原 JD/修改要求走槽 |
+| `editing.criteria_rewrite` | `app/prompts/editing.py` `EDITING_CRITERIA_REWRITE_USER`(迁移前:`_rewrite_criteria_content` 内联) | nodes/editing.py | T7 已迁 registry(`build_criteria_rewrite_prompt` 接缝) |
+| `resources.delete_request_parse` | `app/prompts/resources.py` `RESOURCES_DELETE_REQUEST_PARSE_USER`(迁移前:`app/agent/chains/resources.py:49` 内联) | nodes/resources.py | T7 已迁 registry(`build_delete_request_parse_prompt` 接缝) |
 
 ### interview(Phase 2 分组)+ judge
 
 | 名字 | 事实源位置 | 调用点 | 状态/备注 |
 | --- | --- | --- | --- |
-| `interview.plan_query` | `app/agent/chains/resources.py` `_build_interview_plan_query`(wf4) | resources.py 同步/流式 | 近重复(vs `endpoint.plan_query`) |
-| `interview.candidate_resolve` | `app/agent/chains/core.py` `_resolve_interview_candidate` | agent_service.py:223 | 活跃(记忆块经 fragments) |
+| `interview.plan_query` | `app/prompts/interview.py` `INTERVIEW_PLAN_QUERY_USER`(迁移前:`app/agent/chains/resources.py` `_build_interview_plan_query` 内联,wf4) | resources.py 同步/流式 | 近重复(vs `endpoint.plan_query`)→ T7 已迁 registry(零槽静态骨架;interview 组本就在白名单,随 sync+晋升自动生效);端点副本归 Phase 3 归一 |
+| `interview.candidate_resolve` | `app/prompts/interview.py` `INTERVIEW_CANDIDATE_RESOLVE_USER`(迁移前:`app/agent/chains/core.py` `_resolve_interview_candidate` 内联) | agent_service.py:223 | T7 已迁 registry(`build_candidate_resolve_prompt` 接缝);候选人列表整段走 `{{candidate_list}}` 块值("无已评分候选人"兜底串在调用点),记忆块经 fragments |
 | `interview.speaker_role` | `app/prompts/interview.py` `SPEAKER_ROLE_SYSTEM`+`SPEAKER_ROLE_USER`(迁移前:`app/services/interview_prompts.py` + interview_service 内联 user 框架;载体模块 T5 退役) | generate_structured(候选人说话人指认) | T5 已迁 registry(`speaker_role_messages` 接缝);转写节选/说话人列表走数据块槽 |
 | `interview.qa_judge` | `app/prompts/interview.py` `QA_JUDGE_SYSTEM`+`QA_JUDGE_USER`(迁移前:同上载体) | 逐组判定 | T5 已迁 registry(`qa_judge_messages` 接缝);`app/rules/interview_rules_v1.json` + `app/rules/render.py` 渲染的档位文本经 `{{rule_header}}`/`{{field_definitions}}` 数据块槽注入,每次随当前规则文件,不单独立户(AC2) |
 | `interview.analysis` | `app/prompts/interview.py` `ANALYSIS_SYSTEM`+`ANALYSIS_USER`(迁移前:同上载体 + `_build_user_prompt` 两变体;两变体差 T5 起为槽值,骨架唯一) | 打分调用 | T5 已迁 registry(`analysis_messages` 接缝);derivation 档位表走 `{{scoring_rules}}` 槽,同判据;自研版本常量 `v3.5-rule-scored` 退役,evaluation.prompt_version 记 `interview.analysis@vN`/`@fallback`(AC4) |
@@ -140,7 +140,8 @@ JD 样例),对比 13 个渲染键:
 ## 三、计数核对
 
 - 本清单具名资产 **37 个**(含 1 个 fragment、1 个测试侧 judge、2 个 endpoint 遗留、
-  3 组近重复)。T8 把 exam 出题拆成常规模板与面试方案模板两行(两分支=两宿主,
+  3 组近重复)。已进 registry 的户头:至 T7 为 **29 个**(catalog `PROMPTS` 全量,
+  含 fragments 与测试侧 judge;endpoint 遗留与 kb/docs 等未收编宿主不在其列)。T8 把 exam 出题拆成常规模板与面试方案模板两行(两分支=两宿主,
   原为 1 行)故 +1。Phase 3 消解近重复(`jd.parse_requirements`↔端点、
   `interview.plan_query`↔端点、`global.context_wrap` 双写、exam 特需句↔方案分支
   8:2 句式)后约 **31 个**。

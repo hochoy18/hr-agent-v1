@@ -127,7 +127,7 @@ registry 失联/别名未晋升/内容形状不符 → WARNING + 兜底常量,**
 ```bash
 # backend/.env 灰度开关
 MLFLOW_PROMPTS_ENABLED=true
-MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat,rag,interview,judge,exam,resume,email   # 分组是启用最小单位;清空白名单=整体回滚
+MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat,rag,interview,judge,exam,resume,email,jd,criteria,editing,resources   # 分组是启用最小单位;清空白名单=整体回滚
 MLFLOW_PROMPTS_ALIAS=production
 MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
 ```
@@ -235,6 +235,38 @@ T5 把 `interview.speaker_role`、`interview.qa_judge`、`interview.analysis` �
   2. 白名单移出 `interview,judge`(最轻):四名字零网络回兜底、`prompt_version` 记
      `@fallback`,其余分组照走 registry。
 
+### 编辑/资源链灰度状态(T7)
+
+T7 把 `editing.jd_request_parse`、`editing.criteria_request_parse`、`editing.jd_rewrite`、
+`editing.criteria_rewrite`、`resources.delete_request_parse`、`jd.parse_requirements`、
+`jd.generate_query`、`criteria.generate_query`、`interview.plan_query`、
+`interview.candidate_resolve` 十宿主接入白名单(`MLFLOW_PROMPTS_GROUPS` 追加
+`jd,criteria,editing,resources`;interview 组 T5 起本就在名单,迁入的两宿主随
+sync+晋升自动生效),事实源 `app/prompts/editing.py`、`app/prompts/resources.py`、
+`app/prompts/dify_queries.py`(改造原 builder)、`app/prompts/interview.py`。
+与先前各票一致**每请求经 loader 解析,无烘焙路径**,晋升/回滚 ≤TTL 秒生效。
+
+- **端点零改动即被治理(AC2)**:dify_queries 两个生成 query builder 自 T1 起就是
+  agent 链与 REST 端点共用的单一入口,T7 在 builder 处接 loader——
+  `endpoints/hr_workflows.py` 的 generate-jd / generate-scoring-criteria 一行未改。
+  p7 脚本第 2 步在真实 registry 复核:两条引导句全库各只挂一个户头、端点与链同窗
+  取数只出现 `jd.generate_query` 一个名字(无第二户头)。
+- **近重复收编不消解**:链侧骨架 `jd.parse_requirements`/`interview.plan_query` 已进
+  registry;端点副本(`endpoint.requirements_parse`/`endpoint.plan_query` 遗留措辞)
+  与平台侧 prompt 维持边界,归一属 T9/Phase 3——本票只治理代码侧发给 Dify 的文本。
+- **字节判据**:白名单关闭态 `prompt_render_diff.py` 全 51 键(T7 补 12 键:
+  `editing.*` 四键、`resources.delete_request_parse`、`jd.*` 两键 +
+  `criteria.generate_query`、`interview.*` 两键,另含端点共用 builder 的键)与
+  迁移前逐字节一致,基线捕获自未重构的 HEAD worktree;开启态复核 = p7 脚本第 1 步。
+- **两级回滚都已演练**(`test_mlflow_p7_editing_resources_chain.py`,TTL 缩到 5s),
+  且覆盖 **AC"各分组可独立回滚"**:
+  1. `@production` 别名移动只作用于 `editing.jd_rewrite`:标记版秒级生效、原 JD/
+     修改要求数据块照旧注入,同组他名与 jd/interview/rag 版本渲染均不受影响;指回
+     旧版秒级回到事实源字节,演练版本已删除,终态与 Git 一致;
+  2. 白名单移出 `jd,criteria,editing,resources`(最轻):八宿主零网络回兜底
+     (渲染=事实源字节、source 诚实记 fallback),**同批迁入的 interview 两宿主不牵连**、
+     照走 registry(第 5c 步),其余分组不受影响。
+
 ### 试卷/简历/邮件链灰度状态(T8)
 
 T8 把 `exam.generate_query`、`exam.generate_query_with_plan`、`exam.repair_query`、
@@ -292,7 +324,10 @@ T8 把 `exam.generate_query`、`exam.generate_query_with_plan`、`exam.repair_qu
   字节不变(T2 `global.system` 14 键;T3 补 `router.react_decision.*` 双键 16/16;
   T4 补 `rag.*` 四键 20/20;T5 补 `interview.*` 七键 + `judge.dify_eval.system`
   共 28 键,迁移前基线捕获自未重构代码,八键 8/8 字节一致;T8 补 `exam.*` 九键 +
-  `resume.*` 两键共 39/39,基线捕获自未重构的 HEAD worktree,邮件链键同测回归)。
+  `resume.*` 两键共 39/39,基线捕获自未重构的 HEAD worktree,邮件链键同测回归;
+  T7 补 `editing.*` 四键 + `resources.delete_request_parse` + `jd.*` 两键 +
+  `criteria.generate_query` + `interview.plan_query`/`candidate_resolve` 等共 51/51,
+  基线同样捕获自未重构的 HEAD worktree,端点共用 builder 的键同测)。
 - `scripts/test_mlflow_p2_prompts.py`:AC1(registry 解析 + trace 可见版本)、
   AC3(失联回退不阻断)的真实环境回归入口。
 - `scripts/test_mlflow_p3_chat_chain.py`:对话主链(router/chat/fragments)真实环境
@@ -314,10 +349,15 @@ T8 把 `exam.generate_query`、`exam.generate_query_with_plan`、`exam.repair_qu
   preflight 判红、畸形/未知名注入 UsageError);第 5 步活体两轮 A/B(jd_001 在
   v_base/v_mark 各跑一轮,同 experiment 两份报告 resolved_versions 不同,可用
   `P6_SKIP_LIVE_AB=1` 跳过)。同款写 registry、终态归位。
+- `scripts/test_mlflow_p7_editing_resources_chain.py`:编辑/资源链(十宿主)真实环境
+  端到端,含 AC2 无第二户头全库复核(生成 query 引导句一户头、端点与链同窗只取
+  `jd.generate_query`)、户头恰好判据与新四分组独立回滚演练(别名移动
+  @ editing.jd_rewrite;白名单移出 jd,criteria,editing,resources 八宿主零网络
+  回退而 interview 不牵连)。同款写 registry、终态归位。
 - `scripts/test_mlflow_p8_exam_resume_email_chain.py`:试卷/简历/邮件链真实环境
   端到端,含 AC3 户头恰好七个与 registry 版无技能正文复核、AC2 远程覆盖零取数
   观察(spy)与两级回滚演练(别名移动 @ exam.grade_answer;白名单移出
   exam,resume,email 零网络回退)。同款写 registry、终态归位。
 - `tests/test_prompt_consistency.py`:全量 pytest 内置的一致性门(AC2/AC3),与
   `sync_prompts.py --check` 共用 `check_drift`;server 可达时真体检全量户头
-  (T8 起 19 个),红绿机制另有离线镜像用例(不依赖 server)。
+  (T8 收口时 19 个;T7 晚于 T8 落地,收口后 29 个),红绿机制另有离线镜像用例(不依赖 server)。
