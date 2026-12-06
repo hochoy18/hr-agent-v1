@@ -9,6 +9,8 @@ from typing import Dict, Any, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.prompts.catalog import ROUTER_INTENT_CLASSIFY
+from app.prompts.loader import load_prompt, message_text_safe
 from app.services.llm_service import LLMService
 from app.services.kb_selection_service import KBSelectionService
 
@@ -18,9 +20,6 @@ logger = logging.getLogger(__name__)
 def _build_intent_classify_prompt(query: str) -> str:
     """路由分类指令骨架(宿主 ``router.intent_classify``,T9):待分类输入走
     ``{{query}}`` 数据块槽;经 registry→缓存→兜底三级解析(ADR 0002)。"""
-    from app.prompts.catalog import ROUTER_INTENT_CLASSIFY
-    from app.prompts.loader import load_prompt, message_text_safe
-
     return message_text_safe(
         load_prompt(ROUTER_INTENT_CLASSIFY), {"query": query}, role="user"
     )
