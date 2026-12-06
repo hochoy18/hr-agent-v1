@@ -110,6 +110,7 @@ def load_judge_module():
 @pytest.fixture(autouse=True)
 def hermetic(monkeypatch):
     """钉死配置与缓存:不继承本机 .env,interview/judge 白名单默认关闭,零串扰。"""
+    monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)  # T6:裸 env 漏进 shell 不翻转本套件
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)

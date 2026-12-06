@@ -68,6 +68,7 @@ def fill(template: str, **kw) -> str:
 @pytest.fixture(autouse=True)
 def hermetic(monkeypatch):
     """钉死配置与缓存:不继承本机 .env,rag 白名单默认关闭,测试间零串扰。"""
+    monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)  # T6:裸 env 漏进 shell 不翻转本套件
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)

@@ -13,7 +13,7 @@ import pytest
 from deepeval import assert_test
 
 from dify_eval_cases import DifyEvalCase, extract_answer
-from dify_eval_env import PROBE_UNREACHABLE, classify_status
+from dify_eval_env import PROBE_UNREACHABLE, classify_status, eval_trace
 from dify_eval_judge import build_geval, judge_enabled
 from dify_eval_rules import deterministic_metrics
 
@@ -32,24 +32,27 @@ def test_dify_workflow(
         }
     )
     if case.skip_reason:
-        # 原因显式带进结果行，比从 longrepr 反解稳（xdist 下 longrepr 形态不稳定）
+        # 原因显式进结果行，比从 longrepr 反解稳（xdist 下 longrepr 形态不稳定）
         dify_result["skip_reason"] = case.skip_reason
         pytest.skip(case.skip_reason)
 
-    answer, dify_meta = _call_dify(case)
-    dify_result["dify"] = dify_meta
+    # T6(Issue #7)：整条用例包进一条评估 trace——span 内解析的 prompt 自动挂
+    # linkedPrompts 版本标签，两轮 A/B 按 trace 可比对；未开 A/B 时原样透传零副作用
+    with eval_trace(case.id):
+        answer, dify_meta = _call_dify(case)
+        dify_result["dify"] = dify_meta
 
-    test_case = _build_test_case(case, answer)
-    metrics = deterministic_metrics(case)
-    geval = build_geval(case)
-    if geval is not None:
-        metrics.append(geval)
-    dify_result["judge_status"] = (
-        "enabled" if geval is not None else ("disabled-by-env" if not judge_enabled() else "no-rubric")
-    )
+        test_case = _build_test_case(case, answer)
+        metrics = deterministic_metrics(case)
+        geval = build_geval(case)
+        if geval is not None:
+            metrics.append(geval)
+        dify_result["judge_status"] = (
+            "enabled" if geval is not None else ("disabled-by-env" if not judge_enabled() else "no-rubric")
+        )
 
-    # 各指标的分数由指标自身登记（assert_test 用的是副本对象），conftest 在 teardown 取走
-    assert_test(test_case, metrics)
+        # 各指标的分数由指标自身登记（assert_test 用的是副本对象），conftest 在 teardown 取走
+        assert_test(test_case, metrics)
 
 
 # --------------------------------------------------------------------- 内部

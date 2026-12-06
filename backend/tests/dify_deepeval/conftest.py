@@ -10,6 +10,9 @@
    （xdist 的 controller 收不到 items，身份字段按 `test[case_id]` 反解 + 用例集索引补齐），
    session 结束写 `evals/reports/dify_eval_<UTC>.json` + `dify_eval_latest.json`（字段名沿用旧套件，
    给 Phase 2 的 `--baseline` 回归留兼容）。
+4. Prompt A/B（Issue #7）——`PROMPT=name@ref` 注入在 `pytest_configure` 预检并挂进
+   评估专用实验（`{MLFLOW_EXPERIMENT_NAME}-deepeval`），trace/报告双留版本证据；
+   注入坏了整场会话 UsageError 红，绝不静默兜底冒充钉过的版本。
 
 不在此处做门禁判定：阈值聚合在 `scripts/eval_dify_gate.py`，pytest 只负责跑与记。
 """
@@ -44,13 +47,20 @@ from dify_eval_env import (  # noqa: E402
     ENV_CASES_FILE,
     ENV_CASES_SOURCE,
     ENV_DISABLE_JUDGE,
+    ENV_EVAL_TRACE,
     ENV_KEEP_PLUGIN,
     ENV_LIVE,
+    ENV_PROMPT,
     ENV_PROBE_TIMEOUT,
     PROBE_MISCONFIGURED,
     PROBE_OK,
     PROBE_UNREACHABLE,
     classify_status,
+    flag,
+    flush_eval_traces,
+    init_eval_mlflow,
+    preflight_prompt_pins,
+    prompt_meta_section,
     truthy,
 )
 
@@ -120,11 +130,33 @@ def pytest_configure(config: pytest.Config) -> None:
     """关掉 deepeval 自带的 pytest 插件（本套件用普通 pytest 入口，不需要它的
     遥测/tracing/sessionfinish 打印，它还会给每条 skip 刷一行）。
     需要保留时设 `DIFY_EVAL_KEEP_DEEPEVAL_PLUGIN=1`，或始终用 `-p no:deepeval`。"""
-    if _truthy(os.getenv(ENV_KEEP_PLUGIN)):
+    if not _truthy(os.getenv(ENV_KEEP_PLUGIN)):
+        plugin = config.pluginmanager.get_plugin("deepeval")
+        if plugin is not None:
+            config.pluginmanager.unregister(plugin)
+    setup_prompt_ab()
+
+
+def setup_prompt_ab() -> None:
+    """T6 评估注入装配：`PROMPT=…`（钉版本）或 `EVAL_MLFLOW_TRACE=1`（只开 trace）时
+    预检注入并把进程挂到评估专用实验。
+
+    配置问题必须红（与 `dify_live_ready` 的鉴权错误同纪律）：注入畸形、名字未登记、
+    钉的版本不可达、mlflow 指不上——一律 pytest.UsageError，整场会话不假装能跑。
+    预检会真实解析一次 registry（版本证据进报告 _meta.prompt.resolved_versions）。
+    顺序固定先 init 后 preflight：预检的取数命中要关联进 -deepeval 实验而不是
+    业务主实验（init 预置 loader._tracking_uri_set，见其 docstring 与 runbook
+    "实验关联纪律"）。
+    """
+    if not (os.getenv(ENV_PROMPT) or "").strip() and not flag(ENV_EVAL_TRACE):
         return
-    plugin = config.pluginmanager.get_plugin("deepeval")
-    if plugin is not None:
-        config.pluginmanager.unregister(plugin)
+    try:
+        init_eval_mlflow()
+        preflight_prompt_pins()
+    except Exception as exc:
+        raise pytest.UsageError(
+            f"评估 A/B 装配失败（{ENV_PROMPT}/{ENV_EVAL_TRACE}）：{type(exc).__name__}: {exc}"
+        ) from exc
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
@@ -312,6 +344,10 @@ def _skip_reason(report: pytest.TestReport) -> str:
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    # 每个进程各自起了 trace，退出前各自 flush（worker 不 flush 会丢证据；失败不改判用例）
+    err = flush_eval_traces()
+    if err:
+        print(f"[warn] 评估 trace flush 失败（MLflow UI 可能缺条）：{err}", file=sys.stderr)
     if hasattr(session.config, "workerinput"):
         return  # xdist：只有 controller 写报告
     if not _store:
@@ -400,7 +436,10 @@ def _report_meta(generated_at: Optional[dt.datetime] = None) -> Dict[str, Any]:
             ENV_DISABLE_JUDGE: os.getenv(ENV_DISABLE_JUDGE),
             "EVAL_JUDGE_MODEL": os.getenv("EVAL_JUDGE_MODEL"),
             "EVAL_GEVAL_STEPS": os.getenv("EVAL_GEVAL_STEPS"),
+            ENV_PROMPT: os.getenv(ENV_PROMPT),
         },
+        # A/B 版本证据(T6):两轮报告的 injection/resolved_versions 不同、分数可比对
+        "prompt": prompt_meta_section(),
     }
     if generated.exists():
         try:

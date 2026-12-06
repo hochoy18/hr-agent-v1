@@ -51,6 +51,7 @@ INTENTS = ["chat", "jd_generate", "resource_delete"]
 @pytest.fixture(autouse=True)
 def hermetic(monkeypatch):
     """钉死配置与缓存:不继承本机 .env,测试间零串扰;router 单例不泄漏。"""
+    monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)  # T6:裸 env 漏进 shell 不翻转本套件
     import app.agent.routing_agent as ra
 
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)

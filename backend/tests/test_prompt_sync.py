@@ -1,10 +1,12 @@
-"""接缝 ① 单测:同步引擎的幂等与 git_sha tag(Issue #3,ADR 0001)。
+"""接缝 ① 单测:同步引擎的幂等、git_sha tag(Issue #3)与漂移校验(Issue #7)。
 
 fake registry 以内存字典 + monkeypatch ``mlflow.genai`` 边界注入,不连真实 server;
-真实环境的 sync 双向验证(重复跑不产生新版本)记录在 issue #3 与 runbook。
+真实环境的 sync 双向验证(重复跑不产生新版本)记录在 issue #3 与 runbook;
+真实 registry 的红绿演练见 test_prompt_consistency.py 与 scripts/test_mlflow_p6_deepeval_ab.py。
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -13,11 +15,17 @@ from app.prompts.catalog import GLOBAL_SYSTEM, PROMPTS
 from app.prompts.sync import (
     ACTION_REGISTER,
     ACTION_SKIP,
+    STATUS_DRIFTED,
+    STATUS_IN_SYNC,
+    STATUS_MISSING,
     GitInfo,
     RegistryLatest,
     build_tags,
+    check_drift,
+    drift_reason,
     git_info_for,
     plan_sync,
+    run_check,
     run_sync,
     template_sha256,
 )
@@ -66,6 +74,118 @@ class TestPlanSync:
         actions = {a.name: a for a in plan_sync(PROMPTS, latest)}
         assert actions[name].action == ACTION_REGISTER
         assert [a.action for n, a in actions.items() if n != name] == [ACTION_SKIP] * (len(PROMPTS) - 1)
+
+
+def _all_latest(**overrides):
+    """registry 基线 = 当前 catalog 全量同内容,可按名字覆写制造漂移。"""
+    latest = {n: RegistryLatest(version=1, template=spec.template) for n, spec in PROMPTS.items()}
+    for name, value in overrides.items():
+        latest[name] = value
+    return latest
+
+
+class TestCheckDrift:
+    """漂移校验纯函数(T6):事实源 ↔ registry 同一把尺子,plan_sync 由它派生。"""
+
+    def test_empty_registry_all_missing_stable_order(self):
+        findings = check_drift(PROMPTS, {})
+        assert [f.name for f in findings] == sorted(PROMPTS)
+        assert all(f.status == STATUS_MISSING and f.registry_version is None
+                   and f.registry_sha is None for f in findings)
+
+    def test_identical_content_in_sync_with_shas(self):
+        findings = check_drift(PROMPTS, _all_latest())
+        assert all(f.status == STATUS_IN_SYNC and f.catalog_sha == f.registry_sha
+                   for f in findings)
+
+    def test_source_change_without_sync_red_after_sync_green(self):
+        """AC2 机制:事实源改了没 sync → drifted;sync 把 registry 对齐后 → in_sync。"""
+        changed = replace(PROMPTS[GLOBAL_SYSTEM],
+                          template=[{"role": "system", "content": "改了没同步"}])
+        catalog = {**PROMPTS, GLOBAL_SYSTEM: changed}
+        f = {x.name: x for x in check_drift(catalog, _all_latest())}[GLOBAL_SYSTEM]
+        assert f.status == STATUS_DRIFTED
+        assert f.catalog_sha == template_sha256(changed.template)
+        assert f.registry_sha == template_sha256(PROMPTS[GLOBAL_SYSTEM].template)
+        synced = _all_latest(**{GLOBAL_SYSTEM: RegistryLatest(2, changed.template)})
+        assert {x.name: x for x in check_drift(catalog, synced)}[GLOBAL_SYSTEM].status == STATUS_IN_SYNC
+
+    def test_ui_hand_edit_equally_drifted(self):
+        """反方向(UI 直改 registry)同一判据暴露,版本号照常报出;其余名字不受牵连。"""
+        latest = _all_latest(**{GLOBAL_SYSTEM: RegistryLatest(3, [{"role": "system", "content": "UI 手改"}])})
+        f = {x.name: x for x in check_drift(PROMPTS, latest)}
+        assert f[GLOBAL_SYSTEM].status == STATUS_DRIFTED
+        assert f[GLOBAL_SYSTEM].registry_version == 3
+        assert all(x.status == STATUS_IN_SYNC for x in f.values() if x.name != GLOBAL_SYSTEM)
+
+    def test_key_order_and_shape_noise_no_false_positive(self):
+        """registry 回读常带键序差异:canonical hash 视为同内容(无假漂移)。"""
+        latest = {}
+        for n, spec in PROMPTS.items():
+            if isinstance(spec.template, str):
+                latest[n] = RegistryLatest(1, spec.template)
+            else:
+                latest[n] = RegistryLatest(1, [{"content": m["content"], "role": m["role"]}
+                                               for m in spec.template])
+        assert all(f.status == STATUS_IN_SYNC for f in check_drift(PROMPTS, latest))
+
+    def test_plan_sync_is_view_of_check_drift(self):
+        """AC3:sync 计划与漂移校验共用同一实现——逐名字决策一致,无第二套判据。"""
+        latest = _all_latest()
+        latest.pop(GLOBAL_SYSTEM)  # 一个未注册
+        other = sorted(PROMPTS)[1] if sorted(PROMPTS)[0] == GLOBAL_SYSTEM else sorted(PROMPTS)[0]
+        latest[other] = RegistryLatest(7, [{"role": "system", "content": "漂"}])  # 一个漂移
+        fmap = {f.name: f for f in check_drift(PROMPTS, latest)}
+        for a in plan_sync(PROMPTS, latest):
+            f = fmap[a.name]
+            want = ACTION_SKIP if f.status == STATUS_IN_SYNC else ACTION_REGISTER
+            assert a.action == want
+            assert a.version == (f.registry_version if want == ACTION_SKIP else None)
+
+    def test_drift_reason_readable(self):
+        fmap = {f.name: f for f in check_drift(PROMPTS, _all_latest(**{
+            GLOBAL_SYSTEM: RegistryLatest(4, [{"role": "system", "content": "漂"}])}))}
+        text = drift_reason(fmap[GLOBAL_SYSTEM])
+        assert GLOBAL_SYSTEM in text and "v4" in text
+        assert "未注册" in drift_reason(check_drift(PROMPTS, {})[0])
+        assert "一致" in drift_reason(check_drift(PROMPTS, _all_latest())[0])
+
+
+class TestRunCheck:
+    """run_check:对真实 registry 边界的只读漂移判定(CLI --check 与一致性测试共用)。"""
+
+    def test_empty_registry_reports_missing_without_writing(self, fake_mlflow):
+        findings = run_check()
+        assert all(f.status == STATUS_MISSING for f in findings)
+        assert fake_mlflow.store == {}  # 只读,绝不注册
+
+    def test_after_sync_all_in_sync(self, fake_mlflow):
+        run_sync()
+        assert all(f.status == STATUS_IN_SYNC for f in run_check())
+
+    def test_ui_drift_detected_no_write_names_scoped(self, fake_mlflow):
+        run_sync()
+        fake_mlflow.store[GLOBAL_SYSTEM].append(
+            SimpleNamespace(version=2, template=[{"role": "system", "content": "UI 手改"}], tags={})
+        )
+        findings = run_check(names=[GLOBAL_SYSTEM])
+        assert [f.status for f in findings] == [STATUS_DRIFTED]
+        assert len(fake_mlflow.store[GLOBAL_SYSTEM]) == 2  # 检查不改 registry
+
+    def test_server_unreachable_raises(self, fake_mlflow, monkeypatch):
+        """失联显性炸(发布/体检纪律与 run_sync 一致,不是运行时的静默回退)。"""
+        import mlflow.genai
+
+        def _boom(*a, **k):
+            raise ConnectionError("mlflow server down")
+
+        monkeypatch.setattr(mlflow.genai, "load_prompt", _boom)
+        with pytest.raises(ConnectionError):
+            run_check()
+
+    def test_unknown_name_rejected(self, fake_mlflow):
+        with pytest.raises(KeyError, match="catalog"):
+            run_check(names=["no.such"])
 
 
 class TestGitInfo:

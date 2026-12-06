@@ -17,6 +17,7 @@ from app.prompts.catalog import (
     FRAGMENTS_MEMORY_HEADER,
     GLOBAL_SYSTEM,
     GLOBAL_SYSTEM_TEXT,
+    JUDGE_DIFY_EVAL,
     PROMPTS,
     prompt_group,
 )
@@ -36,7 +37,10 @@ from app.prompts.loader import (
 
 @pytest.fixture(autouse=True)
 def hermetic(monkeypatch):
-    """钉死配置与缓存:不继承本机 .env,测试间零串扰。"""
+    """钉死配置与缓存:不继承本机 .env,测试间零串扰。
+
+    PROMPT(评估注入,T6)也从环境消毒:裸 env 变量漏进 shell 不该翻转全量单测。"""
+    monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
     monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)
@@ -229,6 +233,102 @@ class TestFallbackOnFailure:
         with caplog.at_level(logging.WARNING, logger="app.prompts.loader"):
             assert system_prompt_text(GLOBAL_SYSTEM) == GLOBAL_SYSTEM_TEXT
         assert any("形状不符" in r.getMessage() for r in caplog.records)
+
+
+class TestPromptPinParsing:
+    """PROMPT=name@version|别名[,…] 的纯解析(接缝 ①,T6 评估注入)。"""
+
+    def test_empty_env_means_no_pins(self):
+        assert loader.parse_prompt_pins("") == {}
+        assert loader.parse_prompt_pins("  ,,; ") == {}
+
+    def test_version_and_alias_refs(self):
+        assert loader.parse_prompt_pins("judge.dify_eval@3") == {JUDGE_DIFY_EVAL: "3"}
+        assert loader.parse_prompt_pins("judge.dify_eval@candidate") == {JUDGE_DIFY_EVAL: "candidate"}
+
+    def test_multiple_entries_with_separators_and_spaces(self):
+        pins = loader.parse_prompt_pins(
+            " judge.dify_eval@3 , global.system@production;fragments.memory_header@2 "
+        )
+        assert pins == {
+            JUDGE_DIFY_EVAL: "3",
+            GLOBAL_SYSTEM: "production",
+            FRAGMENTS_MEMORY_HEADER: "2",
+        }
+
+    def test_malformed_entries_raise_with_detail(self):
+        """报错点名畸形条目(missing-at-sign/@9/裸组名),而不是吞掉静默不生效。"""
+        with pytest.raises(ValueError, match=r"missing-at-sign.*@9.*bare@2"):
+            loader.parse_prompt_pins("judge.dify_eval@3, missing-at-sign, @9, bare@2")
+
+    def test_duplicate_name_raises_not_last_wins(self):
+        """同名钉两个版本是手误:A/B 证据要求每名字唯一,显性拒绝而非静默 last-wins。"""
+        with pytest.raises(ValueError, match="重复注入"):
+            loader.parse_prompt_pins(f"{JUDGE_DIFY_EVAL}@1,{JUDGE_DIFY_EVAL}@2")
+
+    def test_illegal_ref_raises(self):
+        with pytest.raises(ValueError):
+            loader.parse_prompt_pins("global.system@v3:bad chars!")
+
+
+class TestPromptPinInjection:
+    """注入语义:PROMPT 钉版本覆盖默认别名并旁路白名单;失联不炸业务但打标。"""
+
+    def test_pin_beats_whitelist(self, monkeypatch):
+        """总开关/白名单全关(离线纪律),钉了名字也要走 registry——注入=显式指令。"""
+        calls = install_fake(monkeypatch, REGISTRY_V7)
+        monkeypatch.setenv(loader.PROMPT_PIN_ENV, f"{JUDGE_DIFY_EVAL}@7")
+        resolved = load_prompt(JUDGE_DIFY_EVAL)
+        assert (resolved.source, resolved.version, resolved.pinned) == (SOURCE_REGISTRY, 7, True)
+        assert calls == [(JUDGE_DIFY_EVAL, "7")]
+
+    def test_pin_overrides_default_and_explicit_alias(self, monkeypatch):
+        calls = install_fake(monkeypatch, REGISTRY_V7)
+        monkeypatch.setenv(loader.PROMPT_PIN_ENV, f"{GLOBAL_SYSTEM}@3")
+        enable_global(monkeypatch)
+        load_prompt(GLOBAL_SYSTEM)  # 默认 @production 被钉版本覆盖
+        load_prompt(GLOBAL_SYSTEM, alias="staging")  # 显式别名也被覆盖(注入=操作者意志)
+        assert calls == [(GLOBAL_SYSTEM, "3")]  # 第二次走同一缓存键
+
+    def test_pin_cache_is_per_ref(self, monkeypatch):
+        calls = install_fake(monkeypatch, REGISTRY_V7)
+        enable_global(monkeypatch)
+        monkeypatch.setenv(loader.PROMPT_PIN_ENV, f"{GLOBAL_SYSTEM}@7")
+        first = load_prompt(GLOBAL_SYSTEM)
+        second = load_prompt(GLOBAL_SYSTEM)
+        assert (first.source, second.source) == (SOURCE_REGISTRY, SOURCE_CACHE)
+        assert second.pinned is True
+        monkeypatch.delenv(loader.PROMPT_PIN_ENV)
+        unpin = load_prompt(GLOBAL_SYSTEM)  # 无钉→默认别名,另一个缓存键
+        assert unpin.source == SOURCE_REGISTRY and unpin.pinned is False
+        assert calls == [(GLOBAL_SYSTEM, "7"), (GLOBAL_SYSTEM, "production")]
+
+    def test_pin_miss_falls_back_flagged_not_raising(self, monkeypatch, caplog):
+        """钉的版本取不到=评估配置错,但 loader 纪律不破:WARNING+兜底,pinned 留痕。"""
+        install_fake(monkeypatch, RuntimeError("prompts:/judge.dify_eval@99 not found"))
+        monkeypatch.setenv(loader.PROMPT_PIN_ENV, f"{JUDGE_DIFY_EVAL}@99")
+        with caplog.at_level(logging.WARNING, logger="app.prompts.loader"):
+            resolved = load_prompt(JUDGE_DIFY_EVAL)
+        assert resolved.source == SOURCE_FALLBACK and resolved.pinned is True
+        assert resolved.template == PROMPTS[JUDGE_DIFY_EVAL].template
+        assert any("PROMPT" in r.getMessage() or JUDGE_DIFY_EVAL in r.getMessage() for r in caplog.records)
+
+    def test_malformed_env_warns_once_and_is_ignored(self, monkeypatch, caplog):
+        calls = install_fake(monkeypatch, REGISTRY_V7)
+        monkeypatch.setenv(loader.PROMPT_PIN_ENV, "no-at-sign-here")
+        with caplog.at_level(logging.WARNING, logger="app.prompts.loader"):
+            resolved = load_prompt(GLOBAL_SYSTEM)
+            load_prompt(GLOBAL_SYSTEM)  # 第二次解析失败不再刷 WARNING(同一原文只报一次)
+        assert resolved.source == SOURCE_FALLBACK and resolved.pinned is False
+        assert calls == []  # 白名单仍关:畸形注入绝不触网
+        assert sum("PROMPT" in r.getMessage() for r in caplog.records if r.levelno == logging.WARNING) == 1
+
+    def test_pin_for_other_name_does_not_leak(self, monkeypatch):
+        """只钉 judge.dify_eval,别的名字保持白名单直通(单点注入不全局翻闸)。"""
+        calls = install_fake(monkeypatch, REGISTRY_V7)
+        monkeypatch.setenv(loader.PROMPT_PIN_ENV, f"{JUDGE_DIFY_EVAL}@7")
+        assert load_prompt(GLOBAL_SYSTEM).source == SOURCE_FALLBACK
+        assert calls == []
 
 
 class TestNameContract:

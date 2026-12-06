@@ -14,8 +14,12 @@
 - `interview.py`:面试链三宿主文案(角色标注/问答判定/四维打分,system+user
   骨架,T5)。规则档位文本不烘焙进来——渲染素材由 app/rules 每请求注入数据块槽。
 - `catalog.py`:名字登记(`<分组>.<角色>`)+ 事实源常量/兜底常量(PROMPTS)。
-- `loader.py`:registry → TTL 缓存 → 兜底常量 三级解析 + messages 渲染(ADR 0002)。
-- `sync.py`:Git → registry 的幂等同步引擎(ADR 0001;CLI 在 scripts/sync_prompts.py)。
+- `loader.py`:registry → TTL 缓存 → 兜底常量 三级解析 + messages 渲染(ADR 0002);
+  `PROMPT=name@版本|别名[,…]` 环境变量钉注入是 A/B 的临时指向通道(T6,旁路白名单、
+  压过默认与显式别名,进程级,不碰 @production)。
+- `sync.py`:Git → registry 的幂等同步引擎(ADR 0001;CLI 在 scripts/sync_prompts.py,
+  `--check` 只体检不写;漂移判定 `check_drift` 是 sync 计划、CLI 体检与
+  tests/test_prompt_consistency.py 的唯一实现,T6/AC3)。
 
 动态数据(简历全文、候选人列表等)永远由调用方序列化后拼入,不在此模块承载。
 """

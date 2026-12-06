@@ -17,6 +17,13 @@ trace 链接:registry 命中时 ``mlflow.genai.load_prompt(link_to_model=True)``
 ``_link_prompt_to_active_trace`` 补记同一属性,保证**每条** trace 都能按
 prompt 版本分组。链接是附加信息,任何失败静默,绝不影响解析结果。
 
+评估注入(T6,接缝 ③):环境变量 ``PROMPT=name@version|别名[,…]`` 把指定名字
+钉到 registry 的具体版本/别名——**旁路分组白名单、压过默认别名**,评估套件据此
+对同一 prompt 的不同版本各跑一轮产出可比对的 A/B 记录(trace 带版本标签)。
+注入失联/版本缺失仍守"回退不阻断"纪律:WARNING + 兜底常量,但
+``ResolvedPrompt.pinned=True`` 留痕,评估侧 preflight 据此判 A/B 无效(红),
+绝不让静默兜底冒充钉过的版本。业务进程**不要**在 .env 里设 ``PROMPT``。
+
 动态数据块经 ``{{slot}}`` 槽位由调用方传入(ADR 0003);渲染由本模块统一做,
 不再经 LangChain prompt 模板载体。调用点一律走带守卫的入口(``render_text_safe`` /
 ``render_messages_safe`` / ``message_text_safe`` / ``system_prompt_text``):registry
@@ -26,6 +33,7 @@ prompt 版本分组。链接是附加信息,任何失败静默,绝不影响解�
 from __future__ import annotations
 
 import logging
+import os
 import re
 import threading
 import time
@@ -53,6 +61,70 @@ class ResolvedPrompt:
     version: Optional[int]  # 兜底常量时为 None(无 registry 版本)
     source: str  # SOURCE_REGISTRY / SOURCE_CACHE / SOURCE_FALLBACK
     template: Union[str, List[Dict[str, str]]]  # 与 catalog 同形状:文本或 chat messages
+    pinned: bool = False  # 本次解析目标来自 PROMPT 注入(T6 评估 A/B)
+
+
+# ---- 评估注入(T6):PROMPT=name@version|别名[,…] → 指定名字钉到具体版本 ----
+
+PROMPT_PIN_ENV = "PROMPT"
+_PIN_ENTRY_RE = re.compile(r"^([A-Za-z0-9_.\-]+)@([A-Za-z0-9_.\-]+)$")
+_pin_warned_raws: Set[str] = set()  # 畸形注入每种原文只 WARNING 一次,防每请求刷屏
+
+
+def parse_prompt_pins(raw: str) -> Dict[str, str]:
+    """纯解析 ``PROMPT`` 注入串为 ``{name: ref}``;畸形条目或同名重复抛 ValueError。
+
+    ref 为 registry 版本号(纯数字)或别名;逗号/分号分隔。名字必须过
+    ``prompt_group`` 两级形状校验——把 ``bare@2`` 这类手误也归入畸形条目,
+    让评估侧 preflight 显性报错而不是静默不生效。同一名字出现两条同样显性拒绝:
+    A/B 的版本证据要求每名字唯一,静默 last-wins 会让"我以为钉的是 v1"变成
+    拿 v2 的成绩。
+    """
+    pins: Dict[str, str] = {}
+    errors: List[str] = []
+    dupes: List[str] = []
+    for part in (raw or "").replace(";", ",").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        m = _PIN_ENTRY_RE.match(part)
+        if m is None:
+            errors.append(part)
+            continue
+        name, ref = m.group(1), m.group(2)
+        try:
+            prompt_group(name)
+        except ValueError:
+            errors.append(part)
+            continue
+        if name in pins:
+            dupes.append(part)
+            continue
+        pins[name] = ref
+    if errors:
+        raise ValueError(
+            f"{PROMPT_PIN_ENV} 注入格式错误(应为 name@version|别名,逗号分隔): {errors}"
+        )
+    if dupes:
+        raise ValueError(
+            f"{PROMPT_PIN_ENV} 同一名字重复注入(每个名字只允许一条,避免静默覆盖): {dupes}"
+        )
+    return pins
+
+
+def _active_pins() -> Dict[str, str]:
+    """当前进程的注入表。畸形值按无钉处理并 WARNING(loader 不破业务纪律);
+    评估侧要用 ``parse_prompt_pins`` 原函数显性报错(preflight),勿用本函数。"""
+    raw = os.environ.get(PROMPT_PIN_ENV, "")
+    if not raw.strip():
+        return {}
+    try:
+        return parse_prompt_pins(raw)
+    except ValueError as exc:
+        if raw not in _pin_warned_raws and len(_pin_warned_raws) < 16:
+            _pin_warned_raws.add(raw)
+            logger.warning("忽略畸形的 %s 注入(评估 A/B 请检查格式): %s", PROMPT_PIN_ENV, exc)
+        return {}
 
 
 @dataclass(frozen=True)
@@ -105,6 +177,9 @@ def _ensure_tracking_uri() -> None:
 def _fetch_from_registry(name: str, alias: str) -> _RegistryPrompt:
     """registry 边界:mlflow.genai.load_prompt(link_to_model=True)。
 
+    ``alias`` 位对 URI 模板 ``prompts:/{name}@{ref}`` 而言可以是别名,也可以是
+    纯数字版本号(PROMPT 注入路径直接钉版本)。
+
     - ``cache_ttl_seconds=0`` 旁路 mlflow 内建缓存——本模块的 TTL 缓存是唯一权威,
       避免两层 60s 叠加成最长 120s 的陈旧窗口;
     - 任何异常(失联/名字缺失/别名未晋升)向上抛,由 ``load_prompt`` 记 WARNING 回退;
@@ -143,10 +218,10 @@ def _link_prompt_to_active_trace(name: str, version: int) -> None:
         logger.debug("补记 linkedPrompts 失败(忽略): %s", exc)
 
 
-def _fallback(spec: PromptSpec, alias: str) -> ResolvedPrompt:
+def _fallback(spec: PromptSpec, alias: str, pinned: bool = False) -> ResolvedPrompt:
     return ResolvedPrompt(
         name=spec.name, alias=alias, version=None,
-        source=SOURCE_FALLBACK, template=spec.template,
+        source=SOURCE_FALLBACK, template=spec.template, pinned=pinned,
     )
 
 
@@ -159,7 +234,8 @@ def load_prompt(
 
     Args:
         name: catalog 已登记的名字(引用 ``app.prompts.catalog`` 常量,勿裸拼)。
-        alias: 解析的 registry 别名,默认 ``MLFLOW_PROMPTS_ALIAS``(= @production)。
+        alias: 解析的 registry 别名,默认 ``MLFLOW_PROMPTS_ALIAS``(= @production);
+            被 ``PROMPT`` 注入钉过该名字时,注入的 ref 压过这里一切取值。
         cache_ttl_seconds: 覆盖 TTL 缓存时长;默认 ``MLFLOW_PROMPTS_CACHE_TTL_SECONDS``
             (60s);0 = 每次直连 registry 不缓存。
     """
@@ -171,7 +247,11 @@ def load_prompt(
         ) from None
 
     alias = alias or settings.MLFLOW_PROMPTS_ALIAS
-    if not _whitelist_allows(name):
+    pin = _active_pins().get(name)
+    pinned = pin is not None
+    if pin is not None:  # 直接判空以便类型收窄;语义就是 pinned
+        alias = pin  # 注入=操作者显式指令:旁路白名单、压过默认与显式别名
+    if not pinned and not _whitelist_allows(name):
         return _fallback(spec, alias)
 
     ttl = settings.MLFLOW_PROMPTS_CACHE_TTL_SECONDS if cache_ttl_seconds is None else cache_ttl_seconds
@@ -191,16 +271,18 @@ def load_prompt(
         fetched = _fetch_from_registry(name, alias)
     except Exception as exc:
         logger.warning(
-            "Prompt registry 解析失败,回退兜底常量: name=%s alias=%s (%s: %s)",
+            "Prompt registry 解析失败,回退兜底常量%s: name=%s alias=%s (%s: %s)",
+            "(PROMPT 注入的版本不可达/不存在,A/B 无效)" if pinned else "",
             name, alias, type(exc).__name__, exc,
         )
-        return _fallback(spec, alias)
+        return _fallback(spec, alias, pinned=pinned)
 
     resolved = ResolvedPrompt(
         name=name, alias=alias, version=fetched.version,
-        source=SOURCE_REGISTRY, template=fetched.template,
+        source=SOURCE_REGISTRY, template=fetched.template, pinned=pinned,
     )
-    logger.info("Prompt registry 命中: %s@%s -> v%s", name, alias, fetched.version)
+    logger.info("Prompt registry 命中: %s@%s -> v%s%s", name, alias, fetched.version,
+                "(注入)" if pinned else "")
     if ttl > 0:
         with _cache_lock:
             _cache[key] = (_now() + ttl, resolved)
