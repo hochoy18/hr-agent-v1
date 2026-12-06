@@ -56,6 +56,7 @@ cd backend
 .venv/bin/python scripts/test_mlflow_p3_chat_chain.py  # 对话主链灰度+晋升/回滚演练(会真实写 registry)
 .venv/bin/python scripts/test_mlflow_p4_rag_chain.py   # 知识库链灰度+两级回滚演练(同上)
 .venv/bin/python scripts/test_mlflow_p5_interview_chain.py  # 面试链+评估裁判灰度、rules 数据块、两级回滚演练(同上)
+.venv/bin/python scripts/test_mlflow_p6_deepeval_ab.py      # deepeval A/B 注入 + AC2 红绿闭环 + --check 同判据演练(同上;活体段可用 P6_SKIP_LIVE_AB=1 跳过)
 ```
 
 ## 四、Prompt Registry 工作流(ADR 0001-0003)
@@ -68,7 +69,13 @@ cd backend
 .venv/bin/python scripts/sync_prompts.py --dry-run   # 先看计划
 .venv/bin/python scripts/sync_prompts.py             # 幂等同步全量 catalog
 .venv/bin/python scripts/sync_prompts.py --names global.system
+.venv/bin/python scripts/sync_prompts.py --check     # 只体检漂移不写;有异常/失联退出 1
 ```
+
+- **一致性门(T6)**:`--check` 与 `tests/test_prompt_consistency.py` 是**同一实现**
+  (`app.prompts.sync.check_drift`,唯一一份 hash 与比较逻辑;`plan_sync` 也只是它的
+  sync 侧视图)。事实源改动没 sync 时跑测试即红、sync 后转绿;CI/本地全量 pytest 因此
+  自带防漂门禁。server 没起时一致性测试 skip(体检命令则显性报错)。
 
 - **幂等**:内容 hash(content_sha)与 registry 最新版一致 → skip,不产生新版本;
   重复跑安全。有漂移(改了文案再 sync)→ 注册新版本。
@@ -128,6 +135,40 @@ MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
   该路径晋升/回滚需重启 backend 进程**才生效(LLMService 主路径无此限制)。
 - 紧急回滚三板斧:改别名(秒级,重启后生效于烘焙路径)→ 清空白名单分组
   (新请求立即走兜底常量)→ 重启进程。
+
+### Prompt 钉注入与 deepeval A/B(T6)
+
+评估侧对同一 prompt 的两个版本做可比对 A/B,用 **`PROMPT` 环境变量钉注入**
+(运行时解析路径内、进程级的临时指向,不改 @production、不影响其他进程):
+
+```bash
+cd backend
+PROMPT=judge.dify_eval@12 .venv/bin/python -m pytest tests/dify_deepeval -k jd_001  # 钉版本号
+PROMPT=judge.dify_eval@production …                                                  # 钉别名亦可,解析后记录实际版本号
+PROMPT=global.system@3,chat.answer_with_memory@1 …                                   # 多名字逗号分隔
+```
+
+- **ref 语法**:版本号写**裸数字**(`@12`);`@v12` 会被当别名解析而报错。注入压过
+  白名单与默认别名,也压过代码里显式传的 `alias="production"`(p6 脚本 2b 步钉死)。
+  每个名字只允许一条——`judge.dify_eval@1,judge.dify_eval@2` 显性报错而非静默
+  last-wins(A/B 的证据要求每名字版本唯一)。
+- **版本证据三层一致**:trace 的 `mlflow.linkedPrompts`(span 属性)与 tags 镜像、
+  报告 `_meta.prompt.resolved_versions`(记录别名注入解析出的**实际数值版本**)、
+  trace 标签 `eval_prompt_pin`。两轮 A/B 的 trace 落在评估专用实验
+  **`{MLFLOW_EXPERIMENT_NAME}-deepeval`**(与业务 trace 隔离;可用
+  `EVAL_MLFLOW_EXPERIMENT` 覆盖,`EVAL_MLFLOW_TRACE=1` 可在无注入时也开评估 trace;
+  覆盖值两轮必须一致,否则 A/B 分家——报告 `_meta.prompt.mlflow_experiment` 各自留痕)。
+  harness 先指实验、再跑预检,预检那次 registry 命中的 `_mlflow_experiment_ids`
+  关联也落在 -deepeval 实验而不是业务主实验。
+- **失败语义分侧**:业务运行时对"钉的版本不可达"回退兜底常量 + WARNING(请求不破,
+  `ResolvedPrompt.pinned=True` 留痕);评估 harness 反之——pytest_configure 预检
+  (格式错/名字未登记/版本不可达一律 `pytest.UsageError` 退出 4)。**评估绝不拿兜底
+  冒充某版本的成绩**。
+- **坑(mlflow 3.18 实测)**:`mlflow.set_experiment()` 会把实验 id 写进
+  `MLFLOW_EXPERIMENT_ID` 环境变量供子进程继承;若继承环境里同时有
+  `MLFLOW_EXPERIMENT_NAME` 且与 id 不一致,任何解析实验的调用都会抛
+  name/id mismatch。跨进程调 sync CLI 或评估脚本时遇到该错,**清掉这两个变量**
+  而不是改代码(p6 脚本的 `run_cli` 就是这么做的)。
 
 ### 对话主链灰度状态(T3)
 
@@ -201,6 +242,8 @@ T5 把 `interview.speaker_role`、`interview.qa_judge`、`interview.analysis` �
 | UI 能开但 trace 不落库 | backend `.env` 的 `MLFLOW_ENABLED`、`MLFLOW_TRACKING_URI`;跑 p0 脚本 |
 | 日志 `Prompt registry 解析失败,回退兜底常量` | server 挂了或 `@production` 未晋升;`sync_prompts.py --dry-run` + 晋升命令 |
 | 日志 `shape/形状不符` | 有人在 UI 直接改了 prompt 内容(漂移)→ 以 Git 为准重跑 sync,再核对别名 |
+| `test_prompt_consistency.py` 红 / `--check` 退出 1 | 漂移(两者同一实现,判据必一致):`--check` 的 `[drift]/[missing]` 行点名 → `sync_prompts.py` 对齐 → 转绿;红名单只有没 sync 的名字 |
+| 子进程报 `MLFLOW_EXPERIMENT_ID … does not match … for experiment name …` | 父进程 `set_experiment` 把实验 id 写进了环境给子进程继承,与 NAME 不一致(见第四节 T6 坑);`unset MLFLOW_EXPERIMENT_ID MLFLOW_EXPERIMENT_NAME` 后重跑 |
 | 请求偶发挂几分钟随后照常成功 | server 活着但慢,fetch 无超时预算(见第四节注意);查 server 负载/executor,临时关 `MLFLOW_PROMPTS_ENABLED` |
 | UI 里 prompt 关联出 Default 实验 | 某次手写脚本没 `set_experiment`(见"实验关联纪律");用 `mlflow.genai.set_prompt_tag` 把 `_mlflow_experiment_ids` 里的 `0` 去掉,脚本补两行 |
 | MinIO 403/连接失败 | `docker logs mlflow-minio`;bucket 没了就重跑 `docker compose up minio-init` |
@@ -228,3 +271,13 @@ T5 把 `interview.speaker_role`、`interview.qa_judge`、`interview.analysis` �
   端到端,含 AC2 数据块判据(档位文本=当前规则文件渲染成品、registry 无档位户头)、
   AC4 版本打标(`prompt_version` 随实发字节)与两级回滚演练(别名移动只作用
   interview.analysis 且同版档位不冻结;白名单移出 interview,judge 零网络回退)。
+- `scripts/test_mlflow_p6_deepeval_ab.py`:deepeval A/B 真实环境端到端。AC2 红绿闭环
+  走真 CLI(注册演练版本模拟 UI 手改 → `--check` 点名退 1 → 一致性测试同场景同判据
+  也红 → sync 转绿 → 删演练版本终态回 Git);AC1 钉注入机制(两轮各钉一版本,span 的
+  linkedPrompts/tags 各指其版本、注入压过显式别名、钉到已删版本 loader 回退留痕而
+  preflight 判红、畸形/未知名注入 UsageError);第 5 步活体两轮 A/B(jd_001 在
+  v_base/v_mark 各跑一轮,同 experiment 两份报告 resolved_versions 不同,可用
+  `P6_SKIP_LIVE_AB=1` 跳过)。同款写 registry、终态归位。
+- `tests/test_prompt_consistency.py`:全量 pytest 内置的一致性门(AC2/AC3),与
+  `sync_prompts.py --check` 共用 `check_drift`;server 可达时真体检 12 户头,
+  红绿机制另有离线镜像用例(不依赖 server)。
