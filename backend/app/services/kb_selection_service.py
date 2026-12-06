@@ -9,6 +9,7 @@ from typing import List, Dict, Any, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.prompts.kb_docs import build_kb_document_select_messages
 from app.services.llm_service import LLMService
 from app.services.lightweight_document_service import LightweightDocumentService
 
@@ -71,25 +72,17 @@ class KBSelectionService:
             for c in candidates
         ]
 
-        system_prompt = (
-            "You are an expert selector. Given a user question and a list of documents "
-            "(each with document_id and filename), choose the single most relevant document. "
-            "Respond ONLY with valid JSON: {\"document_id\": string, \"confidence\": number, \"reason\": string}. "
-            "Confidence is in [0,1]. No extra commentary."
-        )
-        user_message = (
-            "Question: " + question + "\n\n" +
-            "Documents: " + json.dumps(compact, ensure_ascii=False)
+        # system/user 骨架宿主 kb.document_select(T9,app/prompts/kb_docs.py);
+        # 候选 compact+json.dumps 是数据块序列化,留在本调用点
+        messages = build_kb_document_select_messages(
+            question, json.dumps(compact, ensure_ascii=False)
         )
 
         try:
             # 使用确定性选择
             response = await self.llm_service.client.chat.completions.create(
                 model=self.llm_service.llm_model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_message},
-                ],
+                messages=messages,
                 temperature=0,
                 max_tokens=400,
             )

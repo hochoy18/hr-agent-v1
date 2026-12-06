@@ -12,10 +12,34 @@ from typing import List, Dict, Any, Optional, AsyncGenerator
 
 from app.core.config import settings
 from app.core.observability import trace_embedding
-from app.prompts.catalog import GLOBAL_SYSTEM, GLOBAL_SYSTEM_TEXT
-from app.prompts.loader import system_prompt_text
+from app.prompts.catalog import (
+    GLOBAL_CONTEXT_WRAP,
+    GLOBAL_SUGGESTIONS,
+    GLOBAL_SYSTEM,
+    GLOBAL_SYSTEM_TEXT,
+)
+from app.prompts.loader import load_prompt, message_text_safe, system_prompt_text
 
 logger = logging.getLogger(__name__)
+
+
+def _build_context_message(context: str, message: str) -> str:
+    """上下文包装句(宿主 ``global.context_wrap``,T9):generate/stream 两处双写
+    合并到这里,骨架指令经 registry→缓存→兜底三级解析(ADR 0002)。"""
+    return message_text_safe(
+        load_prompt(GLOBAL_CONTEXT_WRAP),
+        {"context": context, "message": message},
+        role="user",
+    )
+
+
+def _build_suggestions_prompt(query: str, context: str) -> str:
+    """追问建议指令(宿主 ``global.suggestions``,T9)。"""
+    return message_text_safe(
+        load_prompt(GLOBAL_SUGGESTIONS),
+        {"query": query, "context": context},
+        role="user",
+    )
 
 
 class LLMService:
@@ -70,10 +94,13 @@ class LLMService:
                 for msg in conversation_history[-10:]:  # 保留最后10条消息
                     messages.append({"role": msg["role"], "content": msg["content"]})
 
-            # 如有提供，添加上下文
+            # 如有提供，添加上下文（包装句宿主 global.context_wrap，T9；无上下文
+            # 直通原句的短路留在调用方）
             if context:
-                context_message = f"相关上下文: {context}\n\n用户问题: {message}"
-                messages.append({"role": "user", "content": context_message})
+                messages.append({
+                    "role": "user",
+                    "content": _build_context_message(context, message),
+                })
             else:
                 messages.append({"role": "user", "content": message})
 
@@ -107,10 +134,13 @@ class LLMService:
                 for msg in conversation_history[-10:]:
                     messages.append({"role": msg["role"], "content": msg["content"]})
 
-            # 如有提供，添加上下文
+            # 如有提供，添加上下文（与 generate_response 共用 global.context_wrap
+            # 宿主，T9 双写合并）
             if context:
-                context_message = f"相关上下文: {context}\n\n用户问题: {message}"
-                messages.append({"role": "user", "content": context_message})
+                messages.append({
+                    "role": "user",
+                    "content": _build_context_message(context, message),
+                })
             else:
                 messages.append({"role": "user", "content": message})
 
@@ -204,12 +234,8 @@ class LLMService:
         根据输入生成查询建议
         """
         try:
-            prompt = f"""基于以下HR相关查询，建议5个用户可能想要询问的相关问题：
-
-查询: {query}
-上下文: {context}
-
-提供5个简短、相关的问题（每行一个）："""
+            # 指令骨架宿主 global.suggestions（T9）；按行解析仍在本调用点
+            prompt = _build_suggestions_prompt(query, context)
 
             response = await self.client.chat.completions.create(
                 model=self.llm_model,

@@ -22,11 +22,17 @@
 - `interview.py`:面试链五宿主文案(T5 三:角色标注/问答判定/四维打分,system+user
   骨架;T7 二:面试计划 query、候选人指认,单 user)。规则档位文本不烘焙进来——
   渲染素材由 app/rules 每请求注入数据块槽。
-- `exam.py`:试卷后台链四宿主(T8,均单 user 骨架):出题常规/面试方案两分支
-  两宿主、补题指令、逐题阅卷。配置行/题数行/选项行走数据块槽。
+- `exam.py`:试卷后台链五宿主(T8 四 + T9 一,均单 user 骨架):出题常规/面试方案
+  两分支两宿主、补题指令、逐题阅卷,加端点试卷意图解析(`exam.intent_parse`,
+  wf5 旁路收编;JSON 字面单括号原样)。配置行/题数行/选项行走数据块槽。
 - `resume.py`:简历链两宿主(T8,单 user 骨架):JD 自动匹配、默认评分标准
   (远程 scoring-criteria 存在时在调用方整体覆盖,不经过 loader)。
+- `kb_docs.py`:知识库旁路两宿主(T9,均 system+user 完整往返):文档挑选
+  (`kb.document_select`)与语义切分(`docs.semantic_split`)。候选 JSON/截断正文
+  走数据块槽,builder 惰性导入经 loader。
 - `catalog.py`:名字登记(`<分组>.<角色>`)+ 事实源常量/兜底常量(PROMPTS)。
+  无独立模块的单 user 宿主也登记在此(T9:`global.context_wrap`/
+  `global.suggestions`/`router.intent_classify`,builder 在 llm/intent 服务)。
 - `loader.py`:registry → TTL 缓存 → 兜底常量 三级解析 + messages 渲染(ADR 0002);
   `PROMPT=name@版本|别名[,…]` 环境变量钉注入是 A/B 的临时指向通道(T6,旁路白名单、
   压过默认与显式别名,进程级,不碰 @production)。

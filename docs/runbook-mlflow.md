@@ -127,7 +127,7 @@ registry 失联/别名未晋升/内容形状不符 → WARNING + 兜底常量,**
 ```bash
 # backend/.env 灰度开关
 MLFLOW_PROMPTS_ENABLED=true
-MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat,rag,interview,judge,exam,resume,email,jd,criteria,editing,resources   # 分组是启用最小单位;清空白名单=整体回滚
+MLFLOW_PROMPTS_GROUPS=global,fragments,router,chat,rag,interview,judge,exam,resume,email,jd,criteria,editing,resources,kb,docs   # 分组是启用最小单位;清空白名单=整体回滚(T9 起全十六分组在场=全量迁移完成)
 MLFLOW_PROMPTS_ALIAS=production
 MLFLOW_PROMPTS_CACHE_TTL_SECONDS=60
 ```
@@ -301,6 +301,54 @@ T8 把 `exam.generate_query`、`exam.generate_query_with_plan`、`exam.repair_qu
   合并属 Phase 3 改写,与"只迁移不改写"的字节判据冲突,T8 不动(inventory 备注)。
   `exam.intent_parse` 与端点 prompts 属 T9。
 
+### P2 旁路扫尾与端点归一(T9,迁移收口)
+
+T9 把最后一批低频宿主接入白名单:`global.context_wrap`、`global.suggestions`、
+`router.intent_classify`、`exam.intent_parse`(均单 user 骨架)、`kb.document_select`、
+`docs.semantic_split`(均 system+user 完整往返)——`MLFLOW_PROMPTS_GROUPS` 追加
+`kb,docs`(其余五宿主所在分组此前已在场,登记并 sync+晋升即随组自动生效)。事实源
+`app/prompts/catalog.py`(global/router 三宿主常量)、`app/prompts/exam.py`
+(`exam.intent_parse`)、`app/prompts/kb_docs.py`(kb/docs 两宿主 builder)。至此
+**全仓已无游离于中心模块之外的 prompt 指令文本**(兜底常量镜像与数据块序列化器除外),
+即 Issue #10 的 AC1。**六宿主都每请求经 loader 解析,无烘焙路径**,晋升/回滚 ≤TTL 秒生效。
+
+- **context_wrap 双写合并(单宿主两路径同字节)**:`generate_response`/`stream_response`
+  两处同句 "相关上下文: {context}\n\n用户问题: {message}" 收为 `global.context_wrap`
+  一宿主,`llm_service._build_context_message` 走 `message_text_safe`(单消息形状护栏);
+  开灰后两条路径送模型的 user 消息同值(p9 脚本 1b 步钉死)。
+- **端点归一两处(预期渲染差异,非零 diff)**:wf1 `parse_requirements` 改走链侧
+  `build_jd_parse_requirements_prompt("", text)`(户头 `jd.parse_requirements`,无记忆→
+  `{{memory_section}}` 空串,旧"你是一个招聘助手"措辞退出端点文件);wf4
+  `generate_interview_plan` 改走 `build_interview_plan_query_prompt()`(户头
+  `interview.plan_query` 零槽宿主,旧 17 字符 → 宿主 32 字符);wf5 试卷意图解析无链侧对应物,原文
+  逐字骨架化为新宿主 `exam.intent_parse`。三处差异详见 `docs/prompt-inventory.md`
+  endpoint 遗留节"归一三处逐字节差异"。
+- **8:2 规则句删除回归唯一源**:`chains/core.py` `_build_exam_special_requirements`
+  的 "请按 8:2 配比生成笔试试卷…" 规则句删除,文案源回到 `exam.generate_query_with_plan`
+  骨架(core 只保留基句 + 有方案上下文时的包装行)。这是 T8 deferred 的 exam 双句式归一的落地。
+  **门控副作用(记录在案)**:`exam_service.py:697` 的 `has_interview_plan_context` 由
+  `special_requirements` 子串匹配"面试方案"得出——**方案 content 非空时**,包装行
+  "当前面试方案《…》"仍带该子串,门控 True 不变;**content 为空时**(render_diff 键
+  `exam.special_requirements.context(empty)`),旧文案的 8:2 句是唯一"面试方案"来源,删除后
+  门控由 False 判定 → 落常规 `exam.generate_query` 宿主(空方案本无内容可加权,此结果更正确,
+  是预期差异而非回归)。
+- **截断/序列化留调用点(ADR 0003 数据块)**:`kb.document_select` 候选文档
+  `json.dumps(compact, ensure_ascii=False)`、`docs.semantic_split` 的正文
+  `content[:10000]` 截断都在调用点(截断成品作 `{{content}}`/`{{documents}}` 块值);
+  `# 文档(截断)` 这个**标题行属骨架**,在 registry 模板尾(`kb_docs.py:44`,全角括号),
+  不进调用点。registry 版只有 `{{documents}}`/`{{content}}` 槽,不含候选数据
+  (p9 脚本 2d 复核 registry 版无"考勤制度")。
+- **字节判据**:白名单关闭态 `prompt_render_diff.py` 补 T9 十三键(`global.*` 三键、
+  `router.intent_classify`、`kb.document_select.messages`、`docs.semantic_split.messages`、
+  `exam.intent_parse`/`special_requirements` 四变体、两归一端点键),除三处归一键为
+  预期差异外,其余键与迁移前逐字节一致;开启态复核 = p9 脚本第 1 步。
+- **两级回滚都已演练**(`test_mlflow_p9_bypass_sweep_chain.py`,TTL 缩到 5s):
+  1. `@production` 别名移动只作用于 `kb.document_select`(system+user 宿主):标记版秒级
+     生效、候选数据块照旧注入,同批 docs/global/exam 与 rag 版本渲染均不受影响;指回旧版
+     秒级回到事实源字节,演练版本已删除,终态与 Git 一致;
+  2. 白名单移出 `kb,docs`(最轻):两宿主零网络回兜底(渲染=事实源字节,source 记
+     fallback),本批其余四宿主(既有分组)与 rag 照走 registry。
+
 ## 五、排障入口
 
 | 症状 | 第一现场 |
@@ -327,7 +375,16 @@ T8 把 `exam.generate_query`、`exam.generate_query_with_plan`、`exam.repair_qu
   `resume.*` 两键共 39/39,基线捕获自未重构的 HEAD worktree,邮件链键同测回归;
   T7 补 `editing.*` 四键 + `resources.delete_request_parse` + `jd.*` 两键 +
   `criteria.generate_query` + `interview.plan_query`/`candidate_resolve` 等共 51/51,
-  基线同样捕获自未重构的 HEAD worktree,端点共用 builder 的键同测)。
+  基线同样捕获自未重构的 HEAD worktree,端点共用 builder 的键同测;T9 补 13 键
+  (`global.context_wrap.generate`/`.stream`、`global.suggestions.messages`、
+  `router.intent_classify.prompt`、`kb.document_select.messages`、
+  `docs.semantic_split.messages`、`endpoint.papers-parse-intent.query`、
+  `exam.special_requirements` 四变体、归一端点 `endpoint.parse-requirements.query`/
+  `endpoint.generate-interview-plan.query`)共 64/64——其中纯收编的 context_wrap×2/
+  suggestions/intent_classify/kb/docs 与无方案态 noctx、papers-parse-intent **8 键
+  迁移前后逐字节不变**(兜底常量=迁移前内联文案);5 个归一键(两 endpoint 键 +
+  `exam.special_requirements.context`/`.empty`/`.nobase`)是记录在案的预期差异,
+  见 `docs/prompt-inventory.md` endpoint 遗留节"归一三处逐字节差异",不在零 diff 判据内)。
 - `scripts/test_mlflow_p2_prompts.py`:AC1(registry 解析 + trace 可见版本)、
   AC3(失联回退不阻断)的真实环境回归入口。
 - `scripts/test_mlflow_p3_chat_chain.py`:对话主链(router/chat/fragments)真实环境
@@ -358,6 +415,13 @@ T8 把 `exam.generate_query`、`exam.generate_query_with_plan`、`exam.repair_qu
   端到端,含 AC3 户头恰好七个与 registry 版无技能正文复核、AC2 远程覆盖零取数
   观察(spy)与两级回滚演练(别名移动 @ exam.grade_answer;白名单移出
   exam,resume,email 零网络回退)。同款写 registry、终态归位。
+- `scripts/test_mlflow_p9_bypass_sweep_chain.py`:P2 旁路扫尾(六宿主 + 端点归一)
+  真实环境端到端,含 AC1 六宿主开启态渲染=事实源(含 context_wrap 双写同字节 1b、
+  三端点归一复核 wf1=2a / wf4=2b / wf5=1g)、资产纪律(kb./docs. 户头恰好各一、registry 版含 `{{documents}}`
+  槽无候选数据、exam.intent_parse 的 JSON 单括号原样)、trace 六名字可读回,与两级回滚
+  演练(别名移动 @ kb.document_select;白名单移出 kb,docs 两宿主零网络回退而本批其余
+  四宿主不牵连)。同款写 registry、终态归位。**迁移收口票**:通过后全量白名单十六分组在场。
 - `tests/test_prompt_consistency.py`:全量 pytest 内置的一致性门(AC2/AC3),与
   `sync_prompts.py --check` 共用 `check_drift`;server 可达时真体检全量户头
-  (T8 收口时 19 个;T7 晚于 T8 落地,收口后 29 个),红绿机制另有离线镜像用例(不依赖 server)。
+  (T8 收口时 19 个;T7 晚于 T8 落地,收口后 29 个;T9 收口 +6 宿主 = 35 个全量),
+  红绿机制另有离线镜像用例(不依赖 server)。

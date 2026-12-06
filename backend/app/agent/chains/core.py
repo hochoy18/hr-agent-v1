@@ -725,11 +725,11 @@ class _AgentServiceCoreMixin:
         parts = []
         if base_requirements:
             parts.append(base_requirements)
-        parts.append(
-            "请按 8:2 配比生成笔试试卷：约 80% 题目来自上传文档知识点，约 20% 题目来自面试方案中的能力验证点、风险点或追问方向。"
-            "文档题要依据上传文档；面试方案导向题可以设计情境题或简答题，但要尽量结合文档业务背景。"
-            "不要把面试流程、面试安排、候选人评价本身直接改写成题目。"
-        )
+        # T9 归一(Issue #10):原在此拼接的 8:2 规则句与 exam.generate_query_with_plan
+        # 宿主内已烘焙的配比段是同一指令的双句式,删除本处副本——规则唯一文案源在
+        # 宿主模板(app/prompts/exam.py),special_requirements 只承载数据
+        # (基础要求 + 方案包装行)。取舍记录见 docs/prompt-inventory.md T9 节;
+        # context_text 为空时不再注入规则句,渲染差异同样记录在案。
         if context_text:
             parts.append(f"当前面试方案《{context_title}》（仅作为出题方向和权重参考，不作为题目事实来源）：\n{context_text[:1500]}")
         return "\n\n".join(parts)

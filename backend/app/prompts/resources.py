@@ -5,7 +5,8 @@
 - `jd.parse_requirements`:招聘需求结构化提取(迁移前内联在同文件
   `_parse_requirements`)——它是 jd 生成 wf1 的第一段,名字按 `<分组>.<角色>`
   归 `jd` 分组(resources.py 只是迁移前的代码位置,不决定资产分组);
-  与端点遗留 `endpoint.requirements_parse`(措辞不同)的近重复归一 deferred 到 T9。
+  与端点遗留 `endpoint.requirements_parse`(措辞不同)的近重复已在 T9 归一:wf1 端点改走本宿主 builder(无记忆,`{{memory_section}}`
+  填空串),旧文案退出端点文件(取舍记录见 docs/prompt-inventory.md T9 节)。
 
 模板为原 f-string 逐字骨架化(只迁移不改写):用户消息、需求文本、记忆块
 (`{{memory_section}}` = 调用方 `_format_memory_for_prompt` 整段成品)都是数据槽;

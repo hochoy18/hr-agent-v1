@@ -26,8 +26,14 @@ editing.criteria_request_parse / editing.jd_rewrite / editing.criteria_rewrite�
 interview.plan_query / interview.candidate_resolve 与 Dify 生成 query
 jd.generate_query / criteria.generate_query——十个单 user 宿主(模板分别在
 editing.py/resources.py/interview.py/dify_queries.py;两个生成 query 由 agent 链
-与 REST 端点共用 builder,同名注册、无第二户头,Issue #8 AC2)。其余名字按
-docs/prompt-inventory.md 的分组在 Phase 3 逐组进表(端点旁路→T9)。
+与 REST 端点共用 builder,同名注册、无第二户头,Issue #8 AC2);T9 扫尾补低频旁路六
+宿主 global.context_wrap / global.suggestions / router.intent_classify(单 user,
+模板在本文件)+ exam.intent_parse(exam.py)+ kb.document_select /
+docs.semantic_split(system+user 完整往返,kb_docs.py)——端点 wf1/wf4 两处近重复
+按归一取舍并入既有链侧宿主 jd.parse_requirements / interview.plan_query(wf5 逐字
+进新宿主 exam.intent_parse),core 的 8:2 规则句删除、唯一文案源归
+exam.generate_query_with_plan;至此全仓已无游离于中心模块之外的 prompt 文本
+(兜底常量与数据块序列化器除外),判据见 docs/prompt-inventory.md T9 节。
 邮件草稿 builder(skill_email.py)自 T8 起经 loader 取模板渲染,SKILL.md 全文
 始终走 ``{{skill_markdown}}`` 数据块槽;JD/评分 query 的带运行时参数 builder
 (``dify_queries.py``)自 T7 起内部经 loader 取模板,标签行走 ``{{label_lines}}``
@@ -53,6 +59,7 @@ from app.prompts.exam import (
     EXAM_GENERATE_QUERY_USER,
     EXAM_GENERATE_QUERY_WITH_PLAN_USER,
     EXAM_GRADE_ANSWER_USER,
+    EXAM_INTENT_PARSE_USER,
     EXAM_REPAIR_QUERY_USER,
 )
 from app.prompts.fragments import MEMORY_HEADER
@@ -65,6 +72,12 @@ from app.prompts.interview import (
     QA_JUDGE_USER,
     SPEAKER_ROLE_SYSTEM,
     SPEAKER_ROLE_USER,
+)
+from app.prompts.kb_docs import (
+    DOCS_SEMANTIC_SPLIT_SYSTEM,
+    DOCS_SEMANTIC_SPLIT_USER,
+    KB_DOCUMENT_SELECT_SYSTEM,
+    KB_DOCUMENT_SELECT_USER,
 )
 from app.prompts.resources import (
     JD_PARSE_REQUIREMENTS_USER,
@@ -104,6 +117,12 @@ JD_GENERATE_QUERY = "jd.generate_query"
 CRITERIA_GENERATE_QUERY = "criteria.generate_query"
 INTERVIEW_PLAN_QUERY = "interview.plan_query"
 INTERVIEW_CANDIDATE_RESOLVE = "interview.candidate_resolve"
+GLOBAL_CONTEXT_WRAP = "global.context_wrap"
+GLOBAL_SUGGESTIONS = "global.suggestions"
+ROUTER_INTENT_CLASSIFY = "router.intent_classify"
+EXAM_INTENT_PARSE = "exam.intent_parse"
+KB_DOCUMENT_SELECT = "kb.document_select"
+DOCS_SEMANTIC_SPLIT = "docs.semantic_split"
 
 # ---- 事实源常量(= sync 载荷 = 兜底常量) ----
 
@@ -123,6 +142,24 @@ GLOBAL_SYSTEM_TEXT = """你是招聘场景的 HR Agent 助手，不是通用人�
         如果用户询问“你能做什么/有哪些能力”，只介绍以上能力。
         不要宣称可以处理员工薪酬福利、绩效管理、劳动法合规、员工关系冲突等当前产品未接入的泛 HR 咨询能力。
         如果用户提出超出当前工具范围的需求，礼貌说明暂不支持，并建议转为当前支持的招聘闭环任务。"""
+
+# 上下文包装句(T9):generate/stream_response 注入检索上下文时对 user 消息的包装,
+# 迁移前在 llm_service.py 两个方法里**逐字双写**——合并为单一定义处即本宿主(AC1,
+# 判据见 prompt_render_diff 的 `global.context_wrap.generate/stream` 两键同值)。
+# 单条 user 骨架(默认 system 仍由 global.system 承载,同 chat 宿主先例);"无上下文
+# 直通原句"的短路留在调用方。
+GLOBAL_CONTEXT_WRAP_USER = "相关上下文: {{context}}\n\n用户问题: {{message}}"
+
+# 追问建议(T9):迁移前内联在 llm_service.py `generate_suggestions` 的 f-string,
+# 单条 user 宿主(该调用本就不带 system)。查询/上下文是数据块槽。
+GLOBAL_SUGGESTIONS_USER = (
+    "基于以下HR相关查询，建议5个用户可能想要询问的相关问题：\n"
+    "\n"
+    "查询: {{query}}\n"
+    "上下文: {{context}}\n"
+    "\n"
+    "提供5个简短、相关的问题（每行一个）："
+)
 
 # ReAct 路由器完整往返(T3):system 骨架 + human 消息框架。工具清单({{tools}})与
 # intent 枚举({{intents}})是数据块,由 routing_agent 运行时序列化填入——路由器动态
@@ -156,6 +193,23 @@ ROUTER_REACT_DECISION_USER = (
     "用户消息：{{message}}\n"
     "附件：{{attachments}}\n"
     "当前线程已累积产物数：{{artifact_count}}"
+)
+
+# 遗留路由分类器(T9):intent_service 关键词兜不住时的 LLM 单跳分类——router 分组内
+# 与 react_decision 并立的**第二个户头**(迁移前内联在
+# ``app/services/intent_service.py`` ``classify_intent_with_llm``)。渲染成品是整串
+# 分类指令,经 llm_service.generate_response 送默认 system 的 user 位,故登记为
+# 单条 user 宿主;意图枚举与输出约束是骨架,待分类输入走 ``{{query}}``。
+ROUTER_INTENT_CLASSIFY_USER = (
+    "你是HR系统的路由分类器。根据用户输入在以下意图中选择一个，并只返回对应标签：\n"
+    "- jd: 生成/撰写职位JD\n"
+    "- resume_screening: 上传/筛选/评价/评分候选人简历\n"
+    "- interview_plan: 生成面试方案/流程/题目\n"
+    "- exam_generate: 生成考试试卷/出题/考试管理\n"
+    "- email_notification: 生成候选人邮件通知/面试邀约/考试邀请\n"
+    "- kb_qa: 基于知识库的问答/查询文档\n\n"
+    "用户输入：{{query}}\n\n"
+    "输出：仅返回上述六个标签之一，不要解释。"
 )
 
 # 闲聊兜底宿主的记忆组合骨架(T3):UI 预览只见 {{memory_section}}/{{message}} 占位,
@@ -448,8 +502,8 @@ PROMPTS: Mapping[str, PromptSpec] = {
         ),
         PromptSpec(
             name=JD_PARSE_REQUIREMENTS,
-            # 招聘需求提取(T7,wf1 第一段):需求文本与记忆块走槽;与端点遗留
-            # endpoint.requirements_parse 的近重复归一 deferred 到 T9
+            # 招聘需求提取(T7,wf1 第一段):需求文本与记忆块走槽;T9 端点 wf1
+            # 旧措辞归并入本宿主(端点无记忆,{{memory_section}} 填空串)
             template=[{"role": "user", "content": JD_PARSE_REQUIREMENTS_USER}],
             source_path="app/prompts/resources.py",
         ),
@@ -471,7 +525,7 @@ PROMPTS: Mapping[str, PromptSpec] = {
         PromptSpec(
             name=INTERVIEW_PLAN_QUERY,
             # 面试计划 query(T7):零槽静态指令,简历/JD/评分走 additional_inputs
-            # (wf4);端点遗留 endpoint.plan_query 措辞不同,归一 deferred 到 T9
+            # (wf4);T9 端点 wf4 旧措辞归并入本宿主(旧文案退出端点文件)
             template=[{"role": "user", "content": INTERVIEW_PLAN_QUERY_USER}],
             source_path="app/prompts/interview.py",
         ),
@@ -481,6 +535,55 @@ PROMPTS: Mapping[str, PromptSpec] = {
             # (空列表="无已评分候选人"占位),记忆块/用户消息走槽
             template=[{"role": "user", "content": INTERVIEW_CANDIDATE_RESOLVE_USER}],
             source_path="app/prompts/interview.py",
+        ),
+        PromptSpec(
+            name=GLOBAL_CONTEXT_WRAP,
+            # 上下文包装句(T9):llm_service generate/stream 双写合并的单条 user
+            # 宿主;无上下文短路留在调用方(渲染字节判据 global.context_wrap.* 两键)
+            template=[{"role": "user", "content": GLOBAL_CONTEXT_WRAP_USER}],
+            source_path="app/prompts/catalog.py",
+        ),
+        PromptSpec(
+            name=GLOBAL_SUGGESTIONS,
+            # 追问建议(T9):单条 user 宿主(迁移前该调用只发一条 user 消息,
+            # 无 system;解析行逻辑留在调用方)
+            template=[{"role": "user", "content": GLOBAL_SUGGESTIONS_USER}],
+            source_path="app/prompts/catalog.py",
+        ),
+        PromptSpec(
+            name=ROUTER_INTENT_CLASSIFY,
+            # 遗留路由分类(T9):单条 user 宿主,渲染成品经 generate_response 的
+            # user 位(默认 system 归 global.system 承载)
+            template=[{"role": "user", "content": ROUTER_INTENT_CLASSIFY_USER}],
+            source_path="app/prompts/catalog.py",
+        ),
+        PromptSpec(
+            name=EXAM_INTENT_PARSE,
+            # 试卷意图解析(T9,wf5 端点旁路):逐字骨架化,JSON 示例单括号字面保留,
+            # 需求文本走 {{text}};端点与宿主同字节(无归一,判据
+            # endpoint.papers-parse-intent.query 键接入前后不变)
+            template=[{"role": "user", "content": EXAM_INTENT_PARSE_USER}],
+            source_path="app/prompts/exam.py",
+        ),
+        PromptSpec(
+            name=KB_DOCUMENT_SELECT,
+            # 知识库文档选择器(T9):system+user 完整往返;候选列表(compact+
+            # json.dumps 成品)整段走 {{documents}} 数据块槽
+            template=[
+                {"role": "system", "content": KB_DOCUMENT_SELECT_SYSTEM},
+                {"role": "user", "content": KB_DOCUMENT_SELECT_USER},
+            ],
+            source_path="app/prompts/kb_docs.py",
+        ),
+        PromptSpec(
+            name=DOCS_SEMANTIC_SPLIT,
+            # 文档语义分割(T9):system+user 完整往返;正文截断成品走 {{content}}
+            # (截断是数据序列化,留在调用点)
+            template=[
+                {"role": "system", "content": DOCS_SEMANTIC_SPLIT_SYSTEM},
+                {"role": "user", "content": DOCS_SEMANTIC_SPLIT_USER},
+            ],
+            source_path="app/prompts/kb_docs.py",
         ),
     )
 }
