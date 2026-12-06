@@ -17,6 +17,7 @@ from app.models.document import Document
 from app.models.resume_evaluation import ResumeEvaluation, ResumeStatus
 from app.prompts.catalog import CHAT_ANSWER_WITH_MEMORY, EXAM_REPAIR_QUERY
 from app.prompts.fragments import build_memory_section
+from app.prompts.interview import build_candidate_resolve_prompt
 from app.prompts.loader import load_prompt, message_text_safe
 from app.prompts.skill_email import build_skill_email_draft_prompt
 from app.schemas.agent import AgentArtifact, AgentChatResponse, AgentStep
@@ -823,27 +824,9 @@ class _AgentServiceCoreMixin:
             )
             for item in candidates
         ) or "无已评分候选人"
-        prompt = (
-            "你是 HR Agent 的候选人解析器。请判断用户是否指定了要生成面试计划的候选人，"
-            "并在已评分候选人列表中匹配。只返回 JSON，不要解释。\n\n"
-            "规则：\n"
-            "1. 如果用户没有明确候选人姓名/文件名/“他、这位、刚才那位”等指代，返回 status=no_specific。\n"
-            "2. 如果用户指定了候选人，并且候选人列表里唯一匹配，返回 status=matched 和 candidate_id。\n"
-            "3. 如果用户指定了候选人，但候选人列表没有匹配，返回 status=no_match，并在 reply 中说明未找到该候选人，提醒上传他的简历并先评分。\n"
-            "4. 如果匹配多个候选人，返回 status=ambiguous，并给出 candidates。\n"
-            "5. reply 要自然、简洁，不能假装已找到不存在的候选人。\n\n"
-            "返回 JSON 字段：\n"
-            "{\n"
-            "  \"status\": \"no_specific/matched/no_match/ambiguous\",\n"
-            "  \"requested_name\": \"用户指定的人名或null\",\n"
-            "  \"candidate_id\": \"匹配到的id或null\",\n"
-            "  \"candidate_name\": \"匹配到的姓名或null\",\n"
-            "  \"candidates\": [],\n"
-            "  \"reply\": \"给用户的自然回复或null\"\n"
-            "}\n\n"
-            f"{self._format_memory_for_prompt(memory_context)}"
-            f"当前用户消息：{message}\n\n"
-            f"已评分候选人列表：\n{candidate_text}"
+        # T7:interview.candidate_resolve 进 registry,候选人列表整段走 {{candidate_list}}
+        prompt = build_candidate_resolve_prompt(
+            self._format_memory_for_prompt(memory_context), message, candidate_text
         )
         try:
             if self.llm_service is None:

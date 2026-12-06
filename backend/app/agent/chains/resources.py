@@ -18,6 +18,11 @@ from app.models.conversation import Conversation, Message, MessageRole
 from app.models.document import Document
 from app.models.resume_evaluation import ResumeEvaluation, ResumeStatus
 from app.prompts.dify_queries import build_jd_query, build_scoring_criteria_query
+from app.prompts.interview import build_interview_plan_query_prompt
+from app.prompts.resources import (
+    build_delete_request_parse_prompt,
+    build_jd_parse_requirements_prompt,
+)
 from app.schemas.agent import AgentArtifact, AgentChatResponse, AgentStep
 from app.schemas.interview_plan import InterviewPlanCreate
 from app.schemas.job_description import JobDescriptionCreate, JobDescriptionUpdate
@@ -47,23 +52,8 @@ logger = logging.getLogger(__name__)
 class _AgentServiceResourcesMixin:
 
     async def _parse_delete_request(self, message: str) -> Dict[str, Any]:
-        prompt = (
-            "你是 HR Agent 的删除请求解析器。请从用户消息中识别要删除的招聘资源，并严格返回 JSON，不要解释。\n"
-            "resource_type 只能是 jd、resume、interview、exam、unknown。\n"
-            "含义：\n"
-            "- jd：JD、岗位、职位、职位描述、招聘需求、岗位说明书。\n"
-            "- resume：简历、候选人、简历评分/筛选记录。\n"
-            "- interview：面试方案、面试计划、面试安排。\n"
-            "- exam：试卷、考试、笔试题、测评题。\n"
-            "keyword 填用户用于定位目标的名称/关键词，例如“AI训练师”“产品经理”“张三”“Java基础”。不要包含“删除、帮我、JD、岗位、试卷”等动作词或类型词，也不要包含“一个、某个、一条”等量词；用户没有给出具体名称时 keyword 返回空字符串。\n"
-            "context_reference 表示用户是否用“这个/这份/这条/该/刚才/刚生成的/上一个/它”等指代最近生成的产物。\n"
-            "latest 为用户是否表达最新/刚才/上一个/最近。\n"
-            "delete_all 为用户是否明确表达全部/所有/都删。\n"
-            "confirm_context_low_scores 表示用户是否在上文低分候选人确认后，明确说“确认删除这些低分候选人/确认删除不合格简历”。\n"
-            "如果资源类型不明确，resource_type 返回 unknown。\n"
-            "返回格式：{\"resource_type\":\"jd|resume|interview|exam|unknown\",\"keyword\":\"...\",\"context_reference\":false,\"latest\":false,\"delete_all\":false,\"confirm_context_low_scores\":false}\n\n"
-            f"用户消息：{message}"
-        )
+        # T7:骨架进 registry(resources.delete_request_parse),用户消息走数据块槽
+        prompt = build_delete_request_parse_prompt(message)
         try:
             if self.llm_service is None:
                 self.llm_service = LLMService()
@@ -456,14 +446,8 @@ class _AgentServiceResourcesMixin:
         conversation_id: Optional[str],
         memory_context: str = "",
     ) -> Dict[str, Any]:
-        prompt = (
-            "你是招聘助手。请从用户需求中提取结构化字段，并严格返回 JSON，不要解释。\n"
-            "字段：job_title, department, location, salary, experience, education, job_type, skills, benefits, additional_requirements。\n"
-            "优先结合历史对话记忆理解“继续、这个岗位、刚才”等指代；仍未明确的信息返回 null。\n"
-            "只提取用户或历史对话中明确提到的信息；未提到的字段必须返回 null，skills/benefits 未提到时返回 []，不要自行推断默认值。\n"
-            "additional_requirements 只填写用户明确提出的额外岗位要求、加分项、福利或特殊约束；不要填入历史对话原文、当前用户原句或已结构化到其他字段的信息。\n"
-            f"{self._format_memory_for_prompt(memory_context)}"
-            f"用户需求：{text}"
+        prompt = build_jd_parse_requirements_prompt(
+            self._format_memory_for_prompt(memory_context), text
         )
         try:
             if self.llm_service is None:
@@ -643,7 +627,8 @@ class _AgentServiceResourcesMixin:
                 yield delta
 
     def _build_interview_plan_query(self) -> str:
-        return "请根据候选人简历、JD要求和简历评分结果生成一份结构化面试计划。"
+        # T7:interview.plan_query 进 registry(零槽静态宿主)
+        return build_interview_plan_query_prompt()
 
     async def _get_resume_evaluation(self, user_id: UUID, resume_evaluation_id: UUID) -> ResumeEvaluation:
         result = await self.db.execute(

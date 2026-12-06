@@ -1,4 +1,5 @@
-"""面试链 prompt 事实源(T5,Issue #6;登记见 catalog.py 的 interview.* 三户头)。
+"""面试链 prompt 事实源(T5,Issue #6;登记见 catalog.py 的 interview.* 五户头——
+T5 迁 speaker_role/qa_judge/analysis 三宿主,T7 追加 plan_query/candidate_resolve)。
 
 原文自 `app/services/interview_prompts.py`(已退役)逐字搬移,判据见
 `scripts/prompt_render_diff.py` 的 `interview.*` 键与 `test_mlflow_p5_interview_chain.py`
@@ -232,3 +233,55 @@ ANALYSIS_USER = """请评估以下候选人本次面试的表现。
 【应聘岗位】{{position}}
 {{speaker_section}}{{qa_section}}{{stats_section}}{{unprompted_section}}
 请严格按系统要求输出 JSON，dimensions 只能是：{{dimensions}}。"""
+
+# ---------------------------------------------------------------------------
+# T7(Issue #8)并入的两宿主:interview 计划 query 与候选人解析。登记见 catalog.py
+# 的 interview.plan_query / interview.candidate_resolve;迁移前分别内联在
+# `app/agent/chains/resources.py` `_build_interview_plan_query` 与
+# `app/agent/chains/core.py` `_resolve_interview_candidate`(只迁移不改写)。
+# ---------------------------------------------------------------------------
+
+# 零槽静态宿主:简历/JD/评分结果都走 additional_inputs,query 本身是固定指令。
+INTERVIEW_PLAN_QUERY_USER = "请根据候选人简历、JD要求和简历评分结果生成一份结构化面试计划。"
+
+# 候选人列表是调用方序列化的数据块(id/姓名/文件/岗位/分数行,空列表时为
+# "无已评分候选人"占位,整段走 {{candidate_list}});记忆块同 {{memory_section}}。
+INTERVIEW_CANDIDATE_RESOLVE_USER = (
+    "你是 HR Agent 的候选人解析器。请判断用户是否指定了要生成面试计划的候选人，"
+    "并在已评分候选人列表中匹配。只返回 JSON，不要解释。\n\n"
+    "规则：\n"
+    "1. 如果用户没有明确候选人姓名/文件名/“他、这位、刚才那位”等指代，返回 status=no_specific。\n"
+    "2. 如果用户指定了候选人，并且候选人列表里唯一匹配，返回 status=matched 和 candidate_id。\n"
+    "3. 如果用户指定了候选人，但候选人列表没有匹配，返回 status=no_match，并在 reply 中说明未找到该候选人，提醒上传他的简历并先评分。\n"
+    "4. 如果匹配多个候选人，返回 status=ambiguous，并给出 candidates。\n"
+    "5. reply 要自然、简洁，不能假装已找到不存在的候选人。\n\n"
+    "返回 JSON 字段：\n"
+    "{\n"
+    "  \"status\": \"no_specific/matched/no_match/ambiguous\",\n"
+    "  \"requested_name\": \"用户指定的人名或null\",\n"
+    "  \"candidate_id\": \"匹配到的id或null\",\n"
+    "  \"candidate_name\": \"匹配到的姓名或null\",\n"
+    "  \"candidates\": [],\n"
+    "  \"reply\": \"给用户的自然回复或null\"\n"
+    "}\n\n"
+    "{{memory_section}}当前用户消息：{{message}}\n\n"
+    "已评分候选人列表：\n{{candidate_list}}"
+)
+
+
+def build_interview_plan_query_prompt() -> str:
+    from app.prompts.catalog import INTERVIEW_PLAN_QUERY
+    from app.prompts.loader import load_prompt, message_text_safe
+
+    return message_text_safe(load_prompt(INTERVIEW_PLAN_QUERY), {}, role="user")
+
+
+def build_candidate_resolve_prompt(memory_section: str, message: str, candidate_list: str) -> str:
+    from app.prompts.catalog import INTERVIEW_CANDIDATE_RESOLVE
+    from app.prompts.loader import load_prompt, message_text_safe
+
+    return message_text_safe(
+        load_prompt(INTERVIEW_CANDIDATE_RESOLVE),
+        {"memory_section": memory_section, "message": message, "candidate_list": candidate_list},
+        role="user",
+    )

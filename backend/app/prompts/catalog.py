@@ -20,19 +20,35 @@ T8 补试卷后台链 exam.generate_query / exam.generate_query_with_plan /
 exam.repair_query / exam.grade_answer、简历链 resume.jd_auto_match /
 resume.evaluate_model 与邮件草稿宿主 email.skill_draft——七个单 user 宿主,
 模板即代码侧送 Dify/LLM 的整串 query,配置行与题目数据走数据块槽
-(模板分别在 exam.py/resume.py/skill_email.py)。其余名字按
-docs/prompt-inventory.md 的分组在 Phase 3 逐组进表(editing/resources/
-interview.plan_query/candidate_resolve→T7、端点旁路→T9)。
+(模板分别在 exam.py/resume.py/skill_email.py);T7 补编辑链 editing.jd_request_parse /
+editing.criteria_request_parse / editing.jd_rewrite / editing.criteria_rewrite、
+资源链 resources.delete_request_parse、需求提取 jd.parse_requirements、面试链
+interview.plan_query / interview.candidate_resolve 与 Dify 生成 query
+jd.generate_query / criteria.generate_query——十个单 user 宿主(模板分别在
+editing.py/resources.py/interview.py/dify_queries.py;两个生成 query 由 agent 链
+与 REST 端点共用 builder,同名注册、无第二户头,Issue #8 AC2)。其余名字按
+docs/prompt-inventory.md 的分组在 Phase 3 逐组进表(端点旁路→T9)。
 邮件草稿 builder(skill_email.py)自 T8 起经 loader 取模板渲染,SKILL.md 全文
-始终走 ``{{skill_markdown}}`` 数据块槽;JD/评分 query 的事实源仍是带运行时参数的
-builder(``dify_queries.py``),messages 模板化后进表;它们的记忆块
-经 ``build_memory_section`` 组合,片段自 T3 起同样走 registry。
+始终走 ``{{skill_markdown}}`` 数据块槽;JD/评分 query 的带运行时参数 builder
+(``dify_queries.py``)自 T7 起内部经 loader 取模板,标签行走 ``{{label_lines}}``
+数据块槽;各宿主的记忆块由调用方 ``_format_memory_for_prompt`` 整段填入
+``{{memory_section}}``,其内嵌的 fragments.memory_header 片段自 T3 起同样走 registry。
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Union
 
+from app.prompts.dify_queries import (
+    CRITERIA_GENERATE_QUERY_USER,
+    JD_GENERATE_QUERY_USER,
+)
+from app.prompts.editing import (
+    EDITING_CRITERIA_REQUEST_PARSE_USER,
+    EDITING_CRITERIA_REWRITE_USER,
+    EDITING_JD_REQUEST_PARSE_USER,
+    EDITING_JD_REWRITE_USER,
+)
 from app.prompts.exam import (
     EXAM_GENERATE_QUERY_USER,
     EXAM_GENERATE_QUERY_WITH_PLAN_USER,
@@ -43,10 +59,16 @@ from app.prompts.fragments import MEMORY_HEADER
 from app.prompts.interview import (
     ANALYSIS_SYSTEM,
     ANALYSIS_USER,
+    INTERVIEW_CANDIDATE_RESOLVE_USER,
+    INTERVIEW_PLAN_QUERY_USER,
     QA_JUDGE_SYSTEM,
     QA_JUDGE_USER,
     SPEAKER_ROLE_SYSTEM,
     SPEAKER_ROLE_USER,
+)
+from app.prompts.resources import (
+    JD_PARSE_REQUIREMENTS_USER,
+    RESOURCES_DELETE_REQUEST_PARSE_USER,
 )
 from app.prompts.resume import RESUME_EVALUATE_MODEL_USER, RESUME_JD_AUTO_MATCH_USER
 from app.prompts.skill_email import EMAIL_SKILL_DRAFT_USER
@@ -72,6 +94,16 @@ EXAM_GRADE_ANSWER = "exam.grade_answer"
 RESUME_JD_AUTO_MATCH = "resume.jd_auto_match"
 RESUME_EVALUATE_MODEL = "resume.evaluate_model"
 EMAIL_SKILL_DRAFT = "email.skill_draft"
+EDITING_JD_REQUEST_PARSE = "editing.jd_request_parse"
+EDITING_CRITERIA_REQUEST_PARSE = "editing.criteria_request_parse"
+EDITING_JD_REWRITE = "editing.jd_rewrite"
+EDITING_CRITERIA_REWRITE = "editing.criteria_rewrite"
+RESOURCES_DELETE_REQUEST_PARSE = "resources.delete_request_parse"
+JD_PARSE_REQUIREMENTS = "jd.parse_requirements"
+JD_GENERATE_QUERY = "jd.generate_query"
+CRITERIA_GENERATE_QUERY = "criteria.generate_query"
+INTERVIEW_PLAN_QUERY = "interview.plan_query"
+INTERVIEW_CANDIDATE_RESOLVE = "interview.candidate_resolve"
 
 # ---- 事实源常量(= sync 载荷 = 兜底常量) ----
 
@@ -382,6 +414,73 @@ PROMPTS: Mapping[str, PromptSpec] = {
             # 全文走 {{skill_markdown}} 数据块槽,永不进注册表(AC3)
             template=[{"role": "user", "content": EMAIL_SKILL_DRAFT_USER}],
             source_path="app/prompts/skill_email.py",
+        ),
+        PromptSpec(
+            name=EDITING_JD_REQUEST_PARSE,
+            # JD 修改请求解析(T7):用户消息与记忆块(_format_memory_for_prompt
+            # 整段成品)走槽;返回格式示例的 JSON 单括号字面保留
+            template=[{"role": "user", "content": EDITING_JD_REQUEST_PARSE_USER}],
+            source_path="app/prompts/editing.py",
+        ),
+        PromptSpec(
+            name=EDITING_CRITERIA_REQUEST_PARSE,
+            # 评分标准修改请求解析(T7):同上,keyword/changes 两字段
+            template=[{"role": "user", "content": EDITING_CRITERIA_REQUEST_PARSE_USER}],
+            source_path="app/prompts/editing.py",
+        ),
+        PromptSpec(
+            name=EDITING_JD_REWRITE,
+            # JD 正文重写(T7):原 JD 与用户修改要求都是数据块槽,骨架只有编辑约束
+            template=[{"role": "user", "content": EDITING_JD_REWRITE_USER}],
+            source_path="app/prompts/editing.py",
+        ),
+        PromptSpec(
+            name=EDITING_CRITERIA_REWRITE,
+            # 评分标准重写(T7):含总分口径约束;重写正文回填在调用方
+            template=[{"role": "user", "content": EDITING_CRITERIA_REWRITE_USER}],
+            source_path="app/prompts/editing.py",
+        ),
+        PromptSpec(
+            name=RESOURCES_DELETE_REQUEST_PARSE,
+            # 删除请求解析(T7):用户消息走 {{message}};类型枚举/指代规则在骨架
+            template=[{"role": "user", "content": RESOURCES_DELETE_REQUEST_PARSE_USER}],
+            source_path="app/prompts/resources.py",
+        ),
+        PromptSpec(
+            name=JD_PARSE_REQUIREMENTS,
+            # 招聘需求提取(T7,wf1 第一段):需求文本与记忆块走槽;与端点遗留
+            # endpoint.requirements_parse 的近重复归一 deferred 到 T9
+            template=[{"role": "user", "content": JD_PARSE_REQUIREMENTS_USER}],
+            source_path="app/prompts/resources.py",
+        ),
+        PromptSpec(
+            name=JD_GENERATE_QUERY,
+            # JD 生成 query(T7):送 Dify wf1 的骨架;agent 链与 REST 端点共用
+            # builder(dify_queries.build_jd_query),同名注册、无第二户头(AC2);
+            # 需求文本与"标签：值"行整段走 {{requirements}}/{{label_lines}}
+            template=[{"role": "user", "content": JD_GENERATE_QUERY_USER}],
+            source_path="app/prompts/dify_queries.py",
+        ),
+        PromptSpec(
+            name=CRITERIA_GENERATE_QUERY,
+            # 评分标准生成 query(T7):送 Dify wf2;JD 全文走 {{jd_content}}、
+            # 标签行走 {{label_lines}},链/端点同户头
+            template=[{"role": "user", "content": CRITERIA_GENERATE_QUERY_USER}],
+            source_path="app/prompts/dify_queries.py",
+        ),
+        PromptSpec(
+            name=INTERVIEW_PLAN_QUERY,
+            # 面试计划 query(T7):零槽静态指令,简历/JD/评分走 additional_inputs
+            # (wf4);端点遗留 endpoint.plan_query 措辞不同,归一 deferred 到 T9
+            template=[{"role": "user", "content": INTERVIEW_PLAN_QUERY_USER}],
+            source_path="app/prompts/interview.py",
+        ),
+        PromptSpec(
+            name=INTERVIEW_CANDIDATE_RESOLVE,
+            # 面试候选解析(T7):已评分候选人列表由调用方序列化走 {{candidate_list}}
+            # (空列表="无已评分候选人"占位),记忆块/用户消息走槽
+            template=[{"role": "user", "content": INTERVIEW_CANDIDATE_RESOLVE_USER}],
+            source_path="app/prompts/interview.py",
         ),
     )
 }
