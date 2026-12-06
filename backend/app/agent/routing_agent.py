@@ -23,7 +23,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# (允许的 intent 集合, 工具说明) -> 编译后的 agent；skills 变化后说明变化会自然换 key
+# (允许的 intent 集合, 路由器 system 文本) -> 编译后的 agent；
+# skills 变化后工具清单变化会反映进 system 文本,自然换 key(等价于原 (intents, tool_text) 键)
 _router_agents: Dict[Tuple[FrozenSet[str], str], Any] = {}
 
 
@@ -84,17 +85,17 @@ def _system_prompt(allowed_intents: List[str], tool_text: str) -> str:
     )
 
 
-def _get_router_agent(allowed_intents: List[str], tool_text: str):
+def _get_router_agent(allowed_intents: List[str], system_text: str):
     from langchain.agents import create_agent
     from langchain.agents.structured_output import ToolStrategy
 
-    key = (frozenset(allowed_intents), tool_text)
+    key = (frozenset(allowed_intents), system_text)
     agent = _router_agents.get(key)
     if agent is None:
         agent = create_agent(
             model=get_router_model(),
             tools=ROUTER_TOOLS,
-            system_prompt=_system_prompt(allowed_intents, tool_text),
+            system_prompt=system_text,
             response_format=ToolStrategy(RouterDecision),
             name="hr_router_agent",
         )
@@ -116,6 +117,27 @@ def _attachment_text(attachments: List[Dict[str, Any]]) -> str:
     )
 
 
+def _human_frame_content(message: str, attachments_text: str, artifact_count: int) -> str:
+    """human 消息框架:数据块(消息原文/附件清单/产物数)由调用方序列化后填入。"""
+    return f"用户消息：{message}\n附件：{attachments_text}\n当前线程已累积产物数：{artifact_count}"
+
+
+def _react_roundtrip(
+    service: "AgentService",
+    allowed_intents: List[str],
+    message: str,
+    attachments: List[Dict[str, Any]],
+) -> Tuple[str, str]:
+    """渲染本次路由往返的 (system, human) 文本(T3 起经 loader 三级解析;接缝兼
+    作 prompt_render_diff 的复现入口,判据=接入前后字节不变)。"""
+    tool_text = _tool_text(service, allowed_intents)
+    artifact_count = len(getattr(service, "_graph_artifacts", None) or [])
+    return (
+        _system_prompt(allowed_intents, tool_text),
+        _human_frame_content(message, _attachment_text(attachments), artifact_count),
+    )
+
+
 async def run_router_agent(
     *,
     service: "AgentService",
@@ -127,21 +149,13 @@ async def run_router_agent(
     allowed_intents: List[str],
 ) -> RouterDecision:
     """执行一次观察型路由循环，返回结构化决策；失败由调用方兜底。"""
-    tool_text = _tool_text(service, allowed_intents)
-    agent = _get_router_agent(allowed_intents, tool_text)
+    system_text, human_text = _react_roundtrip(service, allowed_intents, message, attachments)
+    agent = _get_router_agent(allowed_intents, system_text)
 
     messages = []
     if memory_context:
         messages.append(SystemMessage(content=build_memory_section(memory_context)))
-    messages.append(
-        HumanMessage(
-            content=(
-                f"用户消息：{message}\n"
-                f"附件：{_attachment_text(attachments)}\n"
-                f"当前线程已累积产物数：{len(getattr(service, '_graph_artifacts', None) or [])}"
-            )
-        )
-    )
+    messages.append(HumanMessage(content=human_text))
 
     config = {
         "configurable": {

@@ -6,9 +6,12 @@
     python scripts/prompt_render_diff.py diff before.json after.json
 
 capture 走"当前代码"渲染同一组调用点(相同样例输入):global.system(LLMService 默认
-system)、记忆块/邮件草稿/JD 与评分 query/两个 REST 端点的 Dify query。
+system)、router.react_decision 的 system/human 往返(routing_agent._react_roundtrip
+接缝)、记忆块/邮件草稿/JD 与评分 query/两个 REST 端点的 Dify query。
 diff 输出哪些键字节一致、哪些变了。T2 接入加载器后(白名单默认关闭),
-`global.system` 键必须保持字节不变——该判据用本工具复跑。
+`global.system` 键必须保持字节不变;T3 接入 router/chat/fragments 后,含
+`router.react_decision.*` 在内的全部键同判据(白名单关闭态字节不变;开启态由
+scripts/test_mlflow_p3_chat_chain.py 在真实 registry 上复核)。
 Phase 0 结论(2026-12-04,commit 664fbe2):13 键中 7 键字节一致——面试/编辑链的
 core._format_memory_for_prompt 及 resources 两个 query builder 在内;6 键变化全部
 对应 docs/prompt-inventory.md 的取舍记录,无第三类差异。
@@ -21,6 +24,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
@@ -48,6 +52,25 @@ def capture() -> dict:
     golden["core._format_memory_for_prompt(empty)"] = core._format_memory_for_prompt("")
     golden["core._build_memory_augmented_prompt"] = core._build_memory_augmented_prompt(MSG, MEM)
     golden["core._build_memory_augmented_prompt(empty)"] = core._build_memory_augmented_prompt(MSG, "")
+
+    # router.react_decision:观察型 ReAct 路由的 system+human 往返(T3 接 loader 后须字节不变)
+    from app.agent import routing_agent as ra
+
+    sample_registry = {
+        "jd_generate": SimpleNamespace(
+            name="generate_jd", description="按需求生成岗位JD与评分标准", prerequisites=["需求描述"]
+        ),
+        "resource_delete": SimpleNamespace(
+            name="delete_resource", description="删除已生成资源", prerequisites=["目标资源"]
+        ),
+    }
+    svc_stub = SimpleNamespace(tool_registry=sample_registry, _graph_artifacts=[1, 2])
+    router_system, router_human = ra._react_roundtrip(
+        svc_stub, ["chat", "jd_generate", "resource_delete"], MSG,
+        [{"name": "resume.pdf", "extension": "pdf"}],
+    )
+    golden["router.react_decision.system"] = router_system
+    golden["router.react_decision.human"] = router_human
 
     from app.prompts.skill_email import build_skill_email_draft_prompt
 
