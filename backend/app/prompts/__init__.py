@@ -9,10 +9,16 @@
     from app.prompts.loader import load_prompt, system_prompt_text
 
 - `fragments.py`:复用且已漂移的共享文本片段(当前唯一:`fragments.memory_header`)。
-- `skill_email.py`:邮件草稿 skill 的宿主 prompt(流式路径与 skill 脚本共用)。
+- `skill_email.py`:邮件草稿 skill 宿主 `email.skill_draft`(T8,单 user 骨架;
+  SKILL.md 全文走 `{{skill_markdown}}` 数据块槽,不进 registry)与共用 builder
+  `build_skill_email_draft_prompt`(流式路径与 skill 脚本两处调用,内部经 loader)。
 - `dify_queries.py`:代码侧发给 Dify 工作流的 query 骨架(agent 链与端点共用)。
 - `interview.py`:面试链三宿主文案(角色标注/问答判定/四维打分,system+user
   骨架,T5)。规则档位文本不烘焙进来——渲染素材由 app/rules 每请求注入数据块槽。
+- `exam.py`:试卷后台链四宿主(T8,均单 user 骨架):出题常规/面试方案两分支
+  两宿主、补题指令、逐题阅卷。配置行/题数行/选项行走数据块槽。
+- `resume.py`:简历链两宿主(T8,单 user 骨架):JD 自动匹配、默认评分标准
+  (远程 scoring-criteria 存在时在调用方整体覆盖,不经过 loader)。
 - `catalog.py`:名字登记(`<分组>.<角色>`)+ 事实源常量/兜底常量(PROMPTS)。
 - `loader.py`:registry → TTL 缓存 → 兜底常量 三级解析 + messages 渲染(ADR 0002);
   `PROMPT=name@版本|别名[,…]` 环境变量钉注入是 A/B 的临时指向通道(T6,旁路白名单、

@@ -15,11 +15,17 @@ Phase 1(T2 tracer bullet)先登记 global.system 与 fragments.memory_header 走
 rag.kb_routing / rag.query_enhance 四段(LangChain prompt 模板载体自此退役,全项目
 唯一使用者);T5 补面试链 interview.speaker_role / interview.qa_judge /
 interview.analysis 三宿主(模板在 interview.py,rules 渲染的档位文本按数据块槽走)
-与评估裁判 judge.dify_eval。其余名字按 docs/prompt-inventory.md 的分组在 Phase 3
-逐组进表(editing/resources/interview.plan_query/candidate_resolve→T7、
-exam/resume/email→T8、端点旁路→T9)。
-邮件草稿、JD/评分 query 的事实源仍是带运行时参数的 builder
-(``skill_email.py``/``dify_queries.py``),messages 模板化后进表;它们的记忆块
+与评估裁判 judge.dify_eval;T6 起评估 harness 经 PROMPT 钉注入做同链 A/B(loader);
+T8 补试卷后台链 exam.generate_query / exam.generate_query_with_plan /
+exam.repair_query / exam.grade_answer、简历链 resume.jd_auto_match /
+resume.evaluate_model 与邮件草稿宿主 email.skill_draft——七个单 user 宿主,
+模板即代码侧送 Dify/LLM 的整串 query,配置行与题目数据走数据块槽
+(模板分别在 exam.py/resume.py/skill_email.py)。其余名字按
+docs/prompt-inventory.md 的分组在 Phase 3 逐组进表(editing/resources/
+interview.plan_query/candidate_resolve→T7、端点旁路→T9)。
+邮件草稿 builder(skill_email.py)自 T8 起经 loader 取模板渲染,SKILL.md 全文
+始终走 ``{{skill_markdown}}`` 数据块槽;JD/评分 query 的事实源仍是带运行时参数的
+builder(``dify_queries.py``),messages 模板化后进表;它们的记忆块
 经 ``build_memory_section`` 组合,片段自 T3 起同样走 registry。
 """
 from __future__ import annotations
@@ -27,6 +33,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Union
 
+from app.prompts.exam import (
+    EXAM_GENERATE_QUERY_USER,
+    EXAM_GENERATE_QUERY_WITH_PLAN_USER,
+    EXAM_GRADE_ANSWER_USER,
+    EXAM_REPAIR_QUERY_USER,
+)
 from app.prompts.fragments import MEMORY_HEADER
 from app.prompts.interview import (
     ANALYSIS_SYSTEM,
@@ -36,6 +48,8 @@ from app.prompts.interview import (
     SPEAKER_ROLE_SYSTEM,
     SPEAKER_ROLE_USER,
 )
+from app.prompts.resume import RESUME_EVALUATE_MODEL_USER, RESUME_JD_AUTO_MATCH_USER
+from app.prompts.skill_email import EMAIL_SKILL_DRAFT_USER
 
 # ---- 名字登记(`<分组>.<角色>`,不可变标识符) ----
 
@@ -51,6 +65,13 @@ INTERVIEW_SPEAKER_ROLE = "interview.speaker_role"
 INTERVIEW_QA_JUDGE = "interview.qa_judge"
 INTERVIEW_ANALYSIS = "interview.analysis"
 JUDGE_DIFY_EVAL = "judge.dify_eval"
+EXAM_GENERATE_QUERY = "exam.generate_query"
+EXAM_GENERATE_QUERY_WITH_PLAN = "exam.generate_query_with_plan"
+EXAM_REPAIR_QUERY = "exam.repair_query"
+EXAM_GRADE_ANSWER = "exam.grade_answer"
+RESUME_JD_AUTO_MATCH = "resume.jd_auto_match"
+RESUME_EVALUATE_MODEL = "resume.evaluate_model"
+EMAIL_SKILL_DRAFT = "email.skill_draft"
 
 # ---- 事实源常量(= sync 载荷 = 兜底常量) ----
 
@@ -312,6 +333,55 @@ PROMPTS: Mapping[str, PromptSpec] = {
             # 评估套件引用(dify_eval_judge._messages 经 system_prompt_text 取用)
             template=[{"role": "system", "content": JUDGE_DIFY_EVAL_SYSTEM}],
             source_path="app/prompts/catalog.py",
+        ),
+        PromptSpec(
+            name=EXAM_GENERATE_QUERY,
+            # 常规出题(T8):送 Dify wf5 的 query;科目走 {{subject}},
+            # 标题/题型/题量/分值表/特殊要求等配置行整段走 {{requirements}}
+            template=[{"role": "user", "content": EXAM_GENERATE_QUERY_USER}],
+            source_path="app/prompts/exam.py",
+        ),
+        PromptSpec(
+            name=EXAM_GENERATE_QUERY_WITH_PLAN,
+            # 面试方案导向出题(T8):与常规出题分列两宿主(ADR 0003 不做模板
+            # 内分支);配比规则恒定在模板,"本次共 N 题…"行走 {{count_lines}}
+            template=[{"role": "user", "content": EXAM_GENERATE_QUERY_WITH_PLAN_USER}],
+            source_path="app/prompts/exam.py",
+        ),
+        PromptSpec(
+            name=EXAM_REPAIR_QUERY,
+            # 补题装配(T8):core 补题链生成 special_requirements 后进出题宿主;
+            # 原卷特殊要求走 {{base_requirements}},已生成题目走 {{existing_content}}
+            template=[{"role": "user", "content": EXAM_REPAIR_QUERY_USER}],
+            source_path="app/prompts/exam.py",
+        ),
+        PromptSpec(
+            name=EXAM_GRADE_ANSWER,
+            # 逐题阅卷(T8):送 Dify wf6;题目/答案各走槽,选项行整段走
+            # {{options_section}}(无选项时空串——选择题直接比答案不走本宿主)
+            template=[{"role": "user", "content": EXAM_GRADE_ANSWER_USER}],
+            source_path="app/prompts/exam.py",
+        ),
+        PromptSpec(
+            name=RESUME_JD_AUTO_MATCH,
+            # JD 自动匹配(T8):通用 LLM 单次调用,默认 system 由 global.system
+            # 承载;主题/简历/JD 列表 JSON 全走数据块槽
+            template=[{"role": "user", "content": RESUME_JD_AUTO_MATCH_USER}],
+            source_path="app/prompts/resume.py",
+        ),
+        PromptSpec(
+            name=RESUME_EVALUATE_MODEL,
+            # 评分标准默认文案(T8):零槽静态文本;远程 scoring-criteria 有配置
+            # 时整体覆盖(覆盖逻辑在调用方,registry 只管默认值)
+            template=[{"role": "user", "content": RESUME_EVALUATE_MODEL_USER}],
+            source_path="app/prompts/resume.py",
+        ),
+        PromptSpec(
+            name=EMAIL_SKILL_DRAFT,
+            # 邮件草稿宿主(T8):builder 经 message_text_safe 取文本;SKILL.md
+            # 全文走 {{skill_markdown}} 数据块槽,永不进注册表(AC3)
+            template=[{"role": "user", "content": EMAIL_SKILL_DRAFT_USER}],
+            source_path="app/prompts/skill_email.py",
         ),
     )
 }

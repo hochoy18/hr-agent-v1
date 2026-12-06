@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.document import Document
 from app.models.resume_evaluation import ResumeEvaluation, ResumeStatus
-from app.prompts.catalog import CHAT_ANSWER_WITH_MEMORY
+from app.prompts.catalog import CHAT_ANSWER_WITH_MEMORY, EXAM_REPAIR_QUERY
 from app.prompts.fragments import build_memory_section
 from app.prompts.loader import load_prompt, message_text_safe
 from app.prompts.skill_email import build_skill_email_draft_prompt
@@ -529,12 +529,9 @@ class _AgentServiceCoreMixin:
                 sum(scores)
                 for scores in self._missing_exam_question_scores(exam, existing_content, missing_counts).values()
             ) or exam.get("total_score") or 100,
-            "special_requirements": "\n".join([
-                self._clean_optional_value(exam.get("special_requirements")) or "",
-                "这是补题请求。只生成缺失题目，不要重复已生成题目。",
-                "已生成题目如下，请避开相同题干和知识点：",
-                existing_content[:3000],
-            ]).strip(),
+            "special_requirements": self._build_exam_repair_requirements(
+                exam.get("special_requirements"), existing_content
+            ),
         }
         result = await exam_service.generate_exam(
             title=repair_exam["title"],
@@ -557,6 +554,22 @@ class _AgentServiceCoreMixin:
         if len(repair_questions) < expected_repair_count:
             logger.warning("试卷补题仍不足，期望 %s 题，实际 %s 题", expected_repair_count, len(repair_questions))
         return repair_content
+
+    def _build_exam_repair_requirements(self, raw_special: Any, existing_content: str) -> str:
+        """补题请求 special_requirements 渲染(T8,exam.repair_query)。
+
+        原卷特殊要求(清洗后)整段走 {{base_requirements}} 块值(空则空串,模板无
+        分支),已生成题目走 {{existing_content}};收尾 .strip() 复刻迁移前
+        `join(...).strip()` 的形状(与 golden `exam.repair_query.requirements*` 一致)。
+        """
+        clean = self._clean_optional_value(raw_special) or ""
+        base_section = f"{clean}\n" if clean else ""
+        rendered = message_text_safe(
+            load_prompt(EXAM_REPAIR_QUERY),
+            {"base_requirements": base_section, "existing_content": existing_content[:3000]},
+            role="user",
+        )
+        return rendered.strip()
 
     def _missing_exam_question_counts(
         self,
