@@ -177,7 +177,9 @@ def test_report_row_shape_matches_conftest() -> None:
     """conftest 聚合依赖的行字段必须与主测试写入的一致(键名漂移=报告静默失真)。"""
     import json
 
-    import conftest as jd_env
+    import jd_parse_env as jd_env
+
+    assert jd_env.RESULT_KEY == "jd_parse_result"
 
     sample = {
         "case_id": "jp_x", "case_pass": True, "rule_score": 1.0,

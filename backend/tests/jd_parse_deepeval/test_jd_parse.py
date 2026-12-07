@@ -14,7 +14,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import pytest
 
-import conftest as jd_env
+import jd_parse_env as jd_env
 from jd_parse_cases import JdParseCase, load_cases
 from jd_parse_rules import run_rules
 
@@ -144,16 +144,15 @@ class _Proxy:
 
 
 def _judge_once(case: JdParseCase, parsed: Dict[str, Any]) -> Tuple[float, bool, str]:
-    from dify_eval_judge import get_judge_model, rubric_to_steps
     from deepeval.metrics import GEval
     from deepeval.test_case import LLMTestCase, SingleTurnParams
 
-    steps = rubric_to_steps(case.rubric) or [case.rubric]
+    steps = jd_env.rubric_to_steps(case.rubric) or [case.rubric]
     metric = GEval(
         name="提取质量裁判",
         evaluation_params=[SingleTurnParams.INPUT, SingleTurnParams.ACTUAL_OUTPUT],
         evaluation_steps=steps,
-        model=get_judge_model(),
+        model=jd_env.get_judge_model(),
         threshold=JUDGE_THRESHOLD,
         strict_mode=False,
     )
