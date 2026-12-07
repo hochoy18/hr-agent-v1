@@ -349,6 +349,39 @@ T9 把最后一批低频宿主接入白名单:`global.context_wrap`、`global.su
   2. 白名单移出 `kb,docs`(最轻):两宿主零网络回兜底(渲染=事实源字节,source 记
      fallback),本批其余四宿主(既有分组)与 rag 照走 registry。
 
+### 全量验收 + 治理闭环演练(T10,Issue #11 收口)
+
+T10 是迁移主线的验收票:不新增户头,把前九票的验证动作固化为常驻门,并做一遍端到端
+治理闭环。spec 问题陈述逐项核销(证据记录在 Issue #11):重复漂移不复存在(35 户全部
+单一事实源,16 组白名单串在 `.env.example`/runbook/验收门三处互钉)、改文案不再必须
+发版(fragment 改一字→sync→晋升,业务 ≤TTL 生效,实测 4.98s)、trace 可按版本关联
+(三轮对话 span `linkedPrompts` 各指 4/8/4)。
+
+- **验收门(常驻)** `tests/test_prompt_t10_full_acceptance.py`(8 用例,离线账本层
+  永不跳过,活体层随 server 可达整体 skip):catalog 名册 = **35 户**(spec "~25" 为
+  早期估算,收敛口径见 inventory 三、计数核对)、分组账目、16 组白名单串与
+  `.env.example`/runbook 逐字符互钉——T9 评审遗留"16 组白名单字符串未对 catalog
+  派生分组做测试钉死"在此闭环;活体侧盘 registry 每户有 @production 且别名=latest=
+  与 Git 同 hash。
+- **治理闭环演练(一次性,可重跑)** `scripts/test_mlflow_p10_full_acceptance_chain.py`:
+  幂等 sync(二跑全 skip)→ 35 户 @production 全量盘账 → `fragments.memory_header`
+  改一字(复述→复读)→ sync 出新版(latest 前进、@production 不动)→ `sync --check`
+  与一致性测试同场景绿→红→绿(漂移可见)→ 晋升标记版,记忆块两处宿主(chat
+  `answer_with_memory` 组装、editing `jd_request_parse`)同现新字而同批 chat/global/rag
+  版本渲染不受影响 → 别名指回原版,TTL=5s **自然到期 4.98s 复原**,无重启 → trace 三轮
+  linkedPrompts 读回各指当时 @production → Git 复原后反向漂移报警 → 删演练版本、读回
+  删净,终态 latest=@production=Git。演练用专属实验
+  `{MLFLOW_EXPERIMENT_NAME}-p10-acceptance`,settings 进程内覆盖、finally 复原。
+- **本演练新踩的两个 registry 读侧坑(后续脚本必读)**:
+  1. `mlflow.genai.load_prompt` 有内建 **PromptCache**:别名结果默认缓存 60s
+     (`MLFLOW_ALIAS_PROMPT_CACHE_TTL_SECONDS`)、版本结果默认缓存 **∞**
+     (`MLFLOW_VERSION_PROMPT_CACHE_TTL_SECONDS`)——想"看当前真相"的脚本/交互直读会
+     拿到旧值(首跑 4 项假红即源于此)。应用 loader 一直传 `cache_ttl_seconds=0`
+     (`app/prompts/loader.py`)旁路,审计读取同款;
+  2. `delete_prompt_version` 是**软删**:版本行留 REDACTED 墓碑,但**指向该版本的
+     别名一并删除**,且新版本号跳过墓碑("latest+1"假设不成立)——删版本前先确认
+     @production 不指它,删后读回确认;误删别名要重新 `set_prompt_alias` 修复。
+
 ## 五、排障入口
 
 | 症状 | 第一现场 |
@@ -421,7 +454,18 @@ T9 把最后一批低频宿主接入白名单:`global.context_wrap`、`global.su
   槽无候选数据、exam.intent_parse 的 JSON 单括号原样)、trace 六名字可读回,与两级回滚
   演练(别名移动 @ kb.document_select;白名单移出 kb,docs 两宿主零网络回退而本批其余
   四宿主不牵连)。同款写 registry、终态归位。**迁移收口票**:通过后全量白名单十六分组在场。
+- `scripts/test_mlflow_p10_full_acceptance_chain.py`:T10 全量验收 + 治理闭环演练
+  (Issue #11)真实环境端到端:35 户 @production 盘账、幂等 sync、fragment 改一字→
+  sync→晋升→回滚(4.98s,TTL=5s)→trace 版本关联(4/8/4)→反向漂移报警→删版本
+  归位,23 项全绿。**直读 registry 必须 `cache_ttl_seconds=0`**(内建 PromptCache
+  别名 60s/版本 ∞),**删版本前确认别名不指它**(软删会带走 @production,详见
+  §四 T10 节)。同款写 registry、终态归位。
 - `tests/test_prompt_consistency.py`:全量 pytest 内置的一致性门(AC2/AC3),与
   `sync_prompts.py --check` 共用 `check_drift`;server 可达时真体检全量户头
   (T8 收口时 19 个;T7 晚于 T8 落地,收口后 29 个;T9 收口 +6 宿主 = 35 个全量),
   红绿机制另有离线镜像用例(不依赖 server)。
+- `tests/test_prompt_t10_full_acceptance.py`:T10 验收门(AC1 盘账,常驻全量 pytest)。
+  离线账本层:35 户名册、分组账目(合计 35)、16 组白名单串与 `.env.example`/runbook
+  逐字符互钉(改名册不同步文档即红);活体审计层(server 不可达整体 skip):
+  registry==catalog 无游离户头、每户 @production 可解析且=latest、内容与 Git 同 hash、
+  `run_check` 全量 in_sync 基线绿。

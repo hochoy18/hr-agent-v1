@@ -168,8 +168,16 @@ docs、suggestions、context_wrap、noctx)与迁移前逐字节一致——白�
   回归由 `test_prompt_t9_bypass_sweep_chain.py::TestStructuralLiterals` 的
   legacy-gone 扫描(`app/skills` 范围)+ owner 表钉死,`prompt_render_diff.py` T9 键的
   白名单关闭态捕获逐字节印证迁移前行为。
-- 与 spec 里"约 25 个"的估算差 +5 左右:估算基于早期人工盘点,本次全量扫描把端点遗留、
-  自动匹配、文档分割等小调用点显性化了。**建议后续票以本清单为准**;"~25" 视为同数量级估算。
+- **T10 验收收口(Issue #11)**:35 户口径不再只是本文记录,已由
+  `backend/tests/test_prompt_t10_full_acceptance.py` 机械钉死——离线账本层(名册/分组
+  账目/16 组白名单串与 `.env.example`、runbook 三处互钉)+ 活体审计层(registry==
+  catalog 无游离、每户 @production=latest=与 Git 同 hash),常驻全量 pytest。治理闭环
+  一次性演练(改文案→sync→晋升→回滚秒级→trace 版本关联→漂移报警→终态归位,23 项
+  全绿)见 runbook §四 T10 节与 `scripts/test_mlflow_p10_full_acceptance_chain.py`,
+  证据记录在 Issue #11。
+- 与 spec 里"约 25 个"的估算,最终收口 **35 个**(差 +10):估算基于早期人工盘点,
+  本次全量扫描把端点遗留、自动匹配、文档分割等小调用点显性化了。**后续票以本清单
+  为准**;"~25" 视为同数量级估算,T10 验收(AC1)即按 35 户盘账通过,此尾差就此关闭。
 - 调用点侧(代码位置数):Phase 0 前约 39(spec 口径),收口后事实源定义数即本表,
   3 个 P0 集群的 8 个旧调用位置(4+2+2)已指向 3+1 处定义。
 
