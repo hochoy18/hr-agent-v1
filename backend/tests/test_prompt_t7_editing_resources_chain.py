@@ -502,7 +502,7 @@ class TestCallSiteRegistryHit:
             RESOURCES_DELETE_REQUEST_PARSE: _RegistryPrompt(version=2, template=self._user(self._marked(
                 RESOURCES_DELETE_REQUEST_PARSE_USER, "你是 HR Agent 的删除请求解析器", "【d2】"))),
             JD_PARSE_REQUIREMENTS: _RegistryPrompt(version=6, template=self._user(self._marked(
-                JD_PARSE_REQUIREMENTS_USER, "你是招聘助手", "【p6】"))),
+                JD_PARSE_REQUIREMENTS_USER, "你是招聘需求解析器", "【p6】"))),
         }
         calls = install_fakes(monkeypatch, fakes)
         enable(monkeypatch, "resources,jd")
@@ -715,7 +715,7 @@ class TestStructuralLiterals:
         ("你是专业招聘 JD 编辑器", "app/prompts/editing.py"),
         ("你是专业简历评分标准编辑器", "app/prompts/editing.py"),
         ("你是 HR Agent 的删除请求解析器", "app/prompts/resources.py"),
-        ("你是招聘助手。请从用户需求中提取结构化字段", "app/prompts/resources.py"),
+        ("你是招聘需求解析器", "app/prompts/resources.py"),
         ("请基于以下招聘需求生成一份专业、完整、适合发布的中文岗位JD", "app/prompts/dify_queries.py"),
         ("请基于以下JD内容，生成简历初筛评分标准，总分100分", "app/prompts/dify_queries.py"),
         ("请根据候选人简历、JD要求和简历评分结果生成一份结构化面试计划", "app/prompts/interview.py"),
@@ -747,5 +747,6 @@ class TestStructuralLiterals:
         assert "你是一个招聘助手。请从以下中文需求中提取结构化字段" not in text
         assert "请根据简历和JD要求生成面试方案" not in text
         assert "你是招聘助手。请从用户需求中提取结构化字段" not in text
+        assert "你是招聘需求解析器" not in text  # 改写票句式同样只活在 prompt 宿主,端点零内联
         assert "build_jd_parse_requirements_prompt" in text
         assert "build_interview_plan_query_prompt" in text
