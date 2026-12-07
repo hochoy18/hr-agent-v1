@@ -48,6 +48,20 @@ def case_map(report: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {r["case_id"]: r for r in report["cases"]}
 
 
+def comparability(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
+    """线④:不可比是数据问题(exit 2),不是质量结论(exit 1)。"""
+    issues: List[str] = []
+    meta_b, meta_a = before["_meta"], after["_meta"]
+    if meta_b.get("cases_sha256") != meta_a.get("cases_sha256"):
+        issues.append(f"用例集哈希不同({meta_b.get('cases_sha256')} vs {meta_a.get('cases_sha256')})")
+    if meta_b.get("repeats") != meta_a.get("repeats"):
+        issues.append(f"repeats 不同({meta_b.get('repeats')} vs {meta_a.get('repeats')})")
+    only_b, only_a = sorted(set(case_map(before)) - set(case_map(after))), sorted(set(case_map(after)) - set(case_map(before)))
+    if only_b or only_a:
+        issues.append(f"用例集不一致 before-only={only_b} after-only={only_a}")
+    return issues
+
+
 def evaluate(before: Dict[str, Any], after: Dict[str, Any], args: argparse.Namespace) -> Tuple[List[str], List[str], Dict[str, Any]]:
     """返回 (failures, disclosures, stats)。failures 非空即门禁红。"""
     failures: List[str] = []
@@ -55,23 +69,11 @@ def evaluate(before: Dict[str, Any], after: Dict[str, Any], args: argparse.Names
     mb, ma = before["summary"], after["summary"]
     cb, ca = case_map(before), case_map(after)
 
-    # ④ 可比性
-    meta_b, meta_a = before["_meta"], after["_meta"]
-    if meta_b.get("cases_sha256") != meta_a.get("cases_sha256"):
-        failures.append(f"用例集哈希不同({meta_b.get('cases_sha256')} vs {meta_a.get('cases_sha256')}),A/B 不可比")
-    if meta_b.get("repeats") != meta_a.get("repeats"):
-        failures.append(f"repeats 不同({meta_b.get('repeats')} vs {meta_a.get('repeats')}),A/B 不可比")
-    only_b, only_a = sorted(set(cb) - set(ca)), sorted(set(ca) - set(cb))
-    if only_b or only_a:
-        failures.append(f"用例集不一致 before-only={only_b} after-only={only_a}")
-    for side, meta in (("before", meta_b), ("after", meta_a)):
+    for side, meta in (("before", before["_meta"]), ("after", after["_meta"])):
         if meta.get("judge_enabled") is False:
             disclosures.append(f"{side} 裁判关闭,线③的裁判比对退化为仅通过率")
         if meta.get("prompt_pins_env"):
             disclosures.append(f"{side} pin: {meta['prompt_pins_env']}")
-
-    if failures:
-        return failures, disclosures, {}
 
     # ① 零回退
     regressed = sorted(cid for cid in cb if cb[cid].get("case_pass") and not ca[cid].get("case_pass"))
@@ -122,6 +124,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         before, after = load(args.before), load(args.after)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"[jd_parse_gate] 数据问题:{exc}", file=sys.stderr)
+        return 2
+
+    issues = comparability(before, after)
+    if issues:
+        for line in issues:
+            print(f"[jd_parse_gate] ❌ 不可比:{line}", file=sys.stderr)
         return 2
 
     failures, disclosures, stats = evaluate(before, after, args)
