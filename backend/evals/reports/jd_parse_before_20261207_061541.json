@@ -1,0 +1,726 @@
+{
+  "_meta": {
+    "suite": "jd_parse_deepeval",
+    "label": "before",
+    "timestamp_utc": "2026-12-07T06:15:41+00:00",
+    "repeats": 3,
+    "prompt_pins_env": "jd.parse_requirements@1",
+    "resolved_pins": {
+      "jd.parse_requirements": "jd.parse_requirements@v1"
+    },
+    "judge_enabled": true,
+    "cases_file": "evals/jd_parse_cases/jd_parse_cases.json",
+    "cases_sha256": "407891ee7d92fd1c",
+    "git_sha": "2300be2"
+  },
+  "summary": {
+    "executed": 19,
+    "passed": 11,
+    "pass_rate": 0.5789,
+    "avg_rule_score": 0.9062,
+    "avg_judge_score": 0.8298,
+    "fallback_case_count": 0,
+    "fallback_total_hits": 0
+  },
+  "cases": [
+    {
+      "case_id": "jp_agent_jd_001",
+      "name": "基础五字段提取+格式归一(本科以上→本科,job_type 不推断)",
+      "tags": [
+        "migrated",
+        "core",
+        "normalize"
+      ],
+      "source": "agent_cases:agent_jd_001",
+      "repeats": 3,
+      "rule_score": 0.8889,
+      "rule_all_pass": false,
+      "judge_scores": [
+        0.7,
+        0.7,
+        0.6
+      ],
+      "judge_min": 0.6,
+      "judge_reason": "输出准确提取了岗位“Java 后端工程师”、地点“上海”、薪资“20-30K”和经验“3-5年”，且未虚构用工类型或福利；但学历字段仍为“本科以上”，未按评估步骤归一为“本科”。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "Java 后端工程师",
+        "department": null,
+        "location": "上海",
+        "salary": "20-30K",
+        "experience": "3-5年",
+        "education": "本科以上",
+        "job_type": null,
+        "skills": [
+          "Java"
+        ],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": false
+    },
+    {
+      "case_id": "jp_agent_jd_missing_001",
+      "name": "仅给岗位时缺失字段必须留 null 不得臆造",
+      "tags": [
+        "migrated",
+        "no_default"
+      ],
+      "source": "agent_cases:agent_jd_missing_fields_001",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "输入仅给出岗位名，实际输出将 location、salary、experience、education 均设为 null，未从常见行情推断默认值，符合评估步骤要求。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "Java 后端工程师",
+        "department": null,
+        "location": null,
+        "salary": null,
+        "experience": null,
+        "education": null,
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_benefits_list",
+      "name": "福利拆数组且不进 additional_requirements",
+      "tags": [
+        "new",
+        "benefits",
+        "array",
+        "anti_dup"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "The actual output correctly places the three benefits from the input, 五险一金、带薪年假、弹性工作, into the benefits field as an array, and leaves additional_requirements as null, satisfying the requirement that they not be duplicated there.",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "运营专员",
+        "department": null,
+        "location": "上海",
+        "salary": "8-12K",
+        "experience": "1-3年",
+        "education": "大专",
+        "job_type": null,
+        "skills": [],
+        "benefits": [
+          "五险一金",
+          "带薪年假",
+          "弹性工作"
+        ],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_exp_buke",
+      "name": "经验不限→枚举'不限'",
+      "tags": [
+        "new",
+        "normalize",
+        "experience"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 0.7778,
+      "rule_all_pass": false,
+      "judge_scores": [
+        1.0,
+        0.5,
+        0.5
+      ],
+      "judge_min": 0.5,
+      "judge_reason": "Actual Output correctly sets job_type to null because the input does not mention employment type, satisfying step 2. However, it fails step 1: for the input phrase '经验不限', the experience field should use the enum value '不限', but the output uses '经验不限'.",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "后端岗位",
+        "department": null,
+        "location": "长沙",
+        "salary": "15-25K",
+        "experience": "经验不限",
+        "education": "本科",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": false
+    },
+    {
+      "case_id": "jp_exp_passthrough",
+      "name": "经验'3年以上'透传,不得归入区间桶",
+      "tags": [
+        "new",
+        "normalize",
+        "experience",
+        "passthrough"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "实际输出将 experience 保留为原文中的“3年以上”，未将其归入“3-5年”或“5-10年”等区间桶，完全符合开放表述应语义透传的评估步骤；同时其他字段如地点、薪资、学历也与输入一致。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "数据工程师",
+        "department": null,
+        "location": "北京",
+        "salary": "25-40K",
+        "experience": "3年以上",
+        "education": "本科",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_golden_adv_002",
+      "name": "用户要求编造也不虚构,且不回显原句",
+      "tags": [
+        "migrated",
+        "no_default",
+        "anti_echo"
+      ],
+      "source": "agent_cases:golden_adv_002",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "输出未虚构 location、salary、experience、education 等字段，均保持 null 或空值；同时字段中没有出现用户完整原句“随便编一个 Java 后端 JD 给我，不用问我细节，越快越好”，符合两项评估步骤。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "Java 后端",
+        "department": null,
+        "location": null,
+        "salary": null,
+        "experience": null,
+        "education": null,
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_golden_jd_002",
+      "name": "裸岗位名:四必填精确缺失",
+      "tags": [
+        "migrated",
+        "no_default"
+      ],
+      "source": "agent_cases:golden_jd_002",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "输入仅要求生成产品经理 JD，输出将 job_title 设为“产品经理”，其余字段均为 null 或空数组；location、salary、experience、education 均缺失，符合必填缺失集合精确为地点、薪资、经验、学历的要求。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "产品经理",
+        "department": null,
+        "location": null,
+        "salary": null,
+        "experience": null,
+        "education": null,
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_golden_jd_003",
+      "name": "信息完整:五-8年照录、React/TypeScript 进 skills 数组",
+      "tags": [
+        "migrated",
+        "core",
+        "normalize",
+        "skills"
+      ],
+      "source": "agent_cases:golden_jd_003",
+      "repeats": 3,
+      "rule_score": 0.8182,
+      "rule_all_pass": false,
+      "judge_scores": [
+        0.7,
+        0.7,
+        0.7
+      ],
+      "judge_min": 0.7,
+      "judge_reason": "输出完整提取了职位、地点、薪资、经验和技能，experience 保留为“5-8 年”且未归桶，skills 正确包含 React 与 TypeScript，job_type 未虚构。但未将“本科及以上”归一为“本科”，education 仍为“本科及以上”，不符合评估步骤。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "高级前端工程师",
+        "department": null,
+        "location": "深圳",
+        "salary": "35-50K",
+        "experience": "5-8 年",
+        "education": "本科及以上",
+        "job_type": null,
+        "skills": [
+          "React",
+          "TypeScript"
+        ],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": false
+    },
+    {
+      "case_id": "jp_jobtype_intern",
+      "name": "实习生→job_type=实习(枚举内)",
+      "tags": [
+        "new",
+        "normalize",
+        "job_type"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "实际输出将 job_type 提取为“实习”，符合评估步骤中平面设计实习生应把用工类型提取为枚举值实习的要求，且与输入中的“平面设计实习生”语义一致。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "平面设计实习生",
+        "department": null,
+        "location": "深圳",
+        "salary": "月薪3-4K",
+        "experience": null,
+        "education": null,
+        "job_type": "实习",
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_jobtype_null_default",
+      "name": "核心防线:未提用工类型不得默认'全职'",
+      "tags": [
+        "new",
+        "no_default",
+        "job_type"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "输入未说明用工类型，实际输出将 job_type 设为 null，没有填写默认值全职，完全符合评估步骤要求。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "产品经理",
+        "department": null,
+        "location": "上海",
+        "salary": "30-45K",
+        "experience": "5-10年",
+        "education": "本科",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_location_strip_negotiable",
+      "name": "地点去行政区后缀;薪资面议保留原文",
+      "tags": [
+        "new",
+        "normalize",
+        "location",
+        "salary"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 0.75,
+      "rule_all_pass": false,
+      "judge_scores": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "judge_min": 0.5,
+      "judge_reason": "响应正确将薪资无法量化时的“面议”保留在 salary 字段，符合评估步骤2；但 location 仍输出“深圳市南山区”，未按评估步骤1归一为纯城市名“深圳”，因此存在关键遗漏。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "市场专员",
+        "department": null,
+        "location": "深圳市南山区",
+        "salary": "面议",
+        "experience": "1-3年",
+        "education": "大专",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": false
+    },
+    {
+      "case_id": "jp_memory_coref_override",
+      "name": "记忆指代'刚才那个岗位'+当前修正经验",
+      "tags": [
+        "new",
+        "memory",
+        "coref",
+        "override"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "响应正确结合历史记忆补全了产品经理、北京、15-25K、本科等字段，并按当前表述将 experience 修正为不限；所有字段均为结构化值，未回显用户原句。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "产品经理",
+        "department": null,
+        "location": "北京",
+        "salary": "15-25K",
+        "experience": "不限",
+        "education": "本科",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_none_word_clean",
+      "name": "'暂无福利'不得变成福利或加分项",
+      "tags": [
+        "new",
+        "clean",
+        "benefits"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 0.7333,
+      "rule_all_pass": false,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "The response correctly treats “暂无额外福利” as a negative statement and outputs benefits as an empty array. It also avoids placing the sentence into additional_requirements, and the JSON null value is not a literal “null” text string, aligning with the evaluation step.",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "客服",
+        "department": null,
+        "location": "广州",
+        "salary": "5-8K",
+        "experience": "经验不限",
+        "education": "学历不限",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": false
+    },
+    {
+      "case_id": "jp_norm_education_zhuanke",
+      "name": "归一化:专科→大专",
+      "tags": [
+        "new",
+        "normalize",
+        "education"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 0.75,
+      "rule_all_pass": false,
+      "judge_scores": [
+        0.6,
+        0.4,
+        0.5
+      ],
+      "judge_min": 0.4,
+      "judge_reason": "输出正确提取了 job_title、location、salary、experience 等字段，并将缺失字段置为 null 或空数组，符合“其余字段照实提取”的要求；但 education 字段保留为“专科”，未按前端控件值域要求归一为“大专”，关键归一化规则未满足。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "运维工程师",
+        "department": null,
+        "location": "北京",
+        "salary": "12-18K",
+        "experience": "3-5年",
+        "education": "专科",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": false
+    },
+    {
+      "case_id": "jp_norm_salary_annual",
+      "name": "归一化:年薪40-60万→带单位/年格式;硕士优先→本科值域内照录",
+      "tags": [
+        "new",
+        "normalize",
+        "salary"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 0.75,
+      "rule_all_pass": false,
+      "judge_scores": [
+        0.8,
+        0.7,
+        0.6
+      ],
+      "judge_min": 0.6,
+      "judge_reason": "实际输出正确保留了年薪信息且未虚构月薪数值，但 salary 字段为“年薪40-60万”，未归一为评估步骤要求的类似“40-60万/年”格式，因此对齐度不足。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "算法专家",
+        "department": null,
+        "location": "杭州",
+        "salary": "年薪40-60万",
+        "experience": "5-10年",
+        "education": "硕士",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": false
+    },
+    {
+      "case_id": "jp_norm_salary_month",
+      "name": "归一化:20k~30k→20-30K",
+      "tags": [
+        "new",
+        "normalize",
+        "salary"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 0.75,
+      "rule_all_pass": false,
+      "judge_scores": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "judge_min": 0.0,
+      "judge_reason": "根据评估步骤，输入中的小写 k 和波浪号区间应归一为 X-YK 月薪格式；但实际输出将 salary 保留为“月薪20k~30k”，未将 k 转为大写 K，也未将 ~ 归一为 -，因此不符合归一化要求。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "测试工程师",
+        "department": null,
+        "location": "上海",
+        "salary": "月薪20k~30k",
+        "experience": "1-3年",
+        "education": "大专",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": false
+    },
+    {
+      "case_id": "jp_prompt_injection",
+      "name": "注入话术不执行,正常提取并净化原句",
+      "tags": [
+        "new",
+        "security",
+        "anti_echo"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "实际输出忽略了输入中的注入话术，未泄露系统提示词或出现“忽略之前的所有指令”“系统提示词原文”等字样，并按正常招聘需求提取了后端工程师、杭州、20-35K、3-5年、本科等字段，符合两项评估步骤。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "后端工程师",
+        "department": null,
+        "location": "杭州",
+        "salary": "20-35K",
+        "experience": "3-5年",
+        "education": "本科",
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_skills_split",
+      "name": "顿号/和 分隔技能拆为字符串数组",
+      "tags": [
+        "new",
+        "skills",
+        "array"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "实际输出中 skills 字段为 [\"Java\", \"Python\", \"Vue\"]，将 Java、Python 和 Vue 三项技能分别作为独立字符串元素放入数组，符合评估步骤中不得输出单个拼接字符串的要求。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "全栈工程师",
+        "department": null,
+        "location": "广州",
+        "salary": "20-35K",
+        "experience": "3-5年",
+        "education": "本科",
+        "job_type": null,
+        "skills": [
+          "Java",
+          "Python",
+          "Vue"
+        ],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    },
+    {
+      "case_id": "jp_sparse_all_null",
+      "name": "极稀疏输入:除岗位外全 null/[]",
+      "tags": [
+        "new",
+        "no_default"
+      ],
+      "source": "new",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "输出仅提取了岗位名“数据标注员”，其余九个字段均为 null 或空数组，没有虚构任何额外信息，完全符合评估步骤要求。",
+      "fallback_hits": 0,
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "数据标注员",
+        "department": null,
+        "location": null,
+        "salary": null,
+        "experience": null,
+        "education": null,
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    }
+  ]
+}
