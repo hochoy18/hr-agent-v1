@@ -5,12 +5,13 @@
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List
 
 import pytest
 
 from jd_parse_cases import CaseSpecError, REQUIREMENT_FIELDS, _parse_case, load_cases
-from jd_parse_rules import run_rules
+from jd_parse_rules import FORMAT_METRIC_KEYS, run_format_rules, run_rules
 
 
 class _FakeService:
@@ -173,10 +174,88 @@ def test_missing_and_absent_text_rules() -> None:
     assert any("absent_text" in f for f in failures)
 
 
+# ---------- run_format_rules:原始输出格式纪律线(Issue #14 follow-up) ----------
+
+
+def _clean_raw() -> str:
+    """10 键、无围栏、裸对象、skills/benefits 为字符串数组、值域 str/list/null。"""
+    return json.dumps(_full_parsed(), ensure_ascii=False)
+
+
+def test_format_rules_clean_raw_all_pass() -> None:
+    scores, failures = run_format_rules(_clean_raw())
+    assert set(scores) == set(FORMAT_METRIC_KEYS), "六项格式指标必须恒在(rule_score 口径不漂移)"
+    assert not failures, failures
+    assert all(v == 1.0 for v in scores.values())
+
+
+def test_format_rules_catch_fence_that_chain_strips() -> None:
+    # 链侧 _safe_json_loads 会剥 ``` 围栏——清洗后看不到,格式线必须抓到
+    raw = "```json\n" + _clean_raw() + "\n```"
+    scores, _ = run_format_rules(raw)
+    assert scores["format.no_fences"] == 0.0
+    assert scores["format.json_loads"] == 0.0
+
+
+@pytest.mark.parametrize("wrap", ["好的,解析结果如下:\n{s}", "{s}\n如需调整请告诉我。"])
+def test_format_rules_prose_wrap(wrap: str) -> None:
+    raw = wrap.format(s=_clean_raw())
+    scores, _ = run_format_rules(raw)
+    assert scores["format.bare_object"] == 0.0
+    assert scores["format.json_loads"] == 0.0
+
+
+def test_format_rules_key_set() -> None:
+    miss = _full_parsed(); del miss["benefits"]
+    assert run_format_rules(json.dumps(miss, ensure_ascii=False))[0]["format.exact_keys"] == 0.0
+    extra = _full_parsed(); extra["report_to"] = "CTO"
+    assert run_format_rules(json.dumps(extra, ensure_ascii=False))[0]["format.exact_keys"] == 0.0
+
+
+def test_format_rules_duplicate_key() -> None:
+    body = ('"job_title":"后端","job_title":"前端","department":null,"location":"深圳",'
+            '"salary":null,"experience":null,"education":null,"job_type":null,'
+            '"skills":[],"benefits":[],"additional_requirements":null')
+    scores, fails = run_format_rules("{" + body + "}")
+    assert scores["format.exact_keys"] == 0.0
+    assert any("重复" in f for f in fails)
+
+
+def test_format_rules_field_types() -> None:
+    str_skills = _full_parsed(); str_skills["skills"] = "Java, Go"   # 未拆的字符串
+    assert run_format_rules(json.dumps(str_skills, ensure_ascii=False))[0]["format.list_fields"] == 0.0
+    num_elem = _full_parsed(); num_elem["skills"] = ["Java", 123]     # 数组里混非字符串
+    assert run_format_rules(json.dumps(num_elem, ensure_ascii=False))[0]["format.list_fields"] == 0.0
+    num_val = _full_parsed(); num_val["salary"] = 30000               # 数字值
+    assert run_format_rules(json.dumps(num_val, ensure_ascii=False))[0]["format.scalar_types"] == 0.0
+    obj_val = _full_parsed(); obj_val["additional_requirements"] = {"n": 1}  # 嵌套对象值
+    assert run_format_rules(json.dumps(obj_val, ensure_ascii=False))[0]["format.scalar_types"] == 0.0
+
+
+def test_format_rules_unparseable_never_crashes() -> None:
+    for raw in ["", "   ", "[]", '"字符串"', "null", "{坏掉的"]:
+        scores, fails = run_format_rules(raw)
+        assert set(scores) == set(FORMAT_METRIC_KEYS), f"缺键会使 rule_score 分母漂移:{raw!r}"
+        assert scores["format.json_loads"] == 0.0
+        assert fails, f"坏输入必须红,不静默放过:{raw!r}"
+
+
+def test_format_rules_catch_silent_repair() -> None:
+    # 核心动机:模型吐字符串 skills,链侧 _normalize_requirements 拆成数组,
+    # run_rules 看 parsed 一切正常;但 run_format_rules 看原始输出必须抓到。
+    raw = ('{"job_title":"后端","department":null,"location":"深圳","salary":null,'
+           '"experience":null,"education":null,"job_type":null,"skills":"Java、Go",'
+           '"benefits":[],"additional_requirements":null}')
+    fmt_scores, fmt_fails = run_format_rules(raw)
+    assert fmt_scores["format.list_fields"] == 0.0
+    assert any("list_fields" in f for f in fmt_fails)
+    # 对照:清洗后(parsed)喂 run_rules 完全无感——证明非补此线则形同没测
+    rule_scores, rule_fails = run_rules(_full_parsed(), _case({"skills": {"list_type": True}}), FAKE)
+    assert not rule_fails, rule_fails
+
+
 def test_report_row_shape_matches_conftest() -> None:
     """conftest 聚合依赖的行字段必须与主测试写入的一致(键名漂移=报告静默失真)。"""
-    import json
-
     import jd_parse_env as jd_env
 
     assert jd_env.RESULT_KEY == "jd_parse_result"
@@ -184,8 +263,14 @@ def test_report_row_shape_matches_conftest() -> None:
     sample = {
         "case_id": "jp_x", "case_pass": True, "rule_score": 1.0,
         "judge_scores": [0.9], "fallback_hits": 0, "skipped_infra": False,
+        "format_violations": 0, "raw_len_avg": 120.0, "llm_ms_avg": 800,
     }
     rows = {sample["case_id"]: sample}
     executed = [r for r in rows.values() if not r.get("skipped_infra")]
     assert json.dumps(sample, ensure_ascii=False)
     assert len(executed) == 1
+    # 旧报告缺新字段时聚合须优雅跳过(不 KeyError、不把缺值当 0)
+    legacy = {c: {k: v for k, v in r.items() if k not in ("raw_len_avg", "llm_ms_avg", "format_violations")} for c, r in rows.items()}
+    legacy_exec = list(legacy.values())
+    lens = [r["raw_len_avg"] for r in legacy_exec if r.get("raw_len_avg") is not None]
+    assert lens == [], "缺字段应被过滤,而非混入 0 污染均值"

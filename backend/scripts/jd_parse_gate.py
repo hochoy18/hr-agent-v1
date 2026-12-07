@@ -10,6 +10,11 @@
   ③ 通过率:新版 ≥ max(--pass-rate 默认 0.90, 旧版);裁判均分 ≥ 旧版 − --judge-margin(默认 0.05);
   ④ repeat 结构一致(报告 _meta.repeats 相同、用例集哈希相同),否则是数据问题不是质量结论。
 
+第五条为啰嗦软线(Issue #14 follow-up,只告警不判红):
+  ⑤ 新版平均原始输出长度 ≤ 旧版 × --len-ratio(默认 1.2);报告缺 avg_raw_len 时跳过。
+  注:规则全满判定已含原始输出格式纪律(format.* 线),A/B 两侧须用同版本套件重跑,
+  否则线①③口径不可比——旧留档报告与新报告比对前请先刷新基线。
+
 退出码:0 通过｜1 门禁不过｜2 报告缺失/不可比对(用法问题)。
 """
 from __future__ import annotations
@@ -22,14 +27,17 @@ from typing import Any, Dict, List, Optional, Tuple
 
 DEFAULT_PASS_RATE = 0.90
 DEFAULT_JUDGE_MARGIN = 0.05
+DEFAULT_LEN_RATIO = 1.2
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="jd_parse A/B 门禁判定")
-    p.add_argument("--before", type=Path, required=True, help="旧版报告(PROMPT=jd.parse_requirements@v1)")
+    p.add_argument("--before", type=Path, required=True, help="旧版报告(PROMPT=jd.parse_requirements@1)")
     p.add_argument("--after", type=Path, required=True, help="新版报告(钉新 b 或 HEAD)")
     p.add_argument("--pass-rate", type=float, default=DEFAULT_PASS_RATE)
     p.add_argument("--judge-margin", type=float, default=DEFAULT_JUDGE_MARGIN)
+    p.add_argument("--len-ratio", type=float, default=DEFAULT_LEN_RATIO,
+                   help="线⑤软线:after/before 平均原始输出长度倍数上限,仅告警")
     p.add_argument("--list-failures", type=int, default=15)
     p.add_argument("--json", dest="as_json", action="store_true")
     return p.parse_args(argv)
@@ -62,10 +70,11 @@ def comparability(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
     return issues
 
 
-def evaluate(before: Dict[str, Any], after: Dict[str, Any], args: argparse.Namespace) -> Tuple[List[str], List[str], Dict[str, Any]]:
-    """返回 (failures, disclosures, stats)。failures 非空即门禁红。"""
+def evaluate(before: Dict[str, Any], after: Dict[str, Any], args: argparse.Namespace) -> Tuple[List[str], List[str], List[str], Dict[str, Any]]:
+    """返回 (failures, warnings, disclosures, stats)。failures 非空即门禁红;warnings 只告警。"""
     failures: List[str] = []
     disclosures: List[str] = []
+    warnings: List[str] = []
     mb, ma = before["summary"], after["summary"]
     cb, ca = case_map(before), case_map(after)
 
@@ -108,14 +117,26 @@ def evaluate(before: Dict[str, Any], after: Dict[str, Any], args: argparse.Names
         f"规则均分 {mb.get('avg_rule_score')} → {ma.get('avg_rule_score')}"
     )
 
+    # ⑤ 啰嗦软线:after 平均原始输出长度 > before × ratio 只告警,不判红
+    lb, la = mb.get("avg_raw_len"), ma.get("avg_raw_len")
+    if lb is None or la is None:
+        disclosures.append("线⑤跳过:报告缺 avg_raw_len(需两侧都用含格式线的套件重跑)")
+    elif lb > 0 and la > lb * args.len_ratio:
+        warnings.append(
+            f"线⑤啰嗦:after 平均原始输出 {la} > before {lb} ×{args.len_ratio}(软线,不判红)"
+        )
+    else:
+        disclosures.append(f"线⑤啰嗦 OK:before {lb} → after {la}(≤×{args.len_ratio})")
+
     stats = {
         "regressed": regressed,
         "improved": improved,
         "fallback_cases_after": fb_cases,
         "pass_rate": {"before": mb.get("pass_rate"), "after": ma.get("pass_rate"), "floor": floor},
         "avg_judge": {"before": jb, "after": ja},
+        "avg_raw_len": {"before": lb, "after": la},
     }
-    return failures, disclosures, stats
+    return failures, warnings, disclosures, stats
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -132,15 +153,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"[jd_parse_gate] ❌ 不可比:{line}", file=sys.stderr)
         return 2
 
-    failures, disclosures, stats = evaluate(before, after, args)
+    failures, warnings, disclosures, stats = evaluate(before, after, args)
     verdict = "PASS" if not failures else "FAIL"
 
     if args.as_json:
-        print(json.dumps({"verdict": verdict, "failures": failures,
+        print(json.dumps({"verdict": verdict, "failures": failures, "warnings": warnings,
                           "disclosures": disclosures, "stats": stats}, ensure_ascii=False, indent=2))
     else:
         for line in disclosures:
             print(f"[jd_parse_gate] ℹ️  {line}")
+        for line in warnings:
+            print(f"[jd_parse_gate] ⚠️  {line}")
         for line in failures:
             print(f"[jd_parse_gate] ❌ {line}")
         print(f"[jd_parse_gate] 结论:{verdict}(before={args.before.name} after={args.after.name})")

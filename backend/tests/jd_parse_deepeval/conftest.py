@@ -70,6 +70,8 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     passed = [r for r in executed if r.get("case_pass")]
     fallback_cases = [r for r in executed if r.get("fallback_hits")]
     judge_scores = [s for r in executed for s in r.get("judge_scores", []) if s is not None]
+    raw_lens = [r["raw_len_avg"] for r in executed if r.get("raw_len_avg") is not None]
+    llm_ms = [r["llm_ms_avg"] for r in executed if r.get("llm_ms_avg") is not None]
     summary = {
         "executed": len(executed),
         "passed": len(passed),
@@ -82,6 +84,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         "avg_judge_score": round(sum(judge_scores) / len(judge_scores), 4) if judge_scores else None,
         "fallback_case_count": len(fallback_cases),
         "fallback_total_hits": sum(r.get("fallback_hits", 0) for r in executed),
+        "format_violation_case_count": sum(1 for r in executed if r.get("format_violations")),
+        # 啰嗦哨兵(P2):门禁软线比对用;旧报告缺键时门禁自动跳过该线
+        "avg_raw_len": round(sum(raw_lens) / len(raw_lens), 1) if raw_lens else None,
+        "avg_llm_ms": round(sum(llm_ms) / len(llm_ms), 1) if llm_ms else None,
     }
     report = {
         "_meta": {

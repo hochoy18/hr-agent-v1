@@ -214,6 +214,20 @@ docs、suggestions、context_wrap、noctx)与迁移前逐字节一致——白�
 - **质量验证(A/B)**:`backend/tests/jd_parse_deepeval`(19 例×3 遍+GEval 裁判,
   兜底命中=失败并披露)对 `@1`(旧)与新版本各跑一轮,
   `backend/scripts/jd_parse_gate.py` 按四线判定;报告落 `backend/evals/reports/`。
+- **follow-up(Issue #14,2026-12-07)——补"原始输出格式纪律"评测线**:
+  - 动机:改写票新增的"只输出裸 JSON / 无 ``` 围栏 / skills 必须字符串数组 / 恰好 10 键"
+    等**格式指令**,原四线**测不到**——链侧 `_safe_json_loads` 会剥围栏、从散文抠 `{.*}`、
+    `_normalize_requirements` 会把字符串 skills 拆成数组并补/丢键;清洗后的 `parsed`
+    对违规完全不可见(兜底不命中,GEval 裁判拿的是 `json.dumps(parsed)`)。模型可在
+    无视新格式指令的情况下仍拿 100%。
+  - 判据:新增 `run_format_rules(原始响应)`(零 token、零网络),六项 `format.*` 并入每遍
+    `rule_score` 与 `case_pass`;`test_jd_parse` 用 `capture["response"]`(清洗前原文)跑该线。
+    离线 selfcheck 补 8 例钉死其松紧(围栏剥壳、散文包裹、缺/多/重复键、字符串数组、
+    非字符串值、坏 JSON 不崩、静默修复对照)。
+  - 哨兵:报告新增 `avg_raw_len`/`avg_llm_ms`(啰嗦/延迟哨兵,单发节点无 StepEfficiency 可言)。
+  - 门禁:加线⑤"啰嗦软线"(after `avg_raw_len` > before×`--len-ratio` 默认 1.2 仅告警,不判红,
+    缺 `avg_raw_len` 的旧报告自动跳过)。**口径提示**:因 `case_pass` 现含格式线,旧留档
+    报告与新报告不可直接比①③;若要刷新基线,`@1`/新版本两侧皆需用新套件重跑。
 - **中间态红灯(属预期,非回归)**:自本条 commit 起至 sync+晋升完成,
   `test_prompt_consistency` 与 t10 活体层 3 项红"@production 与 Git 不符"——
   漂移探测器的本职;晋升后自然归绿(终态判据)。

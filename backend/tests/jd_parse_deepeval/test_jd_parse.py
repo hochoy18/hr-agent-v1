@@ -1,22 +1,26 @@
 """活体用例:直调 AgentService._parse_requirements ×repeat → 规则 + GEval 裁判。
 
 判定(Issue #14 通过线):
-- case pass = 每遍 规则全满 且 裁判 ≥0.75 且 零兜底解析命中(兜底命中=fail+披露);
+- case pass = 每遍 规则全满(字段断言 + 原始输出格式纪律)且 裁判 ≥0.75 且
+  零兜底解析命中(兜底命中=fail+披露);
 - generate_response 抛异常 = 基础设施/配置问题 → 整例 skip,不冒充质量结论;
 - LLM 正常返回但 JSON 坏/空 → 兜底命中 = prompt 真实失败。
+格式纪律线跑在 capture 的**原始响应**上:链侧 _safe_json_loads/_normalize_requirements
+会把围栏、杂文、字符串数组悄悄修好,清洗后的 parsed 看不到违规(Issue #14 follow-up)。
 单条复现:EVAL_RUN_LIVE_JD_PARSE=1 .venv/bin/python -m pytest tests/jd_parse_deepeval -k jp_sparse_all_null -v
 """
 from __future__ import annotations
 
 import asyncio
 import json
+import time
 from typing import Any, Dict, Optional, Tuple
 
 import pytest
 
 import jd_parse_env as jd_env
 from jd_parse_cases import JdParseCase, load_cases
-from jd_parse_rules import run_rules
+from jd_parse_rules import run_format_rules, run_rules
 
 JUDGE_THRESHOLD = 0.75
 
@@ -41,6 +45,10 @@ def test_jd_parse(case: JdParseCase, agent_service: Any, request: pytest.Fixture
     judge_scores: list = []
     failures: list = []
     fallback_total = 0
+    format_violations = 0
+    raw_lens: list = []
+    llm_ms: list = []
+    last_raw: Optional[str] = None
     infra_error: Optional[str] = None
     last_parsed: Optional[Dict[str, Any]] = None
     judge_reason = ""
@@ -49,9 +57,11 @@ def test_jd_parse(case: JdParseCase, agent_service: Any, request: pytest.Fixture
         capture: Dict[str, Any] = {}
 
         async def generate_response(prompt: str, _real=real_llm, _cap=capture) -> str:
+            t0 = time.perf_counter()
             try:
                 resp = await _real.generate_response(prompt)
                 _cap["response"] = resp
+                _cap["ms"] = int((time.perf_counter() - t0) * 1000)
                 return resp
             except Exception as exc:  # 网络/鉴权/端点故障:基础设施问题
                 _cap["error"] = f"{type(exc).__name__}: {exc}"
@@ -84,7 +94,17 @@ def test_jd_parse(case: JdParseCase, agent_service: Any, request: pytest.Fixture
 
         fallback_total += len(hits)
         last_parsed = parsed
+        raw = capture.get("response")
+        last_raw = raw
+        raw_lens.append(len(raw or ""))
+        if capture.get("ms") is not None:
+            llm_ms.append(capture["ms"])
         scores, fails = run_rules(parsed, case, agent_service)
+        f_scores, f_fails = run_format_rules(raw)
+        scores.update(f_scores)
+        if f_fails:
+            format_violations += 1
+            fails = fails + f_fails
         rule_scores.append(sum(scores.values()) / len(scores))
         if fails:
             failures.append({"repeat_rules_ok": False, "items": fails})
@@ -106,6 +126,10 @@ def test_jd_parse(case: JdParseCase, agent_service: Any, request: pytest.Fixture
         "judge_min": min(judge_scores) if judge_scores else None,
         "judge_reason": judge_reason[:400],
         "fallback_hits": fallback_total,
+        "format_violations": format_violations,
+        "raw_len_avg": round(sum(raw_lens) / len(raw_lens), 1) if raw_lens else None,
+        "llm_ms_avg": round(sum(llm_ms) / len(llm_ms)) if llm_ms else None,
+        "raw_last": (last_raw or "")[:300],
         "infra_error": infra_error,
         "skipped_infra": infra_error is not None,
         "parsed_last": last_parsed,
@@ -123,8 +147,9 @@ def test_jd_parse(case: JdParseCase, agent_service: Any, request: pytest.Fixture
         pytest.skip(f"LLM 通道异常(基础设施,非质量结论):{infra_error}")
     if not row["case_pass"]:
         pytest.fail(
-            f"用例 {case.id} 未过线:fallback_hits={fallback_total} "
+            f"用例 {case.id} 未过线:fallback_hits={fallback_total} format_violations={format_violations} "
             f"rule_scores={rule_scores} judge={judge_scores} 失败明细={failures or '见 parsed_last'} "
+            f"raw={row['raw_last']!r} "
             f"parsed={json.dumps(last_parsed, ensure_ascii=False)[:400] if last_parsed is not None else None}"
         )
 
