@@ -1,5 +1,7 @@
 # 运行时 prompt 解析:registry-first + 兜底常量 + 分组白名单
 
+> **Amended by ADR-0004(2026-12-10)**:registry 实现体由 `mlflow.genai` 换为 Langfuse SDK(`load_prompt(link_to_model=True)` → `get_prompt(cache_ttl_seconds=0)` + 原生 prompt↔trace 链接;`MLFLOW_*` 配置键 → `LANGFUSE_*`)。三级解析、分组白名单、回退不阻断、与 trace 开关解耦的语义全部原样平移。
+
 prompt 加载位于请求路径上,是硬依赖——这与既有 MLflow trace"尽力而为、失败即 no-op"的纪律性质不同。我们决定:运行时 `load_prompt(name, alias="production", cache_ttl_seconds=60)`,解析顺序为 registry → 进程内 TTL 缓存 → 代码内置兜底常量,回退时打 WARNING、绝不阻断业务;启用粒度按**分组**白名单(`MLFLOW_PROMPTS_GROUPS=global,router,rag…`),并提供独立的 `MLFLOW_PROMPTS_ENABLED` 开关,与 trace 的 `MLFLOW_ENABLED` 解耦。
 
 ## Considered Options
