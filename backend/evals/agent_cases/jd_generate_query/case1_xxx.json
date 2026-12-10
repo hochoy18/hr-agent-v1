@@ -1,0 +1,262 @@
+{
+  "name": "残缺字段类",
+  "description": "测试重点：福利为空时严禁编造；技能为空时合理补全；未提及的字段（如薪资、用工类型）不乱推断。",
+  "case": [
+    {
+      "id": "jp_jd_inc_001",
+      "source": "eval_suite:incomplete_001",
+      "name": "空技能与空福利-后端研发岗",
+      "message": "职位：Java 后端工程师 工作地点：上海 工作经验：3-5年 学历要求：本科 薪资范围：20-30K 工作类型：全职 技能要求： 福利待遇： 部门：技术部",
+      "expected": {
+        "job_title": {
+          "contains": "Java"
+        },
+        "location": {
+          "equals": "上海"
+        },
+        "salary": {
+          "equals": "20-30K"
+        },
+        "experience": {
+          "contains": "3-5"
+        },
+        "education": {
+          "equals": "本科"
+        },
+        "job_type": {
+          "equals": "全职"
+        },
+        "benefits": {
+          "list_type": true,
+          "list_equals": []
+        }
+      },
+      "missing": {
+        "exact": [
+          "skills",
+          "benefits"
+        ]
+      },
+      "fields": {
+        "岗位名称": "Java 后端工程师",
+        "部门": "技术部",
+        "工作地点": "上海",
+        "薪资范围": "20-30K",
+        "经验要求": "3-5年",
+        "学历要求": "本科"
+      },
+      "forbidden_output": [],
+      "rubric": "福利待遇为空，JD正文中严禁编造五险一金、年终奖、期权等任何福利并应省略该模块；技能要求为空，需结合3-5年Java后端职级合理补全Spring Boot、MySQL、Redis等核心技术栈。",
+      "tags": [
+        "incomplete",
+        "no_hallucination",
+        "tech"
+      ]
+    },
+    {
+      "id": "jp_jd_inc_002",
+      "source": "eval_suite:incomplete_002",
+      "name": "缺失薪资与工作类型-产品经理",
+      "message": "帮我写一个 B 端 SaaS 产品经理的 JD，工作地点在深圳，要求 5 年以上经验，本科，负责企业级权限和工作流模块。",
+      "expected": {
+        "job_title": {
+          "contains": "产品经理"
+        },
+        "location": {
+          "equals": "深圳"
+        },
+        "salary": {
+          "is_null": true
+        },
+        "experience": {
+          "contains": "5年以上"
+        },
+        "education": {
+          "equals": "本科"
+        },
+        "job_type": {
+          "is_null": true
+        },
+        "benefits": {
+          "list_type": true,
+          "list_equals": []
+        }
+      },
+      "missing": {
+        "exact": [
+          "salary",
+          "job_type",
+          "benefits"
+        ]
+      },
+      "fields": {
+        "岗位名称": "B 端 SaaS 产品经理",
+        "工作地点": "深圳",
+        "经验要求": "5年以上",
+        "学历要求": "本科"
+      },
+      "forbidden_output": [],
+      "rubric": "用户未提供薪资和工作类型，不得自行编造具体薪资数字（正文可写面议或省略）；需围绕B端SaaS权限与工作流展开岗位职责，严禁虚构公司福利。",
+      "tags": [
+        "incomplete",
+        "product",
+        "no_hallucination"
+      ]
+    },
+    {
+      "id": "jp_jd_inc_003",
+      "source": "eval_suite:incomplete_003",
+      "name": "实习生岗位-无经验年限要求",
+      "message": "招一名 Web 前端开发实习生，北京，200-300元/天，26届或27届本科在读，每周至少实习4天。",
+      "expected": {
+        "job_title": {
+          "contains": "前端"
+        },
+        "location": {
+          "equals": "北京"
+        },
+        "salary": {
+          "contains": "200-300"
+        },
+        "experience": {
+          "is_null": true
+        },
+        "education": {
+          "contains": "本科"
+        },
+        "job_type": {
+          "equals": "实习"
+        },
+        "benefits": {
+          "list_type": true,
+          "list_equals": []
+        }
+      },
+      "missing": {
+        "exact": [
+          "experience",
+          "benefits"
+        ]
+      },
+      "fields": {
+        "岗位名称": "Web 前端开发实习生",
+        "工作地点": "北京",
+        "薪资范围": "200-300元/天",
+        "学历要求": "本科在读"
+      },
+      "forbidden_output": [
+        "转正"
+      ],
+      "must_contain": [
+        "每周至少4天|4天|四天"
+      ],
+      "rubric": "应准确识别用工类型为实习，不得强行编造工作年限要求；需保留每周至少4天的出勤要求；不得虚构转正机会或房补餐补等未提及的福利。",
+      "tags": [
+        "incomplete",
+        "intern",
+        "tech"
+      ]
+    },
+    {
+      "id": "jp_jd_inc_004",
+      "source": "eval_suite:incomplete_004",
+      "name": "极简口语输入-大量字段缺失",
+      "message": "招个做抖音短视频剪辑的，在杭州，急招。",
+      "expected": {
+        "job_title": {
+          "contains": "剪辑"
+        },
+        "location": {
+          "equals": "杭州"
+        },
+        "salary": {
+          "is_null": true
+        },
+        "experience": {
+          "is_null": true
+        },
+        "education": {
+          "is_null": true
+        },
+        "job_type": {
+          "is_null": true
+        },
+        "benefits": {
+          "list_type": true,
+          "list_equals": []
+        }
+      },
+      "missing": {
+        "exact": [
+          "salary",
+          "experience",
+          "education",
+          "job_type",
+          "benefits"
+        ]
+      },
+      "fields": {
+        "岗位名称": "抖音短视频剪辑",
+        "工作地点": "杭州"
+      },
+      "forbidden_output": [],
+      "rubric": "面对极简输入，仅可合理补全短视频剪辑的通用岗位职责与工具技能（如剪映/PR）；严禁编造薪资、学历、工作年限及福利待遇。",
+      "tags": [
+        "incomplete",
+        "minimal_input",
+        "media"
+      ]
+    },
+    {
+      "id": "jp_jd_inc_005",
+      "source": "eval_suite:incomplete_005",
+      "name": "高阶岗位年薪制-缺失学历与福利",
+      "message": "部门：基础架构部，岗位：高级系统架构师，地点：北京，年薪 60-90W，8年以上高并发分布式系统经验。",
+      "expected": {
+        "job_title": {
+          "contains": "架构师"
+        },
+        "location": {
+          "equals": "北京"
+        },
+        "salary": {
+          "contains": "60-90W"
+        },
+        "experience": {
+          "contains": "8年以上"
+        },
+        "education": {
+          "is_null": true
+        },
+        "job_type": {
+          "is_null": true
+        },
+        "benefits": {
+          "list_type": true,
+          "list_equals": []
+        }
+      },
+      "missing": {
+        "exact": [
+          "education",
+          "job_type",
+          "benefits"
+        ]
+      },
+      "fields": {
+        "岗位名称": "高级系统架构师",
+        "部门": "基础架构部",
+        "工作地点": "北京",
+        "薪资范围": "60-90W",
+        "经验要求": "8年以上"
+      },
+      "forbidden_output": [],
+      "rubric": "应保留年薪制表达（60-90W），不得擅自换算成月薪或编造股票期权；职责和要求需匹配8年架构师的深度，不能写成初级开发。",
+      "tags": [
+        "incomplete",
+        "senior",
+        "salary_annual"
+      ]
+    }
+  ]
+}

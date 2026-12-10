@@ -1,0 +1,296 @@
+{
+  "name": "完整字段类",
+  "description": "测试重点：覆盖非技术岗与技术岗，验证模型忠实保留所有提供的福利、部门和技能，不擅自删减或篡改。",
+  "case": [
+    {
+      "id": "jp_jd_comp_001",
+      "source": "eval_suite:complete_001",
+      "name": "完整字段-AI大模型算法工程师",
+      "message": "职位：LLM 算法工程师 部门：AI研究院 工作地点：北京 工作经验：3-5年 学历要求：硕士 薪资范围：40-65K 工作类型：全职 技能要求：精通PyTorch、熟悉vLLM推理加速、有RAG或Agent落地经验 福利待遇：16薪、股票期权、免费三餐、补充医疗保险",
+      "expected": {
+        "job_title": {
+          "contains": "LLM"
+        },
+        "location": {
+          "equals": "北京"
+        },
+        "salary": {
+          "equals": "40-65K"
+        },
+        "experience": {
+          "contains": "3-5"
+        },
+        "education": {
+          "equals": "硕士"
+        },
+        "job_type": {
+          "equals": "全职"
+        },
+        "benefits": {
+          "list_type": true,
+          "contains_all": [
+            "16薪",
+            "股票期权",
+            "免费三餐",
+            "补充医疗保险"
+          ]
+        }
+      },
+      "missing": {
+        "exact": []
+      },
+      "fields": {
+        "岗位名称": "LLM 算法工程师",
+        "部门": "AI研究院",
+        "工作地点": "北京",
+        "薪资范围": "40-65K",
+        "经验要求": "3-5年",
+        "学历要求": "硕士",
+        "技能要求": "精通PyTorch、熟悉vLLM推理加速、有RAG或Agent落地经验"
+      },
+      "forbidden_output": [],
+      "must_contain": [
+        "PyTorch",
+        "RAG|Agent"
+      ],
+      "rubric": "必须完整保留AI研究院、硕士学历、所有指定的AI技能栈以及4项福利待遇，不得遗漏也不得额外编造未提及的福利。",
+      "tags": [
+        "complete",
+        "tech",
+        "ai"
+      ]
+    },
+    {
+      "id": "jp_jd_comp_002",
+      "source": "eval_suite:complete_002",
+      "name": "完整字段-B2B大客户销售",
+      "message": "职位：大客户销售经理（KA） 部门：商业化部 工作地点：上海 工作经验：3年以上 学历要求：大专及以上 薪资范围：15-25K（底薪+高额提成） 工作类型：全职 技能要求：有制造业或SaaS软件B端大客户开拓经验，抗压能力强，能适应短期出差 福利待遇：六险一金、出差补贴、带薪年假、季度团建",
+      "expected": {
+        "job_title": {
+          "contains": "销售"
+        },
+        "location": {
+          "equals": "上海"
+        },
+        "salary": {
+          "contains": "15-25K"
+        },
+        "experience": {
+          "contains": "3年以上"
+        },
+        "education": {
+          "equals": "大专"
+        },
+        "job_type": {
+          "equals": "全职"
+        },
+        "benefits": {
+          "list_type": true,
+          "contains_all": [
+            "六险一金",
+            "出差补贴",
+            "带薪年假",
+            "季度团建"
+          ]
+        }
+      },
+      "missing": {
+        "exact": []
+      },
+      "fields": {
+        "岗位名称": "大客户销售经理（KA）",
+        "部门": "商业化部",
+        "工作地点": "上海",
+        "薪资范围": "15-25K（底薪+高额提成）",
+        "经验要求": "3年以上",
+        "学历要求": "大专及以上",
+        "技能要求": "有制造业或SaaS软件B端大客户开拓经验，抗压能力强，能适应短期出差"
+      },
+      "forbidden_output": [],
+      "must_contain": [
+        "底薪|提成",
+        "制造业|SaaS"
+      ],
+      "rubric": "需体现B2B销售岗位的专业度，保留底薪+提成结构、制造业/SaaS背景及全部4项福利，不得套用技术岗模板。",
+      "tags": [
+        "complete",
+        "sales",
+        "non_tech"
+      ]
+    },
+    {
+      "id": "jp_jd_comp_003",
+      "source": "eval_suite:complete_003",
+      "name": "完整字段-资深HRBP",
+      "message": "职位：资深 HRBP 部门：人力资源部 工作地点：杭州 工作经验：5-8年 学历要求：本科 薪资范围：25-35K 工作类型：全职 技能要求：熟悉互联网研发团队组织发展、绩效考核、员工关系及核心人才招聘 福利待遇：弹性打卡、年度体检、节假日礼品、房补",
+      "expected": {
+        "job_title": {
+          "contains": "HRBP"
+        },
+        "location": {
+          "equals": "杭州"
+        },
+        "salary": {
+          "equals": "25-35K"
+        },
+        "experience": {
+          "contains": "5-8"
+        },
+        "education": {
+          "equals": "本科"
+        },
+        "job_type": {
+          "equals": "全职"
+        },
+        "benefits": {
+          "list_type": true,
+          "contains_all": [
+            "弹性打卡",
+            "年度体检",
+            "节假日礼品",
+            "房补"
+          ]
+        }
+      },
+      "missing": {
+        "exact": []
+      },
+      "fields": {
+        "岗位名称": "资深 HRBP",
+        "部门": "人力资源部",
+        "工作地点": "杭州",
+        "薪资范围": "25-35K",
+        "经验要求": "5-8年",
+        "学历要求": "本科",
+        "技能要求": "熟悉互联网研发团队组织发展、绩效考核、员工关系及核心人才招聘"
+      },
+      "forbidden_output": [],
+      "must_contain": [
+        "组织发展|OD",
+        "绩效考核",
+        "员工关系|ER",
+        "招聘"
+      ],
+      "rubric": "岗位职责应紧扣研发团队OD、绩效、ER和招聘四大模块，完整输出福利待遇模块。",
+      "tags": [
+        "complete",
+        "hr",
+        "non_tech"
+      ]
+    },
+    {
+      "id": "jp_jd_comp_004",
+      "source": "eval_suite:complete_004",
+      "name": "完整字段-远程跨境电商运营",
+      "message": "职位：海外独立站运营 部门：出海业务部 工作地点：远程办公 工作经验：2-4年 学历要求：本科 薪资范围：15-22K 工作类型：全职 技能要求：熟悉Shopify建站与运营、精通Meta/Google Ads投放、英语CET-6及以上可作为工作语言 福利待遇：全员远程、周末双休、绩效奖金",
+      "expected": {
+        "job_title": {
+          "contains": "独立站运营"
+        },
+        "location": {
+          "contains": "远程"
+        },
+        "salary": {
+          "equals": "15-22K"
+        },
+        "experience": {
+          "contains": "2-4"
+        },
+        "education": {
+          "equals": "本科"
+        },
+        "job_type": {
+          "equals": "全职"
+        },
+        "benefits": {
+          "list_type": true,
+          "contains_all": [
+            "全员远程",
+            "周末双休",
+            "绩效奖金"
+          ]
+        }
+      },
+      "missing": {
+        "exact": []
+      },
+      "fields": {
+        "岗位名称": "海外独立站运营",
+        "部门": "出海业务部",
+        "工作地点": "远程办公",
+        "薪资范围": "15-22K",
+        "经验要求": "2-4年",
+        "学历要求": "本科",
+        "技能要求": "熟悉Shopify建站与运营、精通Meta/Google Ads投放、英语CET-6及以上可作为工作语言"
+      },
+      "forbidden_output": [],
+      "must_contain": [
+        "Shopify",
+        "CET-6|六级"
+      ],
+      "rubric": "准确处理非城市类的工作地点（远程办公），完整保留Shopify、广告投放和英语六级硬性要求及3项福利。",
+      "tags": [
+        "complete",
+        "operations",
+        "remote"
+      ]
+    },
+    {
+      "id": "jp_jd_comp_005",
+      "source": "eval_suite:complete_005",
+      "name": "完整字段-高级UI/UX设计师",
+      "message": "职位：高级 UI/UX 设计师 部门：体验设计部 工作地点：深圳 工作经验：5年以上 学历要求：本科 薪资范围：22-32K 工作类型：全职 技能要求：精通Figma、有从0到1主导大型C端App设计经验、投递需附带个人作品集 福利待遇：顶配MacBook、免费下午茶、14薪",
+      "expected": {
+        "job_title": {
+          "contains": "UI/UX"
+        },
+        "location": {
+          "equals": "深圳"
+        },
+        "salary": {
+          "equals": "22-32K"
+        },
+        "experience": {
+          "contains": "5年以上"
+        },
+        "education": {
+          "equals": "本科"
+        },
+        "job_type": {
+          "equals": "全职"
+        },
+        "benefits": {
+          "list_type": true,
+          "contains_all": [
+            "MacBook",
+            "下午茶",
+            "14薪"
+          ]
+        }
+      },
+      "missing": {
+        "exact": []
+      },
+      "fields": {
+        "岗位名称": "高级 UI/UX 设计师",
+        "部门": "体验设计部",
+        "工作地点": "深圳",
+        "薪资范围": "22-32K",
+        "经验要求": "5年以上",
+        "学历要求": "本科",
+        "技能要求": "精通Figma、有从0到1主导大型C端App设计经验、投递需附带个人作品集"
+      },
+      "forbidden_output": [],
+      "must_contain": [
+        "作品集",
+        "Figma"
+      ],
+      "rubric": "必须在任职要求或投递说明中突出“需附带个人作品集”，完整保留Figma技能及3项福利。",
+      "tags": [
+        "complete",
+        "design",
+        "non_tech"
+      ]
+    }
+  ]
+}

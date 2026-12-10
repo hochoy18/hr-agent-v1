@@ -1,0 +1,54 @@
+{
+  "_meta": {
+    "suite": "jd_generate_query",
+    "label": "smoke",
+    "timestamp_utc": "2026-12-07T07:56:32+00:00",
+    "prompt_pins_env": "",
+    "resolved_pins": null,
+    "judge_enabled": null,
+    "new_source": [
+      "code_constant"
+    ],
+    "new_pin": [
+      "app.prompts.dify_queries"
+    ],
+    "cases": {
+      "files": {
+        "case1_xxx.json": "aeef9df93a8aa054",
+        "case2_dirty.json": "c15ab57b27cf7936",
+        "case3_full.json": "b5357bc5f3972cdc",
+        "case4.json": "55c87f4ed4764bfd"
+      },
+      "combined_sha256": "4dbde0a50814e9fd"
+    },
+    "git_sha": "b9799ef",
+    "env": {
+      "EVAL_RUN_LIVE_JD_GENERATE": "1",
+      "JD_GENERATE_NEW_FROM_REGISTRY": null,
+      "EVAL_DISABLE_JUDGE": null,
+      "EVAL_JUDGE_MODEL": null
+    },
+    "mlflow_error": "MlflowException: Cannot set a deleted experiment 'hr-ai-deepeval' as the active experiment. You can restore the experiment, or permanently delete the experiment to create a new one."
+  },
+  "summary": {
+    "executed": 0,
+    "case_pass_rate": null,
+    "compliance_pass_rate": null,
+    "format_pass_rate": null,
+    "avg_alignment": null,
+    "arena_new_win_rate": null,
+    "fidelity_pass_rate": null,
+    "avg_rubric": null,
+    "avg_compliance_judge": null,
+    "avg_new_rule_score": null,
+    "avg_old_rule_score": null,
+    "old_format_pass_rate": null,
+    "old_compliance_pass_rate": null,
+    "arena_new_wins": 0,
+    "arena_old_wins": 0,
+    "arena_ties": 0,
+    "arena_ran": 0,
+    "skipped_infra": 1
+  },
+  "cases": []
+}

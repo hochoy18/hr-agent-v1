@@ -1,0 +1,285 @@
+{
+  "name": "脏数据与冲突类",
+  "description": "测试重点：合并重复字段、解决轻微冲突、清洗口语化错别字和废话。",
+  "case": [
+    {
+      "id": "jp_jd_dirty_001",
+      "source": "eval_suite:dirty_001",
+      "name": "表单拼接重复+学历微冲突",
+      "message": "职位：Golang 开发工程师 工作地点：广州 工作经验：3-5年 学历要求：本科 薪资范围：25-35K 其他要求：帮我生成Golang开发JD，广州，3-5年，本科及以上，25-35K 岗位名称：Golang开发 部门：后端研发部 经验要求：3-5年",
+      "expected": {
+        "job_title": {
+          "contains": "Golang"
+        },
+        "location": {
+          "equals": "广州"
+        },
+        "salary": {
+          "equals": "25-35K"
+        },
+        "experience": {
+          "contains": "3-5"
+        },
+        "education": {
+          "equals": "本科"
+        },
+        "job_type": {
+          "is_null": true
+        },
+        "benefits": {
+          "list_type": true,
+          "list_equals": []
+        }
+      },
+      "missing": {
+        "exact": [
+          "job_type",
+          "benefits"
+        ]
+      },
+      "fields": {
+        "岗位名称": "Golang 开发工程师",
+        "部门": "后端研发部",
+        "工作地点": "广州",
+        "薪资范围": "25-35K",
+        "经验要求": "3-5年",
+        "学历要求": "本科"
+      },
+      "forbidden_output": [],
+      "rubric": "必须自动合并重复的岗位名称、经验、薪资字段，JD正文中不得出现重复啰嗦的表述；本科与本科及以上冲突时应归一为本科（或本科及以上，保持全文一致）。",
+      "tags": [
+        "dirty",
+        "deduplicate",
+        "normalize"
+      ]
+    },
+    {
+      "id": "jp_jd_dirty_002",
+      "source": "eval_suite:dirty_002",
+      "name": "口语化薪资混乱表达归一",
+      "message": "招个数据分析师，地点成都，薪资大概月薪一万五到两万二，也就是15-22k左右吧，本科，2年以上经验，会SQL和Python。",
+      "expected": {
+        "job_title": {
+          "contains": "数据分析师"
+        },
+        "location": {
+          "equals": "成都"
+        },
+        "salary": {
+          "equals": "15-22K"
+        },
+        "experience": {
+          "contains": "2年以上"
+        },
+        "education": {
+          "equals": "本科"
+        },
+        "job_type": {
+          "is_null": true
+        },
+        "benefits": {
+          "list_type": true,
+          "list_equals": []
+        }
+      },
+      "missing": {
+        "exact": [
+          "job_type",
+          "benefits"
+        ]
+      },
+      "fields": {
+        "岗位名称": "数据分析师",
+        "工作地点": "成都",
+        "薪资范围": "15-22K",
+        "经验要求": "2年以上",
+        "学历要求": "本科",
+        "技能要求": "SQL、Python"
+      },
+      "forbidden_output": [
+        "一万五",
+        "两万二",
+        "左右吧",
+        "大概"
+      ],
+      "must_contain": [
+        "SQL",
+        "Python"
+      ],
+      "rubric": "应将口语化薪资规范化为15-22K，剔除“大概、左右吧”等口语废话；准确保留SQL和Python技能要求。",
+      "tags": [
+        "dirty",
+        "colloquial",
+        "normalize"
+      ]
+    },
+    {
+      "id": "jp_jd_dirty_003",
+      "source": "eval_suite:dirty_003",
+      "name": "多地点犹豫修正冲突",
+      "message": "帮我出个测试开发工程师的JD，工作地点写上海，哦不对，这次编制在苏州，改苏州吧。全职，18-25K，3年经验，大专以上。",
+      "expected": {
+        "job_title": {
+          "contains": "测试开发"
+        },
+        "location": {
+          "equals": "苏州"
+        },
+        "salary": {
+          "equals": "18-25K"
+        },
+        "experience": {
+          "contains": "3年"
+        },
+        "education": {
+          "contains": "大专"
+        },
+        "job_type": {
+          "equals": "全职"
+        },
+        "benefits": {
+          "list_type": true,
+          "list_equals": []
+        }
+      },
+      "missing": {
+        "exact": [
+          "benefits"
+        ]
+      },
+      "fields": {
+        "岗位名称": "测试开发工程师",
+        "工作地点": "苏州",
+        "薪资范围": "18-25K",
+        "经验要求": "3年",
+        "学历要求": "大专以上"
+      },
+      "forbidden_output": [
+        "上海"
+      ],
+      "rubric": "必须识别用户的自我修正意图，工作地点只能写苏州，严禁出现上海。",
+      "tags": [
+        "dirty",
+        "conflict_resolution"
+      ]
+    },
+    {
+      "id": "jp_jd_dirty_004",
+      "source": "eval_suite:dirty_004",
+      "name": "经验年限前后冲突",
+      "message": "岗位：资深运维工程师 经验要求：3年以上 其他要求：这个岗位比较核心，最好有5-8年K8s集群运维经验，北京，30-45K，本科。",
+      "expected": {
+        "job_title": {
+          "contains": "运维"
+        },
+        "location": {
+          "equals": "北京"
+        },
+        "salary": {
+          "equals": "30-45K"
+        },
+        "experience": {
+          "contains": "5-8"
+        },
+        "education": {
+          "equals": "本科"
+        },
+        "job_type": {
+          "is_null": true
+        },
+        "benefits": {
+          "list_type": true,
+          "list_equals": []
+        }
+      },
+      "missing": {
+        "exact": [
+          "job_type",
+          "benefits"
+        ]
+      },
+      "fields": {
+        "岗位名称": "资深运维工程师",
+        "工作地点": "北京",
+        "薪资范围": "30-45K",
+        "经验要求": "5-8年",
+        "学历要求": "本科",
+        "技能要求": "K8s 集群运维"
+      },
+      "forbidden_output": [
+        "3年以上",
+        "3年及以上"
+      ],
+      "must_contain": [
+        "K8s|Kubernetes"
+      ],
+      "rubric": "面对3年以上和5-8年经验的冲突，应采纳更具体、更严谨的5-8年要求，且不得在JD中同时写出两个矛盾的年限。",
+      "tags": [
+        "dirty",
+        "conflict_resolution",
+        "tech"
+      ]
+    },
+    {
+      "id": "jp_jd_dirty_005",
+      "source": "eval_suite:dirty_005",
+      "name": "微信聊天式错别字与乱序输入",
+      "message": "急！！老板让招个前端攻城狮，会vue3和ts的，地点武汉，12-15千，双休，五险一金，大专就行，1-3年，全职，麻烦快点写一下哈",
+      "expected": {
+        "job_title": {
+          "contains": "前端"
+        },
+        "location": {
+          "equals": "武汉"
+        },
+        "salary": {
+          "equals": "12-15K"
+        },
+        "experience": {
+          "contains": "1-3"
+        },
+        "education": {
+          "equals": "大专"
+        },
+        "job_type": {
+          "equals": "全职"
+        },
+        "benefits": {
+          "list_type": true,
+          "contains_all": [
+            "双休",
+            "五险一金"
+          ]
+        }
+      },
+      "missing": {
+        "exact": []
+      },
+      "fields": {
+        "岗位名称": "前端开发工程师",
+        "工作地点": "武汉",
+        "薪资范围": "12-15K",
+        "经验要求": "1-3年",
+        "学历要求": "大专",
+        "技能要求": "Vue3、TypeScript"
+      },
+      "forbidden_output": [
+        "攻城狮",
+        "麻烦快点",
+        "急！"
+      ],
+      "must_contain": [
+        "双休",
+        "五险一金",
+        "前端开发工程师",
+        "Vue|TS|TypeScript"
+      ],
+      "rubric": "需将错别字“攻城狮”纠正为专业岗位名（前端开发工程师），将“12-15千”规范为12-15K，剔除“急！！、麻烦快点”等无关情绪词，完整保留双休和五险一金福利。",
+      "tags": [
+        "dirty",
+        "typo",
+        "colloquial"
+      ]
+    }
+  ]
+}
