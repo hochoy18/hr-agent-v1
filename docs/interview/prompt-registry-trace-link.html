@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>面试卡片 · Prompt 管理三级解析 + prompt↔trace 原生链接:TOP5 考点</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #fff; --text: #1e2433; --muted: #5a6478;
+    --border: #e5e8f0; --accent: #5b5bd6; --ok: #1a7f37; --warn: #d1242f;
+    --code-bg: #0f1420; --code-text: #dbe4ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.7;
+  }
+  /* ---------- 布局:左侧目录 + 右侧正文 ---------- */
+  .layout { display: flex; align-items: flex-start; max-width: 1560px; margin: 0 auto; min-height: 100vh; }
+  #toc {
+    position: sticky; top: 0; flex: none; width: var(--tocw, 240px);
+    max-height: 100vh; overflow: auto;
+    padding: 26px 12px 26px 22px;
+    background: #fbfcfe; border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+  }
+  #toc .toc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  #toc .toc-title { font-size: 12.5px; font-weight: 700; letter-spacing: 3px; color: var(--muted); white-space: nowrap; }
+  #toc-toggle {
+    border: 1px solid var(--border); background: #fff; border-radius: 6px;
+    width: 26px; height: 26px; cursor: pointer; font-size: 14px; line-height: 1; color: var(--muted);
+    flex: none;
+  }
+  #toc-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  #toc nav a {
+    display: block; padding: 5px 9px; margin: 1px 0; border-radius: 7px;
+    font-size: 13px; color: var(--text); text-decoration: none; line-height: 1.45;
+  }
+  #toc nav a.sub { padding-left: 24px; font-size: 12.5px; color: var(--muted); }
+  #toc nav a:hover { background: #eceef8; }
+  #toc nav a.active { background: #e4e4f8; color: var(--accent); font-weight: 600; }
+  #toc.collapsed { width: 46px; padding: 26px 8px; align-items: center; }
+  #toc.collapsed nav, #toc.collapsed .toc-title { display: none; }
+  #toc.collapsed + .resizer { display: none; }
+  .resizer { width: 6px; flex: none; align-self: stretch; cursor: col-resize; }
+  .resizer:hover, body.resizing .resizer { background: rgba(91, 91, 214, .35); }
+  body.resizing { user-select: none; cursor: col-resize; }
+  main { flex: 1; min-width: 0; padding: 32px 56px 80px; }
+  /* ---------- 正文基础 ---------- */
+  h1 { font-size: 26px; margin-bottom: 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+  p, li { font-size: 14.5px; }
+  ul { padding-left: 22px; margin: 8px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px;
+          background: var(--card); border-radius: 10px; overflow: hidden; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #eef0fa; font-weight: 600; }
+  code { background: #eceef6; border-radius: 4px; padding: 1px 6px;
+         font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--code-bg); color: var(--code-text); border-radius: 10px;
+        padding: 14px 16px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; margin: 10px 0; }
+  pre code { background: none; color: inherit; padding: 0; }
+  .cmt { color: #7f8db8; }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 600; }
+  .pill.ok { background: #dafbe1; color: var(--ok); }
+  .pill.no { background: #ffebe9; color: var(--warn); }
+  .pill.mid { background: #fff8c5; color: #9a6700; }
+  .pill.acc { background: #e4e4f8; color: var(--accent); }
+  .qa { border-left: 3px solid var(--accent); background: #f2f2fb; border-radius: 0 10px 10px 0;
+        padding: 10px 16px; margin: 10px 0; font-size: 14px; }
+  .qa b { color: var(--accent); }
+  mark { background: #ffe9a8; color: inherit; padding: 0 3px; border-radius: 3px; font-weight: 600; }
+  /* ---------- 模块卡片 ---------- */
+  section.m { scroll-margin-top: 20px; margin: 26px 0; }
+  .mcard { background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+           padding: 20px 24px 18px; box-shadow: 0 1px 3px rgba(30,36,51,.04); }
+  .mhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .mnum { font-size: 12px; font-weight: 800; color: #fff; background: var(--accent);
+          border-radius: 8px; padding: 2px 10px; letter-spacing: 1px; }
+  .mtitle { font-size: 18.5px; font-weight: 700; }
+  .mtag { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
+  .mtag.core { background: #ffebe9; color: var(--warn); }      /* TOP 主线 */
+  .mtag.arch { background: #e4e4f8; color: var(--accent); }    /* 架构主线 */
+  .mtag.qa   { background: #fff8c5; color: #9a6700; }          /* 质量工程 */
+  .mtag.sup  { background: #eef0f6; color: var(--muted); }     /* 细节储备 */
+  .mhook { border-left: 4px solid var(--accent); background: #f7f7fd; border-radius: 0 10px 10px 0;
+           padding: 10px 14px; margin: 10px 0 12px; font-size: 14.5px; }
+  .mhook b { color: var(--accent); }
+  .klist { padding-left: 20px; margin: 6px 0; }
+  .klist li { margin: 5px 0; }
+  .klist li::marker { color: var(--accent); font-weight: 700; }
+  .arow { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 2px; }
+  .anchor { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px;
+            background: #eef0f6; color: #45506b; border: 1px solid var(--border);
+            border-radius: 6px; padding: 1px 8px; }
+  .fq { margin-top: 12px; }
+  .fq .tag { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: 1px; }
+  /* ---------- 打印与窄屏 ---------- */
+  @media (max-width: 900px) {
+    .layout { display: block; }
+    #toc { position: static; width: auto !important; max-height: none; border-right: none; border-bottom: 1px solid var(--border); }
+    #toc.collapsed { width: auto; }
+    #toc.collapsed nav { display: block; }
+    #toc-toggle, .resizer { display: none; }
+    main { padding: 24px 20px 60px; }
+  }
+  @media print { #toc, .resizer { display: none; } main { padding: 0; } .mcard { box-shadow: none; } }
+</style>
+</head>
+<body>
+
+<div class="layout" id="layout">
+
+  <!-- ==================== 左侧目录 ==================== -->
+  <aside id="toc">
+    <div class="toc-head">
+      <span class="toc-title">目录</span>
+      <button id="toc-toggle" title="收起 / 展开目录">«</button>
+    </div>
+    <nav>
+      <a href="#t0">0 · 速览:TOP5 与用法</a>
+      <a href="#t1">1 · 全链路总览(开场题)</a>
+      <a href="#t2">2 · 三级解析与可用性</a>
+      <a href="#t3">3 · 发布纪律:幂等+指针晋升</a>
+      <a href="#t4">4 · prompt↔trace 原生链接</a>
+      <a href="#t5">5 · 踩坑实战:400 与假绿</a>
+      <a href="#t6">6 · 追问弹药库</a>
+      <a href="#t7">7 · 数字与金句速记</a>
+    </nav>
+  </aside>
+  <div class="resizer" id="toc-resizer" title="拖拽调整目录宽度"></div>
+
+  <!-- ==================== 正文 ==================== -->
+  <main>
+
+<h1>Prompt 管理 &amp; 三级解析 + prompt↔trace 链接:TOP5 面试考点</h1>
+<div class="sub">
+  代码位置:<code>backend/app/prompts/{platform,loader,sync,catalog}.py</code> ·
+  <code>scripts/sync_prompts.py</code> · <code>app/core/observability.py</code>(链接部分) ·
+  依据:ADR 0001(Git 事实源)/ 0002(三级解析)/ 0004(Langfuse 选型),Issue #19 ·
+  姊妹篇:<a href="langfuse-interview-cards.html">可观测层十模块</a> ·
+  <a href="observability-facade.html">门面深钻</a>
+</div>
+
+<div class="mcard" style="border-left:4px solid var(--accent)">
+  <p><b>本页定位</b>:Issue #19(registry 换轨 + 原生链接)的面试备战卡。<mark>1–5 为 TOP5 必考主线</mark>,
+  每卡给「一句话讲法 + 核心要点 + 追问预案 + 代码锚点」;6 是追问触发的散点弹药;7 是临场速记。
+  叙事口径:讲设计思想,不背 API。</p>
+</div>
+
+<!-- ================ 0 速览 ================ -->
+<section class="m" id="t0">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">0</span><span class="mtitle">速览:面试场景 → 主推卡片</span>
+    </div>
+    <table>
+      <tr><th>面试场景</th><th>主推卡</th><th>为什么</th></tr>
+      <tr><td>任何 LLM 应用岗开场</td><td>1</td><td>30 秒讲清体系,并把追问引到 2/3/4</td></tr>
+      <tr><td>可靠性 / 高可用追问</td><td>2</td><td>"平台挂了业务怎样"是后端面试官的条件反射题</td></tr>
+      <tr><td>工程化 / DevOps 视角</td><td>3</td><td>版本化发布 + 回滚,LLM 岗和"调 API 岗"的分水岭</td></tr>
+      <tr><td>AI Infra / 可观测专岗</td><td>4</td><td>接力轨设计可撑满 5 分钟,全场技术含量巅峰</td></tr>
+      <tr><td>"踩过什么坑"收尾题</td><td>5</td><td>真实 live 事故 + 测试方法论升华,区分度最高</td></tr>
+    </table>
+    <p class="sub" style="margin-top:8px">取舍逻辑:<b>宁要追问链长的,不要知识点碎的</b>。tag/label 区别、双层缓存、payload 归一这类"被追问才掏"的,收进卡 6。</p>
+  </div>
+</section>
+
+<!-- ================ 1 全链路 ================ -->
+<section class="m" id="t1">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">1</span><span class="mtitle">Prompt 管理端到端(开场题)</span>
+      <span class="mtag core">TOP · 必考 ★★</span>
+    </div>
+    <div class="mhook">讲法:"我们把 prompt 当代码管——<b>Git 是唯一事实源,平台是分发面</b>。
+    整条链:prompt 写在代码 catalog 里(CR/版本控制/回滚全走 git)→ 单向 sync 进 Langfuse registry →
+    运行时三级解析 → 上线靠 label 指针、人工背书。"<br>
+    <b>主动留钩子</b>:"里面两个纪律最有意思——<mark>同步不晋升、晋升不同步</mark>,和 prompt 到 trace 的原生链接"——把面试官引向卡 3、4。</div>
+    <pre><code>git catalog(35 条,PROMPTS 常量)──run_sync──▶ Langfuse registry(版本自增,内容不可变)
+        │  CR / 幂等判据=内容 SHA256                │ production label = 人工背书的指针
+        ▼                                          ▼
+   改文案→sync 出 v2(不上线)→ A/B 评估 → --promote(指针 v1→v2)→ 坏→--promote --version 1 秒级回滚</code></pre>
+    <ul class="klist">
+      <li><b>三个角色分清</b>:git=事实源;registry=运行时读取源;<mark>平台不是编辑入口</mark>(UI 手改会被漂移检测逮住)</li>
+      <li><b>发布序列</b>:<code>sync_prompts.py --dry-run → sync → (人工评估) → --promote → --check 全绿</code></li>
+      <li><b>为什么值得做</b>:35 条 × 6 业务域 + A/B 评估流水线 + 面试/简历这类要<mark>追责到版本</mark>的场景——按规模选方案,demo 项目不值得</li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:为什么不直接在 UI 上改 prompt?<br>
+      A:UI 改动没有 review、没有回滚半径、且<mark>代码里的兜底常量和平台内容会悄悄分叉</mark>。事实源进 git 后,漂移校验(<code>--check</code> 与一致性 pytest 同一把尺子)保证"两边不等"必须显性暴露。</div>
+    </div>
+    <div class="arow"><span class="anchor">app/prompts/sync.py</span><span class="anchor">scripts/sync_prompts.py</span><span class="anchor">ADR 0001/0004</span></div>
+  </div>
+</section>
+
+<!-- ================ 2 三级解析 ================ -->
+<section class="m" id="t2">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">2</span><span class="mtitle">三级解析与可用性(可靠性追问)</span>
+      <span class="mtag core">TOP · 必考 ★★★</span>
+    </div>
+    <div class="mhook">开场问法:<b>"LLM 平台挂了,你的业务会怎样?"</b> / "为什么不直接热更新?"
+    答:"<b>registry 挂了业务无感</b>——三级解析:registry → 进程内 TTL 缓存 → 代码内兜底常量。"</div>
+    <table>
+      <tr><th>级</th><th>本体</th><th>关键设计</th></tr>
+      <tr><td>① registry</td><td>Langfuse <code>get_prompt</code>(唯一出网络的级)</td><td><mark><code>cache_ttl_seconds=0</code> 边界钉死</mark>,旁路 SDK 内建缓存——防两层 60s 叠加,时效可推理</td></tr>
+      <tr><td>② cache</td><td>模块级 dict + 锁,(name, alias)→(过期时刻, 结果),TTL 60s</td><td>miss 是正常流转(每 60s 一次);命中不打网络,registry 抖动无感</td></tr>
+      <tr><td>③ fallback</td><td>catalog 常量(import 即常驻<b>内存</b>,非运行时读盘)</td><td>任何①异常 → WARNING + 回退,<mark>业务照常完成不抛错</mark>;version=None</td></tr>
+    </table>
+    <ul class="klist">
+      <li><b>执行顺序 vs 权威顺序</b>:代码里先查②再打①,但"权威"是 registry——缓存内容本就是上次①的命中,60s 后即过期重取。金句:<mark>"层数和 TTL 是 ADR 钉死的,改 prompt 最迟 60s 全量生效"</mark></li>
+      <li><b>注入不是第四级</b>:<code>PROMPT=name@2</code> 只改①的寻址(纯数字=version,其余=label),命中仍标 registry/cache,失败仍回③——A/B 评估语法与换轨前一字不变</li>
+      <li><b>纪律的镜像对</b>:运行时面向用户,<mark>降级保业务</mark>;发布面(sync/check)失败必须炸——"体检失联装作一致"最可怕。同一系统两种纪律,方向不同</li>
+      <li><b>白名单</b>:<code>LANGFUSE_PROMPTS_ENABLED + GROUPS</code> 按分组灰度放量,新分组未放行直接走③</li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:TTL 60s 怎么定的?<br>
+      A:可用性×时效的折中 + 常量可配;重点是它构成<b>可推理的 SLA 语义</b>(最坏 60s 收敛),而不是数字本身。</div>
+      <div class="qa">Q:钉了一个不存在的版本会怎样?<br>
+      A:①404 → 走③且带 WARNING;评估侧(<code>preflight_prompt_pins</code>)会把"失联/pin 未命中"判红——<mark>"冒充某个版本的成绩比不跑更有害"</mark>。</div>
+    </div>
+    <div class="arow"><span class="anchor">loader.py:208 load_prompt</span><span class="anchor">loader.py:146 _cache</span><span class="anchor">platform.py get_prompt_raw</span><span class="anchor">ADR 0002</span></div>
+  </div>
+</section>
+
+<!-- ================ 3 发布纪律 ================ -->
+<section class="m" id="t3">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">3</span><span class="mtitle">幂等同步 + label 指针晋升(发布纪律)</span>
+      <span class="mtag core">TOP · 必考 ★★★</span>
+    </div>
+    <div class="mhook">开场问法:<b>"改了一版 prompt,怎么决定让它上线?出问题怎么回滚?"</b>
+    答:"sync 只产<b>候选版本</b>;production label 是人工背书的<b>指针</b>;回滚=指针移回旧版,零内容写、秒级。"</div>
+    <ul class="klist">
+      <li><b>幂等判据</b>:registry 最新版内容 == 事实源 → skip,<mark>连一次写请求都不发</mark>;
+        hash 用 <b>canonical JSON</b>(键排序、无空白)SHA256——键序/等价结构不算假漂移;只比模板内容,commit message 变了文案没变也不出新版本</li>
+      <li><b>为什么不用版本号/时间戳判等</b>:平台自增号不可控、时间戳必假漂移——<mark>内容 hash 是唯一稳定的"相等"定义</mark></li>
+      <li><b>sync / promote 互斥单向</b>:sync 不碰 production;promote 不读模板内容(对 git 侧只读 catalog 圈名字)。语义:<b>版本=事实(latest 自动),production=决定(人工)</b></li>
+      <li><b>指针机制</b>:label 跨版本唯一 → 挂 v2 自动从 v1 摘走;写入是<mark>全量替换</mark>,所以先读回、滤保留字、并集再写(<code>new_labels = 现有 ∪ {production}</code>)——绝不顺手删 <code>synced-from-git</code>;已在目标版则 no-op 不发写;<code>--version N</code> 大小方向不限(回滚/跳级),N 不存在 404 显性炸</li>
+      <li><b>账本可审计</b>:dry-run 打印 <code>[~|=] name vN @label before → after</code>;<mark>promote 对 label 集合是幂等的纯增量</mark></li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:并发两个人同时 sync 同一条?<br>
+      A:平台无 CAS,可能双版本——<b>主动说出这个边界</b>:后果可控(多一个 latest,production 不受影响,promote 归一);单人流程不踩,不值得为此加分布式锁。</div>
+      <div class="qa">Q:标签这么多种,系统怎么不混?<br>
+      A:三个载体各司其职:<mark>label=指针/称号(可寻址、跨版本唯一)</mark>;tag=prompt 级账本(UI 筛选、溯源指纹,<b>不能按版本区分</b>);commit_message+labels=逐版本溯源。详版见卡 6。</div>
+    </div>
+    <div class="arow"><span class="anchor">sync.py:172 template_sha256</span><span class="anchor">sync.py:103 check_drift</span><span class="anchor">sync.py:141 plan_sync</span><span class="anchor">sync.py:348 run_promote</span></div>
+  </div>
+</section>
+
+<!-- ================ 4 原生链接 ================ -->
+<section class="m" id="t4">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">4</span><span class="mtitle">prompt ↔ trace 原生链接(最深水区)</span>
+      <span class="mtag core">TOP · 技术巅峰 ★★★</span>
+    </div>
+    <div class="mhook">开场问法:<b>"一条坏回复,怎么定位是哪版 prompt 造成的?"</b>
+    先 30 秒讲平台能力(双向导航 + 按版本聚合指标),再<mark>主动进阶讲接力轨设计</mark>——这题是全场含金量峰值。</div>
+    <ul class="klist">
+      <li><b>双向导航(UI)</b>:trace 详情 → generation 头部 <code>"name – vN"</code> 徽章点进 prompt 版本;prompt 页 → <b>Linked Generations</b> 列出用它的 trace + <b>Metrics</b> 按版本聚合延迟/成本/评分(A/B 的版本证据就从这里读)</li>
+      <li><b>问题(设计核心)</b>:生产链里 <code>load_prompt</code> 在 <code>traced_generation</code> <b>之前</b>执行;SDK 的 <code>propagate_attributes</code> 只罩"进入时已在 generation 内"的场景,且<b>平台只对 generation 类 observation 建链</b> → 先解析后开 generation 时链接挂空</li>
+      <li><b>双轨解法</b>:
+        <ul>
+          <li><mark>接力轨(主)</mark>:解析命中 → 把 <code>{name, version}</code> 落 contextvar;<b>下一个</b> <code>traced_generation</code> 创建时 <b>consume-once</b> 取出,以 <code>start_as_current_observation(prompt=…)</code> 一等参数成链——<b>文档原话推荐姿势</b>("links the prompt only to the intended generation and is the recommended approach")</li>
+          <li>即时轨:已在 generation 内(如评估脚本)→ propagate 当场生效</li>
+          <li>兜底:SDK autolog 够不着接力的场景 → <b>metadata 三件套</b>(<code>prompt.name/version/source</code>)永远双轨写</li>
+        </ul>
+      </li>
+      <li><b>三态可见闭环</b>:registry/cache 态有原生链接;<mark>fallback 态"没链接"本身就是信号</mark>,靠三件套 <code>source=fallback</code> 区分——UI 上"Linked Generations 出现 = 走了 registry,没出现但带三件套 = 兜底跑的"</li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:consume-once 里有什么坑?<br>
+      A:被测试逼出来的真 bug:显式传 <code>prompt=</code> 时短路写法不消费接力位 → <b>残留污染下一个不相干请求的 generation</b>。修成无条件先 consume 再择优先级;回归测试 <code>test_explicit_prompt_beats_relay</code> 钉死。</div>
+      <div class="qa">Q:为什么不回溯修历史 trace?<br>
+      A:链接是创建时的事实记录,伪造等于篡改观测数据;上线前的 trace 用 metadata 缺失来解释即可。</div>
+      <div class="qa">Q:怎么验证链真挂上了,而不是"应该挂上了"?<br>
+      A:读回断言:observations API 加 <code>fields=…,prompt</code>,断言行的 <code>prompt_name/prompt_version</code> 命中解析结果,且 <code>type=generation</code>;端到端按<b>真实链形状</b>(解析先于 generation)专门设了一门(gate 4b)。</div>
+    </div>
+    <div class="arow"><span class="anchor">observability.py _PENDING_PROMPT_LINK</span><span class="anchor">observability.py link_prompt_to_trace</span><span class="anchor">observability.py traced_generation</span><span class="anchor">test_langfuse_p2_prompts.py 门2b/3b/4b</span></div>
+  </div>
+</section>
+
+<!-- ================ 5 踩坑 ================ -->
+<section class="m" id="t5">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">5</span><span class="mtitle">live 首炸:400 保留字与"测试假绿"</span>
+      <span class="mtag qa">TOP · 工程素养 ★★★</span>
+    </div>
+    <div class="mhook">问法:<b>"迁移里印象最深的坑?"</b> 答:"单测全绿,首次 live 晋升被平台 400 打回——
+    <mark>平台的读写语义不对称,我的测试替身没模拟出来,离线绿是假绿</mark>。"</div>
+    <pre><code>读  get_prompt(name, label="latest")  → 响应的 labels 里回显了 "latest"(伪 label,非存储数据)
+写  update_prompt(new_labels=[...含 latest...]) → 400:
+    "Label 'latest' is always assigned to the latest prompt version"   ← newLabels 拒收保留字</code></pre>
+    <ul class="klist">
+      <li><b>根因</b>:promote 的合并语义是"读回 labels → 并集 → 写回",隐含假设<b>读回 == 存储</b>;<code>latest</code> 的回显打破假设,脏值顺着 <code>current → after → new_labels</code> 撞上只收真实 label 的写接口</li>
+      <li><b>修复姿势</b>:一行——进并集前过滤保留字;<mark>在数据进入的边界处洗一次,而不是在每个消费点洗</mark>(写路径、no-op 判断、审计账本三处消费同一个已洗变量)</li>
+      <li><b>测试侧同修</b>:fake 增加"最新版读回回显 latest"模拟(库内真实数据不动,仅回显层)+ 回归用例断言"回显存在 / 写入不含 / 账本不含"——让这类不对称再犯时直接红</li>
+      <li><b>方法论升华(两句)</b>:①"平台的<b>读回视图 ≠ 存储数据</b>",集成语义必须以实测为准,不望文生义;②"<mark>live 验收脚本写进 AC,不是可选项</mark>——离线 fake 的可信度上限,就是它对平台行为的模拟深度"</li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:怎么保证 fake 不再"模拟不到位"?<br>
+      A:fake 的 docstring 就是 SDK 语义调研记录——<b>每条模拟注明文档原话或实测证据</b>(如 tags "applied to all versions"、无 ref 读取落 production 不是 latest);再配 live 门兜底,两层缺一不可。</div>
+      <div class="qa">Q:还有类似的平台坑吗?<br>
+      A:两个:①<code>get_prompt</code> 不带参数落 <b>production 而非最新版</b>——幂等比对必须显式 <code>label="latest"</code>,否则晋升过谁就跟谁比;②2025-04 起 production 属 protected label,API 写标可能要 key scope 授权(403 属权限非代码)——我们先到的是 400,403 列为 live 风险预案。</div>
+    </div>
+    <div class="arow"><span class="anchor">sync.py run_promote(latest 过滤)</span><span class="anchor">test_prompt_sync.py _echo_latest</span><span class="anchor">test_promote_strips_latest_echo_from_new_labels</span></div>
+  </div>
+</section>
+
+<!-- ================ 6 弹药库 ================ -->
+<section class="m" id="t6">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">6</span><span class="mtitle">追问弹药库(被问到才展开)</span>
+      <span class="mtag sup">细节储备 ★</span>
+    </div>
+    <table>
+      <tr><th>触发问题</th><th>要点(一句一个)</th></tr>
+      <tr><td>tag 和 label 区别?</td>
+        <td><mark>label=版本级、可寻址、跨版本唯一(能当指针);tag=prompt 级账本</mark>——SDK 原话 "applied to all versions",跨 sync 去重累积、回填全部既有版本。<b>拿 tag 区分版本是错的</b>;逐版本溯源=commit_message + labels。回归:<code>test_tags_accumulate_prompt_level_across_versions</code></td></tr>
+      <tr><td>SDK 自带缓存怎么处理?</td>
+        <td>registry 边界调用统一 <code>cache_ttl_seconds=0</code> 旁路 → 进程内 TTL 成为唯一缓存层,"最迟 60s 生效"可推理;测试断言平台边界必须收到 0</td></tr>
+      <tr><td>平台读回的形状和 git 不一样怎么办?</td>
+        <td>单点 <code>normalize_prompt_payload</code>:chat 条目白名单收敛为 {role,content}(剔 <code>"type":"message"</code> 噪声——否则 canonical hash <mark>假漂移</mark>、渲染可能 400);text 原样;<b>placeholder 等事实源表达不了的结构故意不归一</b>(让漂移门/回退守卫去判,不归一洗白);类型不符抛 TypeError,运行时→回退、发布侧→上抛</td></tr>
+      <tr><td>这套基础设施怎么测?</td>
+        <td>三层:纯函数给 dict 即测(drift/plan/tags)→ 平台边界 fake client(语义对齐 SDK,见卡 5)→ live 验收脚本(假传输不发真实 LLM,读回 API 断言)。金句:<b>"fake docstring 即调研记录"</b></td></tr>
+      <tr><td>名字/形状有约束吗?谁把关?</td>
+        <td>触网前形状闸门:禁 <code>|</code>、HTML 样式、首尾 <code>/</code>、平台保留名——<code>validate_prompt_name</code>;分组白名单控灰度</td></tr>
+      <tr><td>换平台的成本/为什么没绑死?</td>
+        <td>MLflow→Langfuse 整次迁移只动 prompts 域 4 个文件 + observability 门面(上一期 #18 已换 trace 面);教训反向:<b>MLflow 时代 linkedPrompts 是内部 API hack,换平台即债务</b>,Langfuse 给了一等公民 <code>prompt=</code></td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ================ 7 速记 ================ -->
+<section class="m" id="t7">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">7</span><span class="mtitle">数字与金句速记(临场小抄)</span>
+      <span class="mtag sup">速记</span>
+    </div>
+    <table>
+      <tr><th>三个数字</th><th>含义</th></tr>
+      <tr><td><b>60s</b></td><td>TTL 缓存时长 = "改 prompt 最迟 60s 全量生效"的 SLA 语义(SDK 缓存被 0 旁路,不留两层叠加)</td></tr>
+      <tr><td><b>SHA256</b></td><td>canonical JSON(键排序/无空白)内容 hash = 幂等唯一判据;一致性测试/ --check / plan_sync 同一把尺子</td></tr>
+      <tr><td><b>consume-once</b></td><td>接力位语义:contextvar 落一次、下一个 generation 取走即清;<b>无条件消费</b>(显式 prompt 在场也要清,防跨请求残留)</td></tr>
+    </table>
+    <table>
+      <tr><th>金句(按场景用)</th><th>用在哪</th></tr>
+      <tr><td>"同步不晋升、晋升不同步——版本是候选,production 是决定"</td><td>卡 1 / 卡 3</td></tr>
+      <tr><td>"registry 挂了业务无感;体检失联必须炸——运行时降级,发布面显性"</td><td>卡 2</td></tr>
+      <tr><td>"latest 是算出来的事实,production 是人挂上去的决定"</td><td>卡 3</td></tr>
+      <tr><td>"平台的读回视图 ≠ 存储数据,在边界处洗一次,处处干净"</td><td>卡 5</td></tr>
+      <tr><td>"live 门是 AC 的一部分,离线全绿只是必要条件"</td><td>卡 5 / 收尾</td></tr>
+      <tr><td>"fallback 态没有版本可链——'没链接'本身就是三态闭环的信号"</td><td>卡 4</td></tr>
+    </table>
+    <div class="fq"><span class="tag">备战顺序</span>
+      <div class="qa">卡 1 练到<b>脱口而出</b>(它控制全场走向)→ 卡 4 画得出接力轨时序图(enter/落账/create-consume)→ 其余卡 30 秒骨架 + 两层追问预案。</div>
+    </div>
+  </div>
+</section>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  var toc = document.getElementById("toc");
+  var toggle = document.getElementById("toc-toggle");
+  var resizer = document.getElementById("toc-resizer");
+  var layout = document.getElementById("layout");
+  if (toggle) toggle.addEventListener("click", function () {
+    toc.classList.toggle("collapsed");
+    toggle.textContent = toc.classList.contains("collapsed") ? "»" : "«";
+  });
+  if (resizer) {
+    var startX = 0, startW = 0;
+    resizer.addEventListener("mousedown", function (e) {
+      startX = e.clientX;
+      startW = toc.getBoundingClientRect().width;
+      document.body.classList.add("resizing");
+      function move(ev) {
+        var w = Math.min(520, Math.max(160, startW + ev.clientX - startX));
+        toc.style.setProperty("--tocw", w + "px");
+      }
+      function up() {
+        document.body.classList.remove("resizing");
+        document.removeEventListener("mousemove", move);
+        document.removeEventListener("mouseup", up);
+      }
+      document.addEventListener("mousemove", move);
+      document.addEventListener("mouseup", up);
+      e.preventDefault();
+    });
+  }
+  var links = Array.prototype.slice.call(document.querySelectorAll("#toc nav a"));
+  var secs = links.map(function (a) { return document.querySelector(a.getAttribute("href")); });
+  function onScroll() {
+    var best = 0, bestTop = -Infinity, top = window.scrollY + 90;
+    secs.forEach(function (s, i) {
+      if (!s) return;
+      var t = s.getBoundingClientRect().top + window.scrollY;
+      if (t <= top && t > bestTop) { bestTop = t; best = i; }
+    });
+    links.forEach(function (a, i) { a.classList.toggle("active", i === best); });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>
