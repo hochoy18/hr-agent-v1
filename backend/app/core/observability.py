@@ -197,6 +197,11 @@ def _root_recording_span() -> Optional[Any]:
         if entry is None:
             return None
         handler = entry[0]
+        # [SDK 5.3.0 私有耦合] 本函数与 _stamp_root_trace_attrs 读三处非公开契约:
+        # handler._runs、observation._otel_span、otel_span._attributes。全部只在
+        # 公开通道(marker span/propagate)够不着时兜底触私,任一路径失败都
+        # fail-open 回公开面(test_observability_langfuse 覆盖),不会炸业务;
+        # **升级 Langfuse SDK 必须复核这三处形状**。
         runs = getattr(handler, "_runs", None)
         if not runs:
             return None
@@ -228,6 +233,7 @@ def _stamp_root_trace_attrs(
         from langfuse._client.attributes import LangfuseOtelSpanAttributes
 
         if tags:
+            # _attributes = [私有耦合③],升级须复核(见 _root_recording_span 注记)
             raw = getattr(otel_span, "_attributes", {}).get(
                 LangfuseOtelSpanAttributes.TRACE_TAGS
             ) or []

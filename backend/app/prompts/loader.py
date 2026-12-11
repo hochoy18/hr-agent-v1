@@ -455,14 +455,8 @@ def message_text_safe(
 def system_prompt_text(name: str, variables: Optional[Mapping[str, Any]] = None) -> str:
     """调用点取"默认 system 文本"的一站式入口(T2 的 global.system 形状)。
 
-    registry 内容形状不符(被人在 UI 改坏、或升级后模板变成完整往返形状)时
-    回退兜底常量并 WARNING——绝不让渲染异常打到业务请求上。
+    实体即 `message_text_safe(role="system")`:渲染 codepath 单点实现,不复制
+    第二份(code review 消重)。registry 内容形状不符(被人在 UI 改坏、或升级后
+    模板变成完整往返形状)时回退兜底常量并 WARNING——绝不让渲染异常打到业务请求上。
     """
-    resolved = load_prompt(name)
-    variables = variables or {}
-
-    def _render(res: ResolvedPrompt, vars_: Mapping[str, Any]) -> str:
-        _check_slots(res.template, vars_)
-        return _single_message_text(res, vars_, role="system")
-
-    return _render_guarded(resolved, variables, _render)
+    return message_text_safe(load_prompt(name), variables, role="system")

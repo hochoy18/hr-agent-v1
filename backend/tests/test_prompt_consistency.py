@@ -78,5 +78,7 @@ class TestRegistryConsistencyLive:
         assert not offenders, (
             "Git 事实源与 Langfuse registry 已漂移:\n"
             + "\n".join("  - " + drift_reason(f) for f in offenders)
-            + "\n修复:backend/ 下 `python scripts/sync_prompts.py` 后复跑;判据与流程见 docs/runbook-mlflow.md"
+            + "\n修复:backend/ 下 `python scripts/sync_prompts.py` 后复跑;"
+            "判据与流程见 docs/plan-langfuse-migration.md §3"
+            "(runbook 的 Langfuse 化重写=PR-3,runbook-mlflow.md 届时退役)"
         )
