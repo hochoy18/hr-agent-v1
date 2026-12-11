@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>简历批量评分 · 全链路详解(HR-Agent v1)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1f2430; --muted:#5b6472;
+    --accent:#2f6fed; --warn:#c2410c; --bad:#b91c1c; --good:#15803d;
+    --code-bg:#eef1f6; --line:#dde3ec;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,sans-serif;
+    line-height:1.75;font-size:15px}
+  .layout{display:flex;align-items:flex-start;min-height:100vh}
+  #toc{position:sticky;top:0;flex:none;width:238px;height:100vh;overflow-y:auto;
+    background:#fbfcfe;border-right:1px solid var(--line);padding:56px 10px 30px 14px;
+    transition:margin-left .25s ease;font-size:13px;z-index:15}
+  body.toc-collapsed #toc{margin-left:-238px}
+  #toc .t{font-weight:700;font-size:13px;color:var(--muted);letter-spacing:.06em;margin:0 0 8px 6px}
+  #toc a{display:block;color:#374151;text-decoration:none;border-left:3px solid transparent;
+    border-radius:0 6px 6px 0;padding:4px 8px;margin:1px 0;line-height:1.5}
+  #toc a.lv3{padding-left:20px;font-size:12.3px;color:var(--muted)}
+  #toc a:hover{background:#eef4ff;color:var(--accent)}
+  #toc a.active{border-left-color:var(--accent);background:#e7f0ff;color:#1147b8;font-weight:600}
+  #tocBtn{position:fixed;top:14px;left:250px;z-index:30;background:var(--accent);color:#fff;border:none;
+    border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;
+    box-shadow:0 2px 8px rgba(21,58,138,.35);transition:left .25s ease}
+  body.toc-collapsed #tocBtn{left:12px}
+  .main{flex:1;min-width:0}
+  .wrap{max-width:1440px;margin:0 auto;padding:32px 28px 80px}
+  h2,h3{scroll-margin-top:14px}
+  @media print{#toc,#tocBtn{display:none}}
+  header{background:linear-gradient(135deg,#1e3a8a,#2f6fed);color:#fff;border-radius:14px;padding:28px 30px;margin-bottom:26px}
+  header h1{margin:0 0 8px;font-size:26px}
+  header p{margin:4px 0;opacity:.92;font-size:14px}
+  .badge{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);
+    border-radius:999px;padding:2px 12px;font-size:12.5px;margin-right:8px}
+  h2{font-size:21px;margin:44px 0 14px;padding-left:12px;border-left:5px solid var(--accent)}
+  h3{font-size:17px;margin:26px 0 10px;color:#111827}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:14px 0;
+    box-shadow:0 1px 3px rgba(16,24,40,.05)}
+  code{background:var(--code-bg);border-radius:5px;padding:1.5px 7px;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.8px;color:#0f2a5e}
+  .loc{color:var(--muted);font-size:12.5px;font-family:Menlo,monospace}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.8px;background:#fff}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f0f4fb;font-weight:600}
+  tr:nth-child(even) td{background:#fafbfd}
+  .mermaid{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0;overflow-x:auto}
+  .callout{border-left:4px solid var(--accent);background:#eef4ff;border-radius:0 10px 10px 0;padding:12px 16px;margin:14px 0;font-size:14px}
+  .callout.warn{border-color:var(--warn);background:#fff4ec}
+  .callout.bad{border-color:var(--bad);background:#fdeeee}
+  .callout.good{border-color:var(--good);background:#eefaf0}
+  .tag{display:inline-block;border-radius:6px;padding:0 8px;font-size:12px;font-weight:600;margin-right:6px}
+  .tag.p0{background:#fee2e2;color:#b91c1c}
+  .tag.p1{background:#ffedd5;color:#c2410c}
+  .tag.p2{background:#fef9c3;color:#a16207}
+  .tag.p3{background:#e0e7ff;color:#3730a3}
+  .ok{color:var(--good);font-weight:700}
+  ol li,ul li{margin:5px 0}
+  footer{margin-top:60px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px}
+  .fallback-note{display:none;background:#fff4ec;border:1px dashed var(--warn);border-radius:8px;padding:10px 14px;font-size:13px}
+</style>
+</head>
+<body>
+<button id="tocBtn" title="展开 / 收起目录">☰ 目录</button>
+<div class="layout">
+<nav id="toc" aria-label="目录"><div class="t">目 录</div><div id="tocList"></div></nav>
+<main class="main">
+<div class="wrap">
+
+<header>
+  <h1>简历批量评分 · 全链路详解</h1>
+  <p>四条入口 → 一条单份流水线 → SSE 串行批处理 → 追问闭环,以及全部内部处理机制与问题清单。</p>
+  <p>
+    <span class="badge">代码基线 commit 4e786f2</span>
+    <span class="badge">核验日期 2026-12-10</span>
+    <span class="badge">所有 文件:行号 均已逐条 grep 回查</span>
+  </p>
+</header>
+
+<div class="fallback-note" id="cdnNote">⚠️ 图示依赖 CDN 加载 mermaid。若全部图显示为文字源码,请联网后刷新,或告知我以纯 SVG 重绘。</div>
+
+<!-- ============================================================ -->
+<h2 id="panorama">〇 · 全景:四条入口,一条流水线</h2>
+
+<div class="card">
+<p>整个"JD × 评分标准 × 简历"的评估域只有一个真正的打分引擎——
+<code>resume_evaluation_service.evaluate_resume()</code>
+<span class="loc">(resume_evaluation_service.py:54)</span>。
+四条入口全部汇聚到它,区别只在"谁触发、JD 怎么定、结果给谁看":</p>
+
+<div class="mermaid">
+flowchart LR
+  A1["① 对话聊天框<br/>带附件说筛选简历<br/><i>只回'选择JD'卡片,不打分</i>"] -->|"引导后再走②"| X
+  A2["② 批量上传端点<br/>POST /agent/resume-screen/stream<br/>≤20份 · SSE流式"] --> X
+  A3["③ 邮箱定时抓取<br/>附件自动评分<br/>JD 四级兜底匹配"] --> X
+  A4["④ 文本/单份直调<br/>evaluate_resume_text_auto<br/>先落文件后补JD"] --> X
+  X["单份评分流水线<br/>evaluate_resume()"] --> D["Dify 工作流<br/>chat-messages · type=3"]
+  D --> P["解析/归一化/兜底60"]
+  P --> DB[("resume_evaluations 表<br/>逐条 commit")]
+  DB --> FQ["追问闭环<br/>面试计划 / 删除低分"]
+  classDef entry fill:#eef4ff,stroke:#2f6fed;
+  classDef core fill:#fff7e6,stroke:#c2410c,stroke-width:2px;
+  classDef store fill:#eefaf0,stroke:#15803d;
+  class A1,A2,A3,A4 entry;
+  class X,D,P core;
+  class DB,FQ store;
+</div>
+
+<table>
+  <tr><th>入口</th><th>触发点</th><th>JD定法</th><th>呈现</th></tr>
+  <tr><td>① 聊天框引导</td><td><code>_handle_resume_screening_chat</code> <span class="loc">(agent_service.py:150)</span>:有附件 → artifact <code>resume_upload_request</code>"选择 JD 并开始评分" <span class="loc">(:174-175)</span>;无附件 → 引导上传 <span class="loc">(:191)</span></td><td>用户在卡片上选</td><td>三步计划卡 upload/select_jd/evaluate,<b>不打分</b></td></tr>
+  <tr><td>② 批量端点</td><td><code>agent.py:102</code>,守卫 <code>len(files) &gt; 20</code> → 400 <span class="loc">(:113)</span></td><td>表单显式传 <code>job_description_id</code></td><td>SSE 逐份推流(本文重点)</td></tr>
+  <tr><td>③ 邮箱抓取</td><td><code>email_scheduler.py:29,87</code> <code>asyncio.create_task</code> 每配置一条轮询协程;串行评分 <code>email_service.py:300</code></td><td><code>_match_best_jd</code> 四级兜底 <span class="loc">(:304)</span></td><td>静默入库,历史页可见</td></tr>
+  <tr><td>④ 文本直调</td><td><code>evaluate_resume_text_auto</code> <span class="loc">(:212)</span>:先写文件,评完 UPDATE file_path <span class="loc">(:271-290)</span></td><td>同③</td><td>同步返回对象</td></tr>
+</table>
+
+<div class="callout warn"><b>关键澄清(此前口头沟通已确认):</b>域内唯一的"并行"是邮箱轮询协程之间(<code>create_task</code> ×N 个邮箱配置);
+<b>批量评分本身没有任何并行与重试</b>——对 20 份简历就是一条 <code>for</code> + <code>await</code> 串行链
+<code>agent_service.py:642</code>。前端"多份同时评"的观感是 SSE 逐份推流制造的<b>流式错觉</b>,真实并发 = 1。</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="single">一 · 单份简历评分:八步流水线</h2>
+
+<div class="card">
+<div class="mermaid">
+flowchart TD
+  START(["evaluate_resume(user_id, jd_id, file_info)"]) --> V["1 validate_file<br/>扩展名白名单 6 种 · ≤10MB<br/><span class='loc'>resume_parser_service.py:34,22,32</span>"]
+  V -->|"不通过"| VF(["raise → 批量层捕获<br/>status=failed 继续下一份"])
+  V --> E["2 extract_text_from_file<br/>bytes→tempfile→公共提取器<br/><span class='loc'>resume_parser_service.py:47 → text_utils.py:318</span>"]
+  E -->|"txt/md 严格 utf-8 失败<br/>pdf/docx 解析异常"| EF(["raise → 同上隔离"])
+  E --> G["3 get_file_info<br/>sha256 指纹/大小/MIME<br/><span class='loc'>resume_parser_service.py:265,268</span>"]
+  G --> JD["4 _get_job_description<br/>远程 HR_SERVICE GET,超时 30s<br/><span class='loc'>resume_evaluation_service.py:479</span>"]
+  JD --> CM["5 _get_evaluation_model<br/>先远程 /scoring-criteria/by-jd 取 content<br/>空则 load_prompt('resume.evaluate_model')<br/><span class='loc'>:491 → :525;catalog.py:108</span>"]
+  CM --> DY["6 _call_dify_evaluation<br/>POST chat-messages blocking<br/>inputs: type=3, jianli, jobName · 120s<br/><span class='loc'>:527 → :538-543;dify_service.py:130,170</span>"]
+  DY -->|"HTTP 非200→透传状态码<br/>Timeout→504 · RequestError→503"| DF(["raise HTTPException → 批量层隔离"])
+  DY --> PR["7 _parse_ai_response<br/>取answer → JSON三候选 → 必需字段 → 别名归一<br/>→ 总分归一化 → 失败兜底60<br/><span class='loc'>:587;详图见下</span>"]
+  PR --> SV["8 落库<br/>_save_uploaded_file_content uploads/{user_id}/ 防重名 _N 后缀<br/>_save_evaluation_result 整行(含 resume_content + ai_response)<br/>逐条 commit/refresh,失败 rollback<br/><span class='loc'>:145,256 → :739,285</span>"]
+  SV --> OK(["返回 AIEvaluationResult<br/>交批量层拼卡片"])
+  classDef step fill:#eef4ff,stroke:#2f6fed;
+  classDef bad fill:#fdeeee,stroke:#b91c1c;
+  classDef fine fill:#fff7e6,stroke:#c2410c;
+  classDef done fill:#eefaf0,stroke:#15803d;
+  class V,E,G,JD,CM,SV step;
+  class PR,DY fine;
+  class VF,EF,DF bad;
+  class OK,START done;
+</div>
+
+<h3>第 7 步展开:_parse_ai_response 的多层容错(全链最"厚"的一环)</h3>
+<div class="mermaid">
+flowchart TD
+  R(["Dify 原始响应 dict"]) --> ANS["取文本:answer → data.answer → str(resp)<br/><span class='loc'>:587 起</span>"]
+  ANS --> J1{"直接 json.loads?"}
+  J1 -->|否| J2{"Markdown 代码围栏提取再 loads?"}
+  J1 -->|是| FIELDS
+  J2 -->|否| J3{"首尾大括号切片再 loads?"}
+  J2 -->|是| FIELDS["校验必需字段<br/>evaluation_metrics + total_score<br/>缺失 → 走兜底"]
+  J3 -->|否| DEF
+  J3 -->|是| FIELDS
+  FIELDS --> AL["指标别名表归一<br/>name/score/max_score/reason 各种拼法"]
+  AL --> NM["_normalize_total_score :556<br/>Σmax ≠ 100 → 按比例缩放并夹到 0-100<br/>同时打 WARNING(标准满分不规范的信号)"]
+  NM --> RET(["✅ 返回真实评分"])
+  DEF["_create_default_result :718<br/>total_score=60,指标 score=60<br/>reason='AI解析失败,给出默认评分' :724-729"] --> RET2(["⚠️ 假分数入库,状态仍是 completed"])
+  classDef q fill:#fff7e6,stroke:#c2410c;
+  classDef d fill:#fdeeee,stroke:#b91c1c;
+  class J1,J2,J3,FIELDS,NM q;
+  class DEF d;
+</div>
+
+<div class="callout bad"><b>辨析:三层失败语义互不相同,别混淆。</b>
+① Dify <b>调不通/超时</b> → 异常 → 批量层记 <code>status:"failed", score:0</code>(agent_service.py:675-683);
+② Dify <b>返回了但解析不了</b> → <b>不抛错</b> → 默认 60 分、status="completed" 入库(:718);
+③ <code>ResumeStatus{PENDING,REJECTED,INTERVIEW}</code> 枚举(models/resume_evaluation.py:13)是<b>人工复核态</b>,和上面两个机器态无关。
+② 是本链路最大的数据质量隐患——它和真 60 分在排序(agent_service.py:704)与 60 分桶(core.py:930)里无法区分。</div>
+
+<p><b>其余各步要点</b>(完整机制见第五节总表):</p>
+<ul>
+<li><b>步骤 2</b> 走的是公共提取器 <code>text_utils.py:318</code>:txt/md 直接 <code>open(encoding='utf-8')</code> <b>严格解码,GBK 老简历会炸</b>(:327);PDF 用 PyPDF2 逐页;DOCX 先 docx2txt、失败降级 python-docx 再做相邻行去重。<b>parser 内另一套 <code>_extract_from_txt/pdf/doc/docx</code>(:70/:89/:129/:233)是零调用死代码</b>,约 190 行,且那套里 txt 有 encoding 探测,反而是对的。</li>
+<li><b>步骤 5</b> 评分标准是<b>双源</b>:远程按 JD 配置的 criteria.content 优先;缺省回退到三级解析(registry→TTL→兜底常量)加载的 <code>resume.evaluate_model</code> prompt(ADR-0002 体系,Langfuse 迁移后语义平移)。</li>
+<li><b>步骤 6</b> 同步阻塞 <code>timeout=120.0</code>(dify_service.py:170),外层被 <code>@trace_dify_sync</code>(:130)包裹进 trace;错误映射 504/503/500(:120-128),<b>全链无任何 retry/tenacity</b>。</li>
+<li><b>步骤 8</b> 每份简历评完立即 commit——串行循环里的<b>逐条持久化</b>意味着中途断连也不丢已评结果(见第四节邮箱路径同样的邮箱去重纪律)。</li>
+</ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="batch">二 · 批量评分:端点 → 图节点 → 编排层,三层拆透</h2>
+
+<div class="card">
+<h3>2.1 完整时序(一张图看懂"流式错觉")</h3>
+<div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant FE as 前端
+  participant EP as agent.py 端点
+  participant ND as resume_exec_node
+  participant SV as stream_resume_screening
+  participant EV as evaluate_resume
+  participant DY as Dify
+  participant DB as MySQL
+
+  FE->>EP: multipart files≤20 + job_description_id
+  EP->>EP: 守卫:空→400,>20→400 (:109-114)
+  EP->>EP: _read_files 全部读进内存 (:62,116)
+  EP->>ND: run_stream preset_intent=resume_exec<br/>files 走 RunnableConfig 不进 checkpoint (:126-129)
+  ND->>SV: 起生成器,_emit_generator 串行消费 (files.py:34 · legacy.py:66-70)
+  SV-->>FE: data:{progress 三步计划 upload✔ evaluate●}
+  SV-->>FE: data:{delta 开场文案}
+  loop i = 1..n,严格串行 await
+    SV->>EV: await evaluate_resume(files[i])
+    EV->>DY: chat-messages blocking ≤120s
+    DY-->>EV: answer(JSON or 非JSON)
+    EV->>DB: 逐条 commit (:285)
+    EV-->>SV: result ✅ / raise ⚠️
+    alt 成功
+      SV-->>FE: progress(第i份✅) + delta(评分卡片) + artifact(全量快照)
+    else 异常
+      SV-->>FE: result 记 {status:"failed",score:0,error} (:675-683) 后照常推事件,循环不断
+    end
+  end
+  SV->>SV: failed/success 计数 (:699-700)
+  SV->>SV: sorted(score 降序) (:704)
+  SV->>SV: loop_summary threshold=60 (:705)
+  SV-->>FE: final:results+followup{threshold:60}+建议 (:722)
+  SV-->>ND: return 终事件(_emit_generator 唯一不推流的一个)
+  ND-->>EP: state 更新
+  EP-->>FE: data:[DONE] (:53)
+</div>
+
+<h3>2.2 编排层伪代码(与 agent_service.py:599-734 逐行对应)</h3>
+<pre style="background:#0f172a;color:#e2e8f0;border-radius:10px;padding:16px;font-size:12.5px;overflow-x:auto">
+steps = [upload✔, evaluate●, summary○]                      # 三步计划,状态随进度原地 model_copy(:644,:701)
+yield progress(steps); yield delta("开始批量筛选…")
+for index, file_info in enumerate(files, start=1):           # :642 —— 唯一循环,无 gather,无 semaphore
+    try:
+        result = await evaluation_service.evaluate_resume(...)   # :657 一份最长 120s,串行叠加
+        result_data = {..., status:"completed"}
+    except Exception:
+        logger.exception(...)                                    # :676
+        result_data = {filename, name, score:0, status:"failed", error}   # :681 失败隔离:不中断批
+    yield progress(第 index 份); yield delta(评分卡片); yield artifact(全量 results 快照)
+failed = [r for r in results if r.status=="failed"]; success = total - failed      # :699-700
+results = sorted(results, key=score, reverse=True)                                  # :704
+summary = _build_resume_screening_loop_summary(results, threshold=60)               # :705
+yield final(AgentChatResponse: artifacts=[results, followup{threshold:60}] + suggestions)
+</pre>
+
+<h3>2.3 SSE 事件协议(每份简历推什么)</h3>
+<table>
+  <tr><th>事件</th><th>构造点</th><th>载荷要点</th></tr>
+  <tr><td><code>progress</code> / <code>artifact</code></td><td><code>_resume_stream_event</code> core.py:758-776</td><td>每帧都携带<b>全量 steps + results 快照</b>(幂等,断线重放不丢状态)、intent=resume_screening、route=/recruitment/resume-screening</td></tr>
+  <tr><td><code>delta</code></td><td><code>_format_resume_result_delta</code> core.py:419-456</td><td>failed → "评分失败(原因)";成功 → 姓名/综合评分/候选信息/评分摘要;摘要取<b>前 3 个指标</b> <code>name score/max(reason前40字)</code> 拼串(:447,:453)</td></tr>
+  <tr><td>帧封装</td><td><code>_sse_stream</code> agent.py:40-53</td><td><code>data: {json}</code>;<code>data: {type:'error'}</code>;终止 <code>data: [DONE]</code></td></tr>
+  <tr><td>推流机制</td><td><code>_emit_generator</code> legacy.py:66-76</td><td>非终事件经 <code>get_stream_writer()</code> 写 LangGraph custom 流;<b>终事件 return</b> 给节点作为 state 更新——所以图节点里"消费生成器"依然是串行 for</td></tr>
+</table>
+
+<div class="callout"><b>亮点(如实记录):</b>失败隔离 + 全量快照幂等推流 + 逐条 commit,这三件套组合让"评到第 14 份浏览器断了"也不损失前 13 份结果,且前端任何时刻收到的都是完整状态。工程上是稳的——只是"稳"的方向是<b>可靠性</b>,不是吞吐。</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="followup">三 · 追问闭环:评完之后接"面试计划 / 删低分"</h2>
+<div class="card">
+<div class="mermaid">
+flowchart LR
+  U["用户:'给高分候选人生成面试计划'"] --> RG["_is_followup_resume_screening_loop_request<br/>regex: (高分|60分以上|优秀…) × (面试|删除|计划…) 两簇同现<br/><span class='loc'>core.py:912 起</span>"]
+  RG -->|"命中"| RT["reasoning.py:114-115<br/>intent 直判 interview_plan"]
+  RT --> ACT["_resolve_resume_screening_followup_action core.py:962<br/>取 _recent_resume_screening_groups limit=20 :979"]
+  ACT -->|"删除类"| DEL["action=confirm_delete_low_scores :974<br/>先要人工确认,不直接删"]
+  ACT -->|"面试类"| GEN["action=generate_interview :976<br/>core.py:1040 起调 generate_interview_plan 工具"]
+  classDef hit fill:#eefaf0,stroke:#15803d;
+  class DEL,GEN hit;
+</div>
+<p>batch 终事件特意埋了 <code>resume_screening_followup{threshold:60}</code> artifact(agent_service.py:722 一带,core.py:950),
+summary 里给出 <b>qualified≥60 / low&lt;60 / top3 姓名</b>(core.py:930-936)和四条建议按钮("为高分候选人生成面试计划"、"删除低分候选人的简历记录"等),
+点按钮或打字都命中上面同一正则。删除动作是 <b>confirm 制</b>,先生成确认件再执行。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="email">四 · 邮箱自动路径:去重 + JD 四级兜底</h2>
+<div class="card">
+<div class="mermaid">
+flowchart TD
+  SCH["email_scheduler:每个邮箱配置一条 asyncio.create_task 轮询协程(:29,:87)<br/>这是域内唯一真并发,但并发粒度是'邮箱',不是'简历'"] --> LOOP["reversed(take) 新邮件在前"]
+  LOOP --> DD{"库里已有该 email_id?<br/>email_service.py:274"}
+  DD -->|有| SKIP["跳过(幂等去重)"]
+  DD -->|无| SAVE["附件落盘 uploads/{user_id}/(while exists → _N 后缀)"]
+  SAVE --> AUTO["await evaluate_resume_auto(email_id=…)<br/>:300 串行,异常 warn+pass,单封不炸循环"]
+  AUTO --> MJ["_match_best_jd :304"]
+  MJ --> L1["1 我的 JD 精确匹配职位名"]
+  L1 -->|"没中"| L2["2 他人 JD(limit 10)再匹配"]
+  L2 -->|"没中"| L3["3 邮件主题'简历-职位-姓名'拆段(:348)<br/>contains 松匹配 → _fuzzy_match_jd 字符集重叠≥0.3(:445)"]
+  L3 -->|"没中"| L4["4 LLM 兜底:RESUME_JD_AUTO_MATCH prompt<br/>jd_compact[:12000] × resume_text[:8000](:394-397)<br/>llm_service.generate_response(max_tokens=2000,llm_service.py:119)"]
+  L4 -->|"LLM 也没定"| KW["关键词计数 np.argmax(:420)"]
+  classDef l fill:#eef4ff,stroke:#2f6fed;
+  class L1,L2,L3,L4,KW l;
+</div>
+<ul>
+<li><b>去重键是 email_id</b>(String(20) 列,models/resume_evaluation.py:26 注释即"用于简历邮件去重")——同一封邮件重收不重评。</li>
+<li>级 4 用 LLM 判 JD 时会在库里留下 <code>print()</code> 调试残留(resume_evaluation_service.py:401/:407 一带);级 5 的 np.argmax 是全项目 numpy 唯一出场。</li>
+<li>轮询协程之间并发、单协程内部串行——和批量端点同构:<b>任何时刻同时在评的简历只有 1 份</b>。</li>
+</ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="mech">五 · 内部处理机制总表(16 项)</h2>
+<div class="card">
+<table>
+  <tr><th>#</th><th>机制</th><th>位置(已核)</th><th>作用 / 评价</th></tr>
+  <tr><td>1</td><td>批量份数守卫 ≤20</td><td>agent.py:113</td><td>入口硬闸,超限 400。防误传压缩包级文件数。</td></tr>
+  <tr><td>2</td><td>文件整批读入内存再进图</td><td>agent.py:62,116</td><td>⚠️ 20×10MB=最坏 200MB 驻留;但换来"图执行期不再碰上传流"的干净边界。</td></tr>
+  <tr><td>3</td><td>preset_intent 直通 exec 节点</td><td>agent.py:126</td><td>跳过路由 LLM 决策,批量评分零路由延迟、零误路由。</td></tr>
+  <tr><td>4</td><td>files 走 RunnableConfig 不入 checkpoint</td><td>agent.py:128-129</td><td>二进制不进序列化状态,checkpoint 保持瘦;✅ 好设计。</td></tr>
+  <tr><td>5</td><td>for + await 严格串行</td><td>agent_service.py:642</td><td><b>无并行</b>。最坏 20×120s=40 分钟挂一个请求。P0 优化对象。</td></tr>
+  <tr><td>6</td><td>逐份 try/except 失败隔离</td><td>agent_service.py:675-683</td><td>坏文件不炸批;failed 记 score:0 + error。✅ 核心价值所在。</td></tr>
+  <tr><td>7</td><td>三步计划状态机 model_copy 原地翻新</td><td>agent_service.py:644,701</td><td>upload/evaluate/summary 的 ●○✔ 演进,前端进度条数据源。</td></tr>
+  <tr><td>8</td><td>每帧全量 steps+results 快照</td><td>core.py:758-776</td><td>幂等推流,断线即恢复。代价:事件体随批大小线性肥。</td></tr>
+  <tr><td>9</td><td>delta 卡片摘要(前3指标×40字)</td><td>core.py:419-453</td><td>把长 JSON 压成一行可读中文,聊天流里不刷屏。</td></tr>
+  <tr><td>10</td><td>终排序 score 降序</td><td>agent_service.py:704</td><td>⚠️ failed 的 score:0 与真低分混排;默认 60 假分排更前,污染榜单。</td></tr>
+  <tr><td>11</td><td>60 分阈值双桶 + top3</td><td>core.py:924-936</td><td>qualified/low_scores 计数、top_candidates=前3。阈值硬编码 60(agent_service.py:722 同步写死)。</td></tr>
+  <tr><td>12</td><td>追问正则双簇同现判定</td><td>core.py:912 起;reasoning.py:114</td><td>"高分"×"面试"同现才走闭环,避免闲聊误触发;代价是表达变体可能漏。</td></tr>
+  <tr><td>13</td><td>近 20 组批量上下文回溯</td><td>core.py:979</td><td>追问时找回刚评的那批人;limit=20 与批量上限 20 同数,一次追问最多覆盖 20 批。</td></tr>
+  <tr><td>14</td><td>评分标准双源</td><td>resume_evaluation_service.py:491→525</td><td>远程 by-jd content 优先,缺省回退 <code>resume.evaluate_model</code> 三级解析(ADR-0002)。JD 级定制与全局默认共存。</td></tr>
+  <tr><td>15</td><td>总分归一化 max_sum≠100→缩放夹取</td><td>resume_evaluation_service.py:556</td><td>✅ 容忍评分标准满分不规范,且打 WARNING 留了审计线索。</td></tr>
+  <tr><td>16</td><td>解析失败默认 60(不抛错)</td><td>resume_evaluation_service.py:718-729</td><td><b>争议项</b>:业务不断,但假分数与真分数同权入库(见问题清单)。</td></tr>
+</table>
+<p style="color:var(--muted);font-size:13px">另附小件:email_id 去重(email_service.py:274)、上传防重名 <code>_N</code> 后缀、sha256 指纹(parser:268)、Dify 状态码映射(dify_service.py:120-128)、逐条 commit(:285)。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="issues">六 · 问题清单与优化路线</h2>
+<div class="card">
+<table>
+  <tr><th>级别</th><th>问题</th><th>证据(已核)</th><th>建议</th></tr>
+  <tr><td><span class="tag p0">P0安全</span></td><td><b>API key 明文进 INFO 日志</b></td><td>remote_service_client.py:87 <code>logger.info(f"准备请求远程服务: {url},参数 :{self.api_key}")</code></td><td>该行<b>立即删除</b>,与本主题无关也该删。</td></tr>
+  <tr><td><span class="tag p0">P0吞吐</span></td><td>批量串行,最坏 40 分钟/批</td><td>agent_service.py:642 单 for;全项目评分链无 gather/semaphore/tenacity(已 grep 证实)</td><td><code>asyncio.gather + Semaphore(4)</code>,每任务独立 DB session;文件名竞争一并处理。</td></tr>
+  <tr><td><span class="tag p1">P1</span></td><td>Dify 零重试,120s 超时直接记 failed</td><td>dify_service.py:170;批量层 except 隔离(:675)</td><td>tenacity 对 <b>仅 timeout/5xx/429</b> 重试 2 次(2s/6s 退避);<b>解析失败绝不盲目重发</b>(会二次计费且大概率同样非 JSON)。</td></tr>
+  <tr><td><span class="tag p1">P1数据</span></td><td>默认 60 假分与真分同权入库、参与排序分桶</td><td>:718-729 → :704 → core.py:930</td><td>解析失败记 <code>score=None</code> + <code>status:"parse_failed"</code>,排序与 60 分桶把它排除在外;UI 单列"需人工重评"。</td></tr>
+  <tr><td><span class="tag p2">P2</span></td><td>txt/md 严格 utf-8,GBK 简历直接炸</td><td>text_utils.py:327(而 parser 死代码那套反而有探测)</td><td>移植 encoding 探测链(或 chardet 兜底)到公共提取器。</td></tr>
+  <tr><td><span class="tag p2">P2</span></td><td>~190 行零调用死提取器</td><td>resume_parser_service.py:70-263(grep 证实无 caller)</td><td>删除;连带 <code>_partial_match</code>(:426)同样零调用。</td></tr>
+  <tr><td><span class="tag p3">P3</span></td><td>无单项/批次时限</td><td>批量层无 deadline</td><td>单项 45-60s 软限 + 整批 deadline + 可续评批次句柄(断线后可"继续")。</td></tr>
+  <tr><td><span class="tag p3">P3</span></td><td>杂项</td><td>print() 残留 :401/:407;numpy 只为一次 argmax;evaluate_resume_text_auto 双写文件(:271-290);dify_service.py:40 docstring 过时(称 2=简历评价,实际 2=评分标准生成、3=简历评价)</td><td>顺手清理,单项都不值得专票。</td></tr>
+</table>
+<div class="callout good"><b>一句话总评:</b>这条链路的工程品格是"<b>可靠性优先的串行</b>"——失败隔离、逐条 commit、全量快照、双源标准、归一化容错都做对了;欠的是<b>吞吐(并行)、韧性(定向重试)和数据纯度(假 60)</b>三件事,外加一行必须删的泄密日志。</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="verify">附录 · 验证记录(本文每个断言的回查结果)</h2>
+<div class="card">
+<p>验证方法:2026-12-10 于 worktree(基线 <code>4e786f2</code>)对每条断言执行 <code>grep -n</code> 锚定行号,再抽读上下文核对语义;图中每条边/分支均对应下列某行实际代码。</p>
+<table>
+  <tr><th>断言</th><th>锚点(实测行号)</th><th>结果</th></tr>
+  <tr><td>批量端点/≤20/空批 400</td><td>agent.py:102,109-114</td><td class="ok">✔</td></tr>
+  <tr><td>preset_intent=resume_exec,files 入 config</td><td>agent.py:126,128-129;_read_files :62,116</td><td class="ok">✔</td></tr>
+  <tr><td>SSE 帧封装/error/[DONE]</td><td>agent.py:40,48,52,53</td><td class="ok">✔</td></tr>
+  <tr><td>exec 节点起生成器/串行消费终事件 return</td><td>files.py:30,34;legacy.py:66,70</td><td class="ok">✔</td></tr>
+  <tr><td>串行 for/失败隔离/计数/排序/summary</td><td>agent_service.py:599,642,676,681,699-700,704,705,722</td><td class="ok">✔</td></tr>
+  <tr><td>聊天引导卡不打分</td><td>agent_service.py:150,157,170,174-175,191</td><td class="ok">✔</td></tr>
+  <tr><td>单份流水线函数与行号</td><td>resume_evaluation_service.py:54,91,145,256,285,397,479,491,525,538,541,556,587,718,724-729,739;auto 系列 :176,212,271-290,304,348,420,445</td><td class="ok">✔</td></tr>
+  <tr><td>Dify 120s/装饰器/状态映射;无重试并行</td><td>dify_service.py:130,170,120-128;全链 grep retry/gather/semaphore 零命中(仅 :96 无关字样)</td><td class="ok">✔</td></tr>
+  <tr><td>提取器/严格 utf-8;死提取器零调用</td><td>text_utils.py:318,327;resume_parser_service.py:22,32,34,47,70,89,129,233,265,268(<code>self._extract_from_*</code> grep 零命中)</td><td class="ok">✔</td></tr>
+  <tr><td>API key 日志 / 远程 30s 超时</td><td>remote_service_client.py:87,22</td><td class="ok">✔</td></tr>
+  <tr><td>邮箱去重/串行 auto/轮询 create_task</td><td>email_service.py:274,300;email_scheduler.py:29,87;models/resume_evaluation.py:13,26</td><td class="ok">✔</td></tr>
+  <tr><td>delta 卡片/快照事件/追问正则/阈值/近20组/action</td><td>core.py:419,447,453,758,912,924-936,950,962,974,976,979,1040;reasoning.py:114-115</td><td class="ok">✔</td></tr>
+  <tr><td>llm max_tokens=2000;prompt 宿主名</td><td>llm_service.py:119;catalog.py:108(resume.evaluate_model),loader.py:239</td><td class="ok">✔</td></tr>
+</table>
+<p style="color:var(--muted);font-size:13px">行号以 4e786f2 基线为准,后续提交可能漂移;复验命令示例:<code>grep -n "for index, file_info in enumerate" backend/app/services/agent_service.py</code>。</p>
+</div>
+
+<footer>
+  HR-Agent v1 · 简历批量评分全链路详解 · 生成并验证于 2026-12-10 · 图示为 mermaid(CDN 加载,离线打开会退化为源码文本并给出提示);渲染经无头浏览器实测:6/6 图出 SVG、无语法错误(唯一 console 报错为无关的 favicon 404)
+</footer>
+</div>
+</main>
+</div>
+
+<script>
+  mermaid.initialize({startOnLoad:true, theme:"neutral", flowchart:{useMaxWidth:true, htmlLabels:true}, sequence:{useMaxWidth:true, actorMargin:40}});
+  (function(){
+    var list=document.getElementById('tocList');
+    var heads=[].slice.call(document.querySelectorAll('.main h2[id], .main h3'));
+    heads.forEach(function(h,i){
+      if(!h.id){h.id='s-'+i;}
+      var a=document.createElement('a');
+      a.href='#'+h.id; a.textContent=h.textContent;
+      if(h.tagName==='H3'){a.className='lv3';}
+      list.appendChild(a);
+    });
+    var btn=document.getElementById('tocBtn');
+    function setCollapsed(c){document.body.classList.toggle('toc-collapsed',c);}
+    var saved=null;try{saved=localStorage.getItem('resume-flow-toc');}catch(e){}
+    setCollapsed(saved===null ? window.innerWidth<1200 : saved==='1');
+    btn.addEventListener('click',function(){
+      var c=!document.body.classList.contains('toc-collapsed');
+      setCollapsed(c);try{localStorage.setItem('resume-flow-toc',c?'1':'0');}catch(e){}
+    });
+    var links=[].slice.call(list.querySelectorAll('a'));
+    function mark(){
+      var y=window.scrollY+90,cur=links[0];
+      heads.forEach(function(h,i){
+        if(h.getBoundingClientRect().top+window.scrollY<=y)cur=links[i];
+      });
+      links.forEach(function(a){a.classList.toggle('active',a===cur);});
+    }
+    window.addEventListener('scroll',mark,{passive:true});
+    mark();
+  })();
+  window.addEventListener('load', function(){
+    setTimeout(function(){
+      var blocks=document.querySelectorAll('.mermaid');
+      var drawn=document.querySelectorAll('.mermaid svg').length;
+      if(drawn===0){document.getElementById('cdnNote').style.display='block';}
+    },2500);
+  });
+</script>
+</body>
+</html>
