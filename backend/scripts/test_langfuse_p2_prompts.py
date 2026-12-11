@@ -62,10 +62,13 @@ def skip(name: str, detail: str = "") -> None:
     SKIPPED.append(name)
 
 
-def rows_with_prompt(client, session_id: str, timeout: int = 90) -> list[dict]:
+def rows_with_prompt(client, session_id: str, timeout: int = 150) -> list[dict]:
     """按 session 轮询读回 observation 行,fields 加 **prompt 组**(原生链接证据)。
 
     不用 langfuse_readback.wait_for_rows:它的 fields 固定,不含 prompt 组。
+    fields 刻意**不带 io/usage**(live 2026-12-11 门 4 教训:get_many 三轮
+    ReadTimeout 把判定吞成 rows=0;链接/类型/三件套只需 core+metadata+prompt,
+    最重的 e2e 全文 io 是不必要的超时放大器)。
     """
     deadline = time.time() + timeout
     rows: list[dict] = []
@@ -73,7 +76,7 @@ def rows_with_prompt(client, session_id: str, timeout: int = 90) -> list[dict]:
         try:
             res = client.api.observations.get_many(
                 session_id=session_id,
-                fields="core,basic,io,metadata,usage,prompt",
+                fields="core,basic,metadata,prompt",
                 limit=100,
             )
             rows = [
@@ -86,6 +89,11 @@ def rows_with_prompt(client, session_id: str, timeout: int = 90) -> list[dict]:
         if any(r.get("prompt_name") for r in rows) or len(rows) >= 2:
             return rows
         time.sleep(3)
+    if not rows:
+        # 可判定性:空行集=读回通道故障/ingestion 延迟,不等于"链接不存在"——
+        # FAIL 时先按网络问题复跑,别急着怀疑接力轨本体(2/3/7 同函数绿着)。
+        print(f"    [warn] {session_id}: 窗口({timeout}s)内未读回任何行——"
+              "读回失败≠无链接,先复跑再定性")
     return rows
 
 
