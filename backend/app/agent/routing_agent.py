@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.agent.llm import get_router_model
 from app.agent.tools.router_tools import ROUTER_TOOLS
 from app.core.config import settings
+from app.core.observability import tracing_config
 from app.prompts.catalog import ROUTER_REACT_DECISION
 from app.prompts.fragments import build_memory_section
 from app.prompts.loader import load_prompt, render_messages_safe
@@ -151,6 +152,12 @@ async def run_router_agent(
             "conversation_id": conversation_id,
         },
         "recursion_limit": settings.AGENT_ROUTER_RECURSION_LIMIT,
+        # 路由 ReAct 子图挂 handler:在主图节点内运行时嵌进同一条 trace
+        **tracing_config(
+            session_id=conversation_id,
+            user=str(user_id) if user_id else None,
+            trace_name="agent.router",
+        ),
     }
     started = time.perf_counter()
     max_attempts = max(1, int(settings.AGENT_ROUTER_MAX_ATTEMPTS))

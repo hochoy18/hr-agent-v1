@@ -1,0 +1,92 @@
+{
+  "_meta": {
+    "suite": "jd_generate_query",
+    "label": "smoke2",
+    "timestamp_utc": "2026-12-07T07:57:56+00:00",
+    "prompt_pins_env": "",
+    "resolved_pins": null,
+    "judge_enabled": null,
+    "new_source": [
+      "code_constant"
+    ],
+    "new_pin": [
+      "app.prompts.dify_queries"
+    ],
+    "cases": {
+      "files": {
+        "case1_xxx.json": "aeef9df93a8aa054",
+        "case2_dirty.json": "c15ab57b27cf7936",
+        "case3_full.json": "b5357bc5f3972cdc",
+        "case4.json": "55c87f4ed4764bfd"
+      },
+      "combined_sha256": "4dbde0a50814e9fd"
+    },
+    "git_sha": "b9799ef",
+    "env": {
+      "EVAL_RUN_LIVE_JD_GENERATE": "1",
+      "JD_GENERATE_NEW_FROM_REGISTRY": null,
+      "EVAL_DISABLE_JUDGE": null,
+      "EVAL_JUDGE_MODEL": null
+    },
+    "mlflow_error": null
+  },
+  "summary": {
+    "executed": 0,
+    "case_pass_rate": null,
+    "compliance_pass_rate": null,
+    "format_pass_rate": null,
+    "avg_alignment": null,
+    "arena_new_win_rate": null,
+    "fidelity_pass_rate": null,
+    "avg_rubric": null,
+    "avg_compliance_judge": null,
+    "avg_new_rule_score": null,
+    "avg_old_rule_score": null,
+    "old_format_pass_rate": null,
+    "old_compliance_pass_rate": null,
+    "arena_new_wins": 0,
+    "arena_old_wins": 0,
+    "arena_ties": 0,
+    "arena_ran": 0,
+    "skipped_infra": 1
+  },
+  "cases": [],
+  "skipped_cases": [
+    {
+      "case_id": "jp_jd_inc_001",
+      "name": "空技能与空福利-后端研发岗",
+      "category": "残缺字段类",
+      "tags": [
+        "incomplete",
+        "no_hallucination",
+        "tech"
+      ],
+      "has_outputs": true,
+      "skipped_infra": true,
+      "case_pass": false,
+      "new_source": "code_constant",
+      "new_pin": "app.prompts.dify_queries",
+      "query_chars_old": 170,
+      "query_chars_new": 1064,
+      "old_latency_s": 6.5,
+      "old_chars": 546,
+      "new_latency_s": 10.67,
+      "new_chars": 631,
+      "old_output": "# Java 后端工程师\n\n## 基本信息\n\n- **职位名称：** Java 后端工程师\n- **所属部门：** 技术部\n- **工作地点：** 上海\n- **工作类型：** 全职\n- **薪资范围：** 20-30K\n- **经验要求：** 3-5年\n- **学历要求：** 本科\n\n## 岗位职责\n\n1. 负责公司后端服务的设计、开发与维护，保障系统的高可用性与稳定性；\n2. 参与业务需求分析和技术方案设计，完成核心功能模块的编码实现；\n3. 负责系统性能优化，排查并解决线上技术问题；\n4. 参与技术架构演进，推动代码规范与工程质量的持续提升；\n5. 与产品、前端、测试等团队紧密协作，保障项目按时高质量交付。\n\n## 任职要求\n\n1. 本科及以上学历，计算机相关专业优先；\n2. 3-5年 Java 后端开发经验；\n3. 扎实的 Java 编程基础，熟悉常用数据结构与算法；\n4. 熟悉 Spring、Spring Boot、MyBatis 等主流开发框架；\n5. 熟悉 MySQL 等关系型数据库，具备一定的 SQL 优化能力；\n6. 熟悉 Redis、消息队列等常用中间件的使用；\n7. 具备良好的问题分析与解决能力，有较强的责任心和团队协作意识。\n\n## 福利待遇\n\n面议。",
+      "new_output": "## Java 后端工程师\n- **所属部门**：技术部\n- **工作地点**：上海\n- **薪资范围**：20-30K\n- **工作类型**：全职\n- **经验与学历**：3-5 年经验，本科及以上\n\n### 岗位职责\n- 负责核心业务系统的后端架构设计与功能开发，保障系统高可用与可扩展性；\n- 主导关键模块的技术方案选型与落地，编写高质量、可维护的代码；\n- 优化现有系统性能，排查并解决线上疑难问题，提升系统稳定性；\n- 参与需求评审与技术评审，与产品、前端及测试团队高效协作交付；\n- 沉淀技术文档与最佳实践，参与团队代码 Review，推动研发规范落地。\n\n### 任职要求\n- 本科及以上学历，计算机相关专业，3-5 年 Java 后端开发经验；\n- 扎实的 Java 基础，熟悉 JVM 原理、多线程并发与常用设计模式；\n- 熟练使用 Spring Boot、Spring Cloud、MyBatis 等主流框架，具备微服务架构实践经验；\n- 熟悉 MySQL 等关系型数据库，具备 SQL 优化与索引设计能力；\n- 熟悉 Redis、消息队列（如 Kafka/RabbitMQ）等中间件的使用与原理；\n- 具备良好的问题定位与解决能力，有完整项目从设计到上线的交付经验。\n\n### 加分项\n- 有高并发、大流量系统开发或性能调优经验；\n- 熟悉 Docker、Kubernetes 等容器化与云原生技术；\n- 有分布式系统或大型互联网项目背景。",
+      "old_rule_score": 0.8333,
+      "new_rule_score": 1.0,
+      "old_failures": [
+        "format.modules 缺模块 ['加分项']",
+        "format.benefits_section 输入未给福利却输出福利待遇模块"
+      ],
+      "new_failures": [],
+      "old_format_pass": false,
+      "old_compliance_pass": true,
+      "new_format_pass": true,
+      "new_fidelity_pass": true,
+      "judge_error": "TypeError: QwenJudgeModel._run() got an unexpected keyword argument 'sync'",
+      "infra_error": "transient|裁判通道异常(非质量结论): TypeError: QwenJudgeModel._run() got an unexpected keyword argument 'sync'"
+    }
+  ]
+}

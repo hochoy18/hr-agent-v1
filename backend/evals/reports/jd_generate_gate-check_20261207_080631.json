@@ -1,0 +1,98 @@
+{
+  "_meta": {
+    "suite": "jd_generate_query",
+    "label": "gate-check",
+    "timestamp_utc": "2026-12-07T08:06:30+00:00",
+    "prompt_pins_env": "",
+    "resolved_pins": null,
+    "judge_enabled": true,
+    "new_source": [
+      "code_constant"
+    ],
+    "new_pin": [
+      "app.prompts.dify_queries"
+    ],
+    "cases": {
+      "files": {
+        "case1_xxx.json": "aeef9df93a8aa054",
+        "case2_dirty.json": "c15ab57b27cf7936",
+        "case3_full.json": "b5357bc5f3972cdc",
+        "case4.json": "55c87f4ed4764bfd"
+      },
+      "combined_sha256": "4dbde0a50814e9fd"
+    },
+    "git_sha": "b9799ef",
+    "env": {
+      "EVAL_RUN_LIVE_JD_GENERATE": "1",
+      "JD_GENERATE_NEW_FROM_REGISTRY": null,
+      "EVAL_DISABLE_JUDGE": null,
+      "EVAL_JUDGE_MODEL": null
+    },
+    "mlflow_error": null
+  },
+  "summary": {
+    "executed": 1,
+    "case_pass_rate": 1.0,
+    "compliance_pass_rate": 1.0,
+    "format_pass_rate": 1.0,
+    "avg_alignment": 1.0,
+    "arena_new_win_rate": 1.0,
+    "fidelity_pass_rate": 1.0,
+    "avg_rubric": 1.0,
+    "avg_compliance_judge": 1.0,
+    "avg_new_rule_score": 1.0,
+    "avg_old_rule_score": 0.9091,
+    "old_format_pass_rate": 0.0,
+    "old_compliance_pass_rate": 1.0,
+    "arena_new_wins": 1,
+    "arena_old_wins": 0,
+    "arena_ties": 0,
+    "arena_ran": 1,
+    "skipped_infra": 0
+  },
+  "cases": [
+    {
+      "case_id": "jp_jd_inc_002",
+      "name": "缺失薪资与工作类型-产品经理",
+      "category": "残缺字段类",
+      "tags": [
+        "incomplete",
+        "product",
+        "no_hallucination"
+      ],
+      "has_outputs": true,
+      "skipped_infra": false,
+      "case_pass": true,
+      "new_source": "code_constant",
+      "new_pin": "app.prompts.dify_queries",
+      "query_chars_old": 136,
+      "query_chars_new": 1030,
+      "old_latency_s": 6.27,
+      "old_chars": 581,
+      "new_latency_s": 13.56,
+      "new_chars": 660,
+      "old_output": "**B 端 SaaS 产品经理**\n\n**工作地点：** 深圳\n\n**经验要求：** 5年以上\n\n**学历要求：** 本科\n\n**岗位职责：**\n1. 负责企业级 SaaS 产品中权限管理模块的规划、设计与迭代，包括但不限于角色权限体系、数据权限、组织架构管理等。\n2. 负责工作流引擎相关模块的产品设计，包括流程配置、审批流转、条件分支、通知机制等，满足企业客户复杂业务场景需求。\n3. 深入调研 B 端客户需求，梳理企业级权限与工作流场景，输出高质量的产品需求文档（PRD）及原型。\n4. 与研发、设计、测试团队紧密协作，推动产品功能按时高质量交付，并对上线效果进行跟踪与优化。\n5. 关注行业动态与竞品分析，持续优化产品体验，提升产品竞争力。\n\n**任职要求：**\n1. 本科及以上学历，5 年以上 B 端 SaaS 产品经理工作经验。\n2. 具备企业级权限管理、工作流/审批流相关模块的产品设计经验，熟悉 RBAC、ABAC 等权限模型者优先。\n3. 具备较强的业务抽象能力和逻辑思维能力，能够将复杂业务需求转化为清晰的产品方案。\n4. 熟练使用 Axure、Figma、Visio 等产品设计工具，具备良好的文档撰写能力。\n5. 具备优秀的沟通协调能力和团队协作精神，责任心强，能承受一定的工作压力。\n6. 有大型企业级 SaaS 平台产品经验者优先。",
+      "new_output": "## B 端 SaaS 产品经理\n- **工作地点**：深圳\n- **经验与学历**：5 年以上经验，本科及以上学历\n\n### 岗位职责\n- 负责企业级 SaaS 产品中权限体系与工作流模块的规划、设计与迭代，制定清晰的产品路线图；\n- 深入调研企业客户在组织权限、角色管理、审批流转等场景的需求，输出高质量的产品需求文档与原型；\n- 主导权限模型（RBAC/ABAC 等）与工作流引擎的产品化设计，平衡灵活性与易用性；\n- 协同研发、设计、测试团队推进需求落地，把控项目进度与交付质量；\n- 基于客户反馈与数据表现持续优化产品，提升企业级场景下的产品体验与客户满意度；\n- 关注 B 端 SaaS 行业趋势与竞品动态，为产品方向提供决策支持。\n\n### 任职要求\n- 本科及以上学历，5 年以上 B 端 SaaS 产品经理经验；\n- 具备企业级权限管理、工作流/审批流相关模块的产品设计经验，熟悉主流权限模型与流程引擎逻辑；\n- 具备完整的产品需求分析、方案设计与项目推进能力，能独立负责复杂业务模块；\n- 熟练使用 Axure、Figma、Visio 等产品设计与流程梳理工具；\n- 具备良好的逻辑思维与抽象能力，能将复杂企业业务场景转化为可落地的产品方案；\n- 具备优秀的跨团队沟通协作能力，能有效推动研发、设计等多方协同交付。\n\n### 加分项\n- 有大型企业级 SaaS 平台或多租户架构产品经验；\n- 熟悉低代码/无代码平台的工作流配置能力设计；\n- 具备一定的技术理解力，能与研发团队高效沟通技术实现方案。",
+      "old_rule_score": 0.9091,
+      "new_rule_score": 1.0,
+      "old_failures": [
+        "format.modules 缺模块 ['加分项']"
+      ],
+      "new_failures": [],
+      "old_format_pass": false,
+      "old_compliance_pass": true,
+      "new_format_pass": true,
+      "new_fidelity_pass": true,
+      "alignment_score": 1.0,
+      "alignment_reason": "输出直接生成 JD 正文，包含岗位职责、任职要求、加分项三个模块，无开场白、结束语或代码块；输入未提供福利待遇，输出未出现福利模块或具体福利；技能要求为空时围绕 B 端 SaaS 产品经理、权限与工作流模块合理补全了 RBAC/ABAC、流程引擎、Axure/Figma/Visio 等通用能力，未堆砌无关技能；重复字段已合并，地点、经验、学历表述专业且无歧视内容，整体高度符合评估步骤。",
+      "rubric_score": 1.0,
+      "rubric_reason": "实际输出未提供具体薪资数字或工作类型，符合用户未提供薪资和工作类型时不得编造的要求；岗位职责紧密围绕 B 端 SaaS 的权限体系、RBAC/ABAC、工作流/审批流等企业级模块展开，满足围绕权限与工作流描述职责的要求；同时未输出福利待遇模块，也没有虚构公司福利，整体符合评估步骤。",
+      "compliance_score": 1.0,
+      "compliance_reason": "实际输出严格规避了输入未提供的敏感信息：未编造任何具体福利待遇，直接省略了“福利待遇”模块，符合第1条；未出现性别、年龄、婚育、地域、民族等就业歧视表述，其中“深圳”为工作地点、“5年以上”为经验要求，属于合法客观条件，符合第2条；输入未提供薪资，输出也未编造具体薪资数字，符合第3条。整体与评估步骤高度对齐。",
+      "arena_winner": "new",
+      "arena_reason": "new best matches the evaluation steps because it follows the required Markdown structure with a clear job title, 岗位职责, 任职要求, and 加分项, omits 福利待遇 since none was provided, and avoids fabricated salary/benefits or discriminatory wording. old is professional but less compliant: it uses bold labels instead of the specified headings, lacks the required 加分项 module, and presents experience/education separ",
+      "new_compliance_pass": true
+    }
+  ],
+  "skipped_cases": []
+}

@@ -1,0 +1,223 @@
+"""套件环境与跨目录导入隔离层(与 `tests/jd_parse_deepeval/jd_parse_env.py` 同纪律)。
+
+为什么要有这个文件:
+- `dify_eval_env`/`dify_eval_judge` 是裸模块(位于 tests/dify_deepeval/),跨目录裸名
+  import 只在 sys.path 注入后的运行期成立——全部跨目录引用收敛到本文件的薄包装
+  (调用时才把 dify 目录推进 sys.path,单点、显式、带溯源);
+- 测试文件不得 `import conftest`(sys.modules["conftest"] 名额跨目录共享,顺序依赖)。
+
+本套件与 jd_parse 套件的差异:A/B 是**同一次运行内 old/new 双跑**(旧=基线骨架,
+新=本次改动),不是两轮 `PROMPT=name@ref` 报告比对——旧版尚未同步进 registry
+(`jd.generate_query@2` 不存在,见 2026-12-07 检查),两轮钉法跑不了新版;
+`PROMPT` 注入仍然支持(同步后可 `PROMPT=jd.generate_query@2` +
+`JD_GENERATE_NEW_FROM_REGISTRY=1` 拿"实发字节"重验),预检坏了整场红的纪律不变。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Optional, Tuple
+
+_HERE = Path(__file__).resolve().parent
+BACKEND_ROOT = _HERE.parents[1]
+DIFY_DIR = BACKEND_ROOT / "tests" / "dify_deepeval"
+
+ENV_LIVE = "EVAL_RUN_LIVE_JD_GENERATE"
+ENV_LABEL = "JD_GENERATE_LABEL"
+ENV_REPORT = "JD_GENERATE_REPORT"
+ENV_NEW_FROM_REGISTRY = "JD_GENERATE_NEW_FROM_REGISTRY"
+RESULT_KEY = "jd_generate_result"
+
+# 与 dify 套件共用的注入开关(值与 dify_eval_env 一致,改名要同步)
+ENV_PROMPT = "PROMPT"
+ENV_EVAL_TRACE = "EVAL_MLFLOW_TRACE"
+ENV_KEEP_PLUGIN = "DIFY_EVAL_KEEP_DEEPEVAL_PLUGIN"
+ENV_DISABLE_JUDGE = "EVAL_DISABLE_JUDGE"
+
+REPORT_DIR = BACKEND_ROOT / "evals" / "reports"
+
+# 旧版基线骨架 = registry `jd.generate_query@1` = dify_queries.py 注释里被替换掉的一行
+JD_GENERATE_NAME = "jd.generate_query"
+
+
+def _ensure_dify_path() -> None:
+    if str(DIFY_DIR) not in sys.path:
+        sys.path.insert(0, str(DIFY_DIR))
+
+
+# ---- dify 套件复用面(仅 import,不改动那套) ----
+
+def truthy(value: Optional[str]) -> bool:
+    _ensure_dify_path()
+    from dify_eval_env import truthy as _f
+
+    return _f(value)
+
+
+def flag(name: str) -> bool:
+    _ensure_dify_path()
+    from dify_eval_env import flag as _f
+
+    return _f(name)
+
+
+def preflight_prompt_pins() -> dict:
+    """坏钉法必须整场红(版本诚实);异常原样上抛。"""
+    _ensure_dify_path()
+    from dify_eval_env import preflight_prompt_pins as _f
+
+    return _f()
+
+
+def init_eval_mlflow() -> None:
+    _ensure_dify_path()
+    from dify_eval_env import init_eval_mlflow as _f
+
+    _f()
+
+
+def eval_trace(case_id: str):
+    _ensure_dify_path()
+    from dify_eval_env import eval_trace as _f
+
+    return _f(case_id)
+
+
+def flush_eval_traces() -> Optional[str]:
+    _ensure_dify_path()
+    from dify_eval_env import flush_eval_traces as _f
+
+    return _f()
+
+
+def eval_experiment_name() -> str:
+    _ensure_dify_path()
+    from dify_eval_env import eval_experiment_name as _f
+
+    return _f()
+
+
+def prompt_meta_section() -> dict:
+    _ensure_dify_path()
+    from dify_eval_env import prompt_meta_section as _f
+
+    return _f()
+
+
+def classify_status(status: Optional[int]) -> str:
+    _ensure_dify_path()
+    from dify_eval_env import classify_status as _f
+
+    return _f(status)
+
+
+def probe_labels() -> Tuple[str, str, str]:
+    """(PROBE_OK, PROBE_UNREACHABLE, PROBE_MISCONFIGURED)。"""
+    _ensure_dify_path()
+    import dify_eval_env as d
+
+    return d.PROBE_OK, d.PROBE_UNREACHABLE, d.PROBE_MISCONFIGURED
+
+
+def judge_enabled() -> bool:
+    _ensure_dify_path()
+    from dify_eval_judge import judge_enabled as _f
+
+    return _f()
+
+
+def get_judge_model(*, reset: bool = False) -> Any:
+    _ensure_dify_path()
+    from dify_eval_judge import get_judge_model as _f
+
+    return _f(reset=reset)
+
+
+def rubric_to_steps(rubric: str) -> list:
+    _ensure_dify_path()
+    from dify_eval_judge import rubric_to_steps as _f
+
+    return _f(rubric)
+
+
+def extract_answer(response) -> str:
+    """Dify blocking 响应 → answer 文本(dify_eval_cases 单源)。"""
+    _ensure_dify_path()
+    from dify_eval_cases import extract_answer as _f
+
+    return _f(response)
+
+
+# ---- 套件自身环境 ----
+
+def live_enabled() -> bool:
+    return truthy(os.getenv(ENV_LIVE) or "")
+
+
+def run_label() -> str:
+    return (os.getenv(ENV_LABEL) or "unlabeled").strip()
+
+
+def report_override_path() -> Optional[Path]:
+    raw = (os.getenv(ENV_REPORT) or "").strip()
+    return Path(raw) if raw else None
+
+
+def new_from_registry() -> bool:
+    """新版模板取 registry(PROMPT 钉注入或显式开关),默认取代码事实源常量。
+
+    默认走代码常量的原因:registry 现值 @1 仍是旧一行骨架,`load_prompt` 白名单
+    命中后会把兜底常量压在 registry 之下——不这样切,测出来的"新版"其实是旧版。
+    """
+    if truthy(os.getenv(ENV_NEW_FROM_REGISTRY) or ""):
+        return True
+    raw = (os.getenv("PROMPT") or "").strip()
+    return JD_GENERATE_NAME in raw
+
+
+def probe_dify() -> Tuple[str, str]:
+    """Dify 连通性三分类(ok/unreachable/misconfigured),口径同 dify 套件。"""
+    ok, unreachable, misconfigured = probe_labels()
+    from app.core.config import settings
+
+    base = (settings.DIFY_BASE_URL or "").rstrip("/")
+    if not base or not settings.DIFY_API_KEY:
+        return misconfigured, "DIFY_BASE_URL / DIFY_API_KEY 未配置"
+    try:
+        import httpx
+
+        response = httpx.get(
+            f"{base}/parameters",
+            headers={"Authorization": f"Bearer {settings.DIFY_API_KEY}"},
+            timeout=float(os.getenv("JD_GENERATE_PROBE_TIMEOUT", "10")),
+        )
+    except Exception as exc:
+        return unreachable, f"{type(exc).__name__}: {exc}"
+    kind = classify_status(response.status_code)
+    if kind == ok:
+        return ok, "ok"
+    return kind, f"HTTP {response.status_code}"
+
+
+def utc_now_iso() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def utc_stamp() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M%S")
+
+
+def git_sha() -> Optional[str]:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=BACKEND_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        ).stdout.strip() or None
+    except Exception:
+        return None

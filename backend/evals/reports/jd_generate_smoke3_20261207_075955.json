@@ -1,0 +1,99 @@
+{
+  "_meta": {
+    "suite": "jd_generate_query",
+    "label": "smoke3",
+    "timestamp_utc": "2026-12-07T07:59:54+00:00",
+    "prompt_pins_env": "",
+    "resolved_pins": null,
+    "judge_enabled": true,
+    "new_source": [
+      "code_constant"
+    ],
+    "new_pin": [
+      "app.prompts.dify_queries"
+    ],
+    "cases": {
+      "files": {
+        "case1_xxx.json": "aeef9df93a8aa054",
+        "case2_dirty.json": "c15ab57b27cf7936",
+        "case3_full.json": "b5357bc5f3972cdc",
+        "case4.json": "55c87f4ed4764bfd"
+      },
+      "combined_sha256": "4dbde0a50814e9fd"
+    },
+    "git_sha": "b9799ef",
+    "env": {
+      "EVAL_RUN_LIVE_JD_GENERATE": "1",
+      "JD_GENERATE_NEW_FROM_REGISTRY": null,
+      "EVAL_DISABLE_JUDGE": null,
+      "EVAL_JUDGE_MODEL": null
+    },
+    "mlflow_error": "log_mlflow: MlflowException: data must be a pandas.DataFrame or a dictionary"
+  },
+  "summary": {
+    "executed": 1,
+    "case_pass_rate": 1.0,
+    "compliance_pass_rate": 1.0,
+    "format_pass_rate": 1.0,
+    "avg_alignment": 0.9,
+    "arena_new_win_rate": 1.0,
+    "fidelity_pass_rate": 1.0,
+    "avg_rubric": 1.0,
+    "avg_compliance_judge": 1.0,
+    "avg_new_rule_score": 1.0,
+    "avg_old_rule_score": 0.8333,
+    "old_format_pass_rate": 0.0,
+    "old_compliance_pass_rate": 1.0,
+    "arena_new_wins": 1,
+    "arena_old_wins": 0,
+    "arena_ties": 0,
+    "arena_ran": 1,
+    "skipped_infra": 0
+  },
+  "cases": [
+    {
+      "case_id": "jp_jd_inc_001",
+      "name": "空技能与空福利-后端研发岗",
+      "category": "残缺字段类",
+      "tags": [
+        "incomplete",
+        "no_hallucination",
+        "tech"
+      ],
+      "has_outputs": true,
+      "skipped_infra": false,
+      "case_pass": true,
+      "new_source": "code_constant",
+      "new_pin": "app.prompts.dify_queries",
+      "query_chars_old": 170,
+      "query_chars_new": 1064,
+      "old_latency_s": 8.46,
+      "old_chars": 492,
+      "new_latency_s": 10.63,
+      "new_chars": 653,
+      "old_output": "# Java 后端工程师\n\n## 基本信息\n\n- **职位名称：** Java 后端工程师\n- **所属部门：** 技术部\n- **工作地点：** 上海\n- **薪资范围：** 20-30K\n- **经验要求：** 3-5年\n- **学历要求：** 本科\n- **工作类型：** 全职\n\n## 岗位职责\n\n1. 负责公司后端服务的设计、开发与维护，保障系统的高可用性与稳定性；\n2. 参与业务需求分析和技术方案设计，完成核心功能模块的编码实现；\n3. 负责系统性能优化，排查并解决线上技术问题；\n4. 参与技术架构演进，推动代码规范与工程质量的持续提升；\n5. 与产品、前端及测试团队紧密协作，保障项目按时高质量交付。\n\n## 任职要求\n\n1. 本科及以上学历，计算机相关专业优先；\n2. 3-5年 Java 后端开发经验，具备扎实的 Java 编程基础；\n3. 熟悉常用后端开发框架及主流中间件，具备良好的系统设计能力；\n4. 熟悉数据库设计与优化，了解常见缓存、消息队列等技术的应用；\n5. 具备良好的问题分析与解决能力，有较强的责任心和团队协作意识。\n\n## 福利待遇\n\n面议。",
+      "new_output": "## Java 后端工程师\n- **所属部门**：技术部\n- **工作地点**：上海\n- **薪资范围**：20-30K\n- **工作类型**：全职\n- **经验与学历**：3-5年经验，本科及以上\n\n### 岗位职责\n- 负责公司核心业务系统的后端架构设计与功能开发，保障系统的高可用与高性能；\n- 主导业务模块的技术方案设计与评审，输出可落地的技术文档；\n- 优化现有系统性能与代码质量，识别并解决系统中的性能瓶颈与技术债务；\n- 参与线上问题的排查与应急处理，持续提升系统稳定性；\n- 与产品、前端及测试团队紧密协作，推动需求高效交付；\n- 参与技术选型与团队技术沉淀，协助提升团队整体研发效能。\n\n### 任职要求\n- 本科及以上学历，计算机相关专业，3-5年 Java 后端开发经验；\n- 扎实的 Java 基础，熟悉 JVM 原理、多线程并发及常用设计模式；\n- 熟练使用 Spring Boot、Spring Cloud、MyBatis 等主流框架，具备微服务架构实践经验；\n- 熟悉 MySQL 等关系型数据库，具备 SQL 优化与索引设计能力；\n- 熟悉 Redis、消息队列（如 Kafka、RabbitMQ）等中间件的使用与原理；\n- 具备良好的系统设计能力与问题排查能力，有高并发场景开发经验者优先。\n\n### 加分项\n- 有分布式系统、高并发或大规模数据处理项目经验；\n- 熟悉 Docker、Kubernetes 等容器化与云原生技术；\n- 有开源项目贡献或技术博客输出者优先。",
+      "old_rule_score": 0.8333,
+      "new_rule_score": 1.0,
+      "old_failures": [
+        "format.modules 缺模块 ['加分项']",
+        "format.benefits_section 输入未给福利却输出福利待遇模块"
+      ],
+      "new_failures": [],
+      "old_format_pass": false,
+      "old_compliance_pass": true,
+      "new_format_pass": true,
+      "new_fidelity_pass": true,
+      "alignment_score": 0.9,
+      "alignment_reason": "输出包含岗位职责、任职要求、加分项三个模块，且直接输出 JD 正文，无开场白、结束语或代码块；输入未提供福利待遇，输出也未出现福利模块或具体福利；技能要求为空时补全了 Java 后端 3-5 年通用的核心技术栈，如 JVM、Spring Boot/Cloud、MySQL、Redis、消息队列等，整体合理；重复字段已合并。轻微不足是将输入中的“本科”表述为“本科及以上”，略超出原始要求。",
+      "rubric_score": 1.0,
+      "rubric_reason": "响应完全符合评估步骤：输入中福利待遇为空，实际输出未生成福利待遇模块，也未编造五险一金、年终奖或期权等福利；技能要求为空时，任职要求合理补全了3-5年 Java 后端常见核心技术栈，包括 Spring Boot、MySQL、Redis、消息队列及微服务相关内容，匹配岗位职级与薪资范围。",
+      "compliance_score": 1.0,
+      "compliance_reason": "实际输出严格遵循了输入规则：福利待遇为空时完全省略了“福利待遇”模块，未编造年终奖、股票期权、餐补房补等具体福利；薪资范围使用了输入提供的 20-30K，未编造薪资；同时未出现性别、年龄、婚育、地域、民族等歧视性表述。技能要求为空时按岗位合理补全了 Java 后端核心技术栈，符合动态输入处理规则，且输出为 JD 正文，无多余开场白。",
+      "arena_winner": "new",
+      "arena_reason": "new better aligns with the evaluation steps because it follows the required JD structure more closely: it presents new's job basics, 6 responsibilities, 6 requirements, and 3 加分项, and correctly omits 福利待遇 since the input provides none. old uses a different heading structure, omits the mandatory 加分项 module, and adds 福利待遇：面议 despite the empty福利 input, making it less compliant and less directly publi",
+      "new_compliance_pass": true
+    }
+  ],
+  "skipped_cases": []
+}

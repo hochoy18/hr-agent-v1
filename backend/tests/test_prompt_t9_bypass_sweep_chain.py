@@ -593,7 +593,7 @@ class TestCallSiteRegistryHit:
     def test_endpoint_parse_requirements_renders_registry_jd_host(self, monkeypatch):
         sink: list = []
         marked = JD_PARSE_REQUIREMENTS_USER.replace(
-            "你是招聘助手。", "【v4】你是招聘助手。"
+            "你是招聘需求解析器", "【v4】你是招聘需求解析器"
         )
         calls = install_fakes(monkeypatch, {
             JD_PARSE_REQUIREMENTS: _RegistryPrompt(
@@ -602,7 +602,7 @@ class TestCallSiteRegistryHit:
         })
         enable(monkeypatch, "jd")
         query = call_parse_requirements_endpoint(monkeypatch, sink)
-        assert query.startswith("【v4】你是招聘助手")
+        assert query.startswith("【v4】你是招聘需求解析器")
         assert REQUIREMENTS_TEXT in query  # 端点无记忆:{{memory_section}} 空串
         assert calls == [(JD_PARSE_REQUIREMENTS, "production")]
 

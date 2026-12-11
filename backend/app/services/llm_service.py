@@ -11,7 +11,12 @@ from typing import List, Dict, Any, Optional, AsyncGenerator
 # 移除了LangChain导入以避免兼容性问题
 
 from app.core.config import settings
-from app.core.observability import trace_embedding
+from app.core.observability import (
+    set_span_outputs,
+    trace_embedding,
+    traced_generation,
+    usage_from_openai,
+)
 from app.prompts.catalog import (
     GLOBAL_CONTEXT_WRAP,
     GLOBAL_SUGGESTIONS,
@@ -104,14 +109,19 @@ class LLMService:
             else:
                 messages.append({"role": "user", "content": message})
 
-            response = await self.client.chat.completions.create(
-                model=model or self.llm_model,
-                messages=messages,
-                temperature=0.7 if temperature is None else temperature,
-                max_tokens=2000
-            )
-
-            return response.choices[0].message.content
+            with traced_generation(
+                "llm.generate_response", model=model or self.llm_model, inputs=messages
+            ) as span:
+                response = await self.client.chat.completions.create(
+                    model=model or self.llm_model,
+                    messages=messages,
+                    temperature=0.7 if temperature is None else temperature,
+                    max_tokens=2000
+                )
+                content = response.choices[0].message.content
+                span.set_usage(usage_from_openai(getattr(response, "usage", None)))
+                set_span_outputs(span, {"content": content})
+                return content
 
         except Exception as e:
             logger.error(f"生成响应时出错: {e}")
@@ -144,22 +154,33 @@ class LLMService:
             else:
                 messages.append({"role": "user", "content": message})
 
-            # 流式传输响应
-            stream = await self.client.chat.completions.create(
-                model=self.llm_model,
-                messages=messages,
-                temperature=0.7,
-                max_tokens=2000,
-                stream=True
-            )
+            # 流式传输响应（generation 埋点：Langfuse 无 openai autolog，手工包；
+            # 用量在 DashScope 终止块里，边透传边捕获）
+            with traced_generation(
+                "llm.stream_response", model=self.llm_model, inputs=messages
+            ) as span:
+                stream = await self.client.chat.completions.create(
+                    model=self.llm_model,
+                    messages=messages,
+                    temperature=0.7,
+                    max_tokens=2000,
+                    stream=True
+                )
 
-            async for chunk in stream:
-                # DashScope 兼容模式会在流末尾发送 choices 为空的终止块（仅带用量统计），需跳过
-                if not chunk.choices:
-                    continue
-                delta = chunk.choices[0].delta
-                if delta and delta.content:
-                    yield delta.content
+                stream_usage = None
+                parts: List[str] = []
+                async for chunk in stream:
+                    if getattr(chunk, "usage", None):
+                        stream_usage = chunk.usage
+                    # DashScope 兼容模式会在流末尾发送 choices 为空的终止块（仅带用量统计），需跳过
+                    if not chunk.choices:
+                        continue
+                    delta = chunk.choices[0].delta
+                    if delta and delta.content:
+                        parts.append(delta.content)
+                        yield delta.content
+                span.set_usage(usage_from_openai(stream_usage))
+                set_span_outputs(span, {"content": "".join(parts)})
 
         except Exception as e:
             logger.error(f"流式传输响应时出错: {e}")
@@ -217,17 +238,24 @@ class LLMService:
         kwargs: dict = {}
         if seed is not None:
             kwargs["seed"] = seed
-        response = await self.client.chat.completions.create(
-            model=self.llm_model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=temperature,
-            max_tokens=max_tokens,
-            **kwargs,
-        )
-        return (response.choices[0].message.content or "").strip()
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        with traced_generation(
+            "llm.generate_structured", model=self.llm_model, inputs=messages
+        ) as span:
+            response = await self.client.chat.completions.create(
+                model=self.llm_model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                **kwargs,
+            )
+            content = (response.choices[0].message.content or "").strip()
+            span.set_usage(usage_from_openai(getattr(response, "usage", None)))
+            set_span_outputs(span, {"content": content})
+            return content
 
     async def generate_suggestions(self, query: str, context: str = "") -> List[str]:
         """
@@ -237,13 +265,19 @@ class LLMService:
             # 指令骨架宿主 global.suggestions（T9）；按行解析仍在本调用点
             prompt = _build_suggestions_prompt(query, context)
 
-            response = await self.client.chat.completions.create(
-                model=self.llm_model,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.7,
-                max_tokens=300
-            )
-            suggestions_text = response.choices[0].message.content.strip()
+            with traced_generation(
+                "llm.generate_suggestions", model=self.llm_model,
+                inputs=[{"role": "user", "content": prompt}],
+            ) as span:
+                response = await self.client.chat.completions.create(
+                    model=self.llm_model,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=0.7,
+                    max_tokens=300
+                )
+                suggestions_text = response.choices[0].message.content.strip()
+                span.set_usage(usage_from_openai(getattr(response, "usage", None)))
+                set_span_outputs(span, {"content": suggestions_text})
 
             # 解析建议
             suggestions = [s.strip() for s in suggestions_text.split("\n") if s.strip()]

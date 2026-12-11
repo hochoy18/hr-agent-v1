@@ -19,6 +19,7 @@ from typing import Any, Dict, Optional, Tuple
 from langchain_core.messages import AIMessageChunk, HumanMessage, SystemMessage
 from langgraph.config import get_stream_writer
 
+from app.core.observability import tracing_config
 from app.prompts.fragments import build_memory_section
 
 logger = logging.getLogger(__name__)
@@ -56,11 +57,15 @@ def _build_agent():
 
 
 def _inner_config(config: Dict[str, Any]) -> Dict[str, Any]:
-    """子图不带 checkpointer，剔除 checkpoint 相关键；保留 db/service 供工具注入。"""
+    """子图不带 checkpointer，剔除 checkpoint 相关键；保留 db/service 供工具注入。
+
+    剔除 config 同时会丢掉父图传播下来的 callbacks/metadata，故在这里重挂
+    Langfuse handler（当前 OTel span 仍在主图节点内 → 嵌进同一条 trace）。
+    """
     configurable = dict(config.get("configurable") or {})
     for key in ("thread_id", "checkpoint_ns", "checkpoint_id"):
         configurable.pop(key, None)
-    return {"configurable": configurable}
+    return {"configurable": configurable, **tracing_config()}
 
 
 def _text_of(message: Any) -> str:

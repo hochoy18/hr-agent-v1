@@ -9,6 +9,7 @@ from typing import List, Dict, Any, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.observability import set_span_outputs, traced_generation, usage_from_openai
 from app.prompts.kb_docs import build_kb_document_select_messages
 from app.services.llm_service import LLMService
 from app.services.lightweight_document_service import LightweightDocumentService
@@ -79,14 +80,19 @@ class KBSelectionService:
         )
 
         try:
-            # 使用确定性选择
-            response = await self.llm_service.client.chat.completions.create(
-                model=self.llm_service.llm_model,
-                messages=messages,
-                temperature=0,
-                max_tokens=400,
-            )
-            content = response.choices[0].message.content.strip()
+            # 使用确定性选择（裸 openai 出口，手工补 generation 埋点）
+            with traced_generation(
+                "llm.kb_document_select", model=self.llm_service.llm_model, inputs=messages
+            ) as span:
+                response = await self.llm_service.client.chat.completions.create(
+                    model=self.llm_service.llm_model,
+                    messages=messages,
+                    temperature=0,
+                    max_tokens=400,
+                )
+                content = response.choices[0].message.content.strip()
+                span.set_usage(usage_from_openai(getattr(response, "usage", None)))
+                set_span_outputs(span, {"content": content})
             # 尝试解析JSON
             selected: Dict[str, Any] = json.loads(content)
             # 基本验证

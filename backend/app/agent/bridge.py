@@ -21,6 +21,7 @@ from langgraph.types import Command
 
 from app.agent.graph import build_graph
 from app.agent.state import AgentState
+from app.core.observability import tracing_config
 from app.schemas.agent import AgentArtifact, AgentChatResponse, AgentStep
 
 if TYPE_CHECKING:
@@ -82,7 +83,11 @@ class AgentGraphService:
                 "agent_service": agent_service,
                 "user_id": user_id,
                 "thread_id": conversation_id or "",
-            }
+            },
+            # Langfuse 无 autolog：图入口显式挂 handler，session/user 在此绑定
+            **tracing_config(
+                session_id=conversation_id, user=str(user_id), trace_name="agent.chat"
+            ),
         }
         result = await self.graph.ainvoke(inputs, config)
         return self._response_from_result(result)
@@ -101,7 +106,10 @@ class AgentGraphService:
                 "agent_service": agent_service,
                 "user_id": user_id,
                 "thread_id": thread_id,
-            }
+            },
+            **tracing_config(
+                session_id=thread_id, user=str(user_id), trace_name="agent.resume"
+            ),
         }
         result = await self.graph.ainvoke(Command(resume=value), config)
         return self._response_from_result(result)
@@ -157,7 +165,12 @@ class AgentGraphService:
         }
         if extra_config:
             configurable.update(extra_config)
-        config = {"configurable": configurable}
+        config = {
+            "configurable": configurable,
+            **tracing_config(
+                session_id=conversation_id, user=str(user_id), trace_name="agent.stream"
+            ),
+        }
 
         saw_interrupt = False
         emitted_custom = False

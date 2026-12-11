@@ -92,7 +92,7 @@ JD 样例),对比 13 个渲染键:
 | 名字 | 事实源位置 | 调用点 | 状态/备注 |
 | --- | --- | --- | --- |
 | `jd.generate_query` | `app/prompts/dify_queries.py` `JD_GENERATE_QUERY_USER` + loader 化 `build_jd_query`(迁移前:dify_queries 内联组装) | resources.py wf1(同步/流式)、endpoints/hr_workflows.py generate-jd | P0 → T7 已迁 registry(builder 接缝,**AC2:端点与链两处调用共用同名户头,无第二户头——端点零改动即被治理**);需求标签行整段走 `{{label_lines}}` 块值 |
-| `jd.parse_requirements` | `app/prompts/resources.py` `JD_PARSE_REQUIREMENTS_USER`(迁移前:`app/agent/chains/resources.py` `_parse_requirements` 内联) | nodes/jd.py、core.py jd 链 | 近重复(vs `endpoint.requirements_parse`)→ T7 已迁 registry(链侧骨架;端点副本归 Phase 3 归一);记忆段走 `{{memory_section}}` 块值 |
+| `jd.parse_requirements` | `app/prompts/resources.py` `JD_PARSE_REQUIREMENTS_USER`(迁移前:`app/agent/chains/resources.py` `_parse_requirements` 内联) | nodes/jd.py、core.py jd 链 | 近重复(vs `endpoint.requirements_parse`)→ T7 已迁 registry(链侧骨架;端点副本归 Phase 3 归一);记忆段走 `{{memory_section}}` 块值;**R1 改写票**(Issue #14)见本文五节 |
 | `criteria.generate_query` | `app/prompts/dify_queries.py` `CRITERIA_GENERATE_QUERY_USER` + loader 化 `build_scoring_criteria_query`(迁移前:dify_queries 内联组装) | resources.py wf2(同步/流式)、endpoints/hr_workflows.py generate-scoring-criteria | P0 → T7 已迁 registry(同 `jd.generate_query` 接缝,端点/链共用一个户头);可选标签行走 `{{label_lines}}` 块值,`jd_content` 为空时 `\n\n` 邻接保持 |
 | `editing.jd_request_parse` | `app/prompts/editing.py` `EDITING_JD_REQUEST_PARSE_USER`(迁移前:`app/agent/chains/editing.py:47` 内联) | nodes/editing.py | T7 已迁 registry(`build_jd_request_parse_prompt` 接缝);JSON 单花括号字面量原样留在模板,记忆段走 `{{memory_section}}` |
 | `editing.criteria_request_parse` | `app/prompts/editing.py` `EDITING_CRITERIA_REQUEST_PARSE_USER`(迁移前:editing.py:117 内联) | nodes/editing.py | T7 已迁 registry(`build_criteria_request_parse_prompt` 接缝);同左 |
@@ -191,3 +191,45 @@ docs、suggestions、context_wrap、noctx)与迁移前逐字节一致——白�
   (capture/diff 两模式,基线可用 `git stash`/历史 checkout 复跑),证据可复现。
   清单与措辞取舍以本文为准。
 - 本票未触碰任何 MLflow 能力;Phase 1 起 `app/prompts/` 常量即 sync 的事实源。
+
+## 五、改写票记录
+
+### R1 `jd.parse_requirements`(Issue #14,2026-12-07)
+
+- **性质**:改写票——首次对已收编资产做措辞级重写(前 10 票均为迁移票,判据是
+  "白名单关闭态字节不变";改写票的判据是"质量不比旧版差",见 Issue #14 通过线)。
+- **冻结契约**:10 字段名(前后端协议)、槽位集 `{memory_section, text}`、末行骨架
+  `{{memory_section}}用户需求：{{text}}` 逐字节不变;链侧
+  (`_parse_requirements`/`_normalize_requirements`/`_fallback_parse`)与端点零代码改动。
+- **预期差异(render_diff 关闭态恰 3 键翻转,零多余)**:
+  `jd.parse_requirements.prompt`、`jd.parse_requirements.prompt(nomem)`、
+  `endpoint.parse-requirements.query`——同一常量经两渲染变体 + T9 归一的端点 builder
+  到达的三键;其余 70+ 键字节不变,即改写未越户头的机械证明。
+- **内容变化(取舍)**:开头句式"你是招聘助手"→"你是招聘需求解析器"(角色收窄);
+  新增 10 字段逐条规则(Q16 值域:education 大专/本科/硕士/博士/不限 归一、
+  experience 区间修格式+开放表述透传、job_type 未提及必须 null、
+  skills/benefits 必须字符串数组、location 纯城市名、salary X-YK/X-Y万/年+面议保留)、
+  JSON 返回骨架、1 完整 1 稀疏两个 mini 示例;保留并强化"不推断默认/不回声原句/
+  记忆指代以当前为准"纪律。旧版无归一化规则是 8 例基线失败的根因(见评测报告)。
+- **质量验证(A/B)**:`backend/tests/jd_parse_deepeval`(19 例×3 遍+GEval 裁判,
+  兜底命中=失败并披露)对 `@1`(旧)与新版本各跑一轮,
+  `backend/scripts/jd_parse_gate.py` 按四线判定;报告落 `backend/evals/reports/`。
+- **follow-up(Issue #14,2026-12-07)——补"原始输出格式纪律"评测线**:
+  - 动机:改写票新增的"只输出裸 JSON / 无 ``` 围栏 / skills 必须字符串数组 / 恰好 10 键"
+    等**格式指令**,原四线**测不到**——链侧 `_safe_json_loads` 会剥围栏、从散文抠 `{.*}`、
+    `_normalize_requirements` 会把字符串 skills 拆成数组并补/丢键;清洗后的 `parsed`
+    对违规完全不可见(兜底不命中,GEval 裁判拿的是 `json.dumps(parsed)`)。模型可在
+    无视新格式指令的情况下仍拿 100%。
+  - 判据:新增 `run_format_rules(原始响应)`(零 token、零网络),六项 `format.*` 并入每遍
+    `rule_score` 与 `case_pass`;`test_jd_parse` 用 `capture["response"]`(清洗前原文)跑该线。
+    离线 selfcheck 补 8 例钉死其松紧(围栏剥壳、散文包裹、缺/多/重复键、字符串数组、
+    非字符串值、坏 JSON 不崩、静默修复对照)。
+  - 哨兵:报告新增 `avg_raw_len`/`avg_llm_ms`(啰嗦/延迟哨兵,单发节点无 StepEfficiency 可言)。
+  - 门禁:加线⑤"啰嗦软线"(after `avg_raw_len` > before×`--len-ratio` 默认 1.2 仅告警,不判红,
+    缺 `avg_raw_len` 的旧报告自动跳过)。**口径提示**:因 `case_pass` 现含格式线,旧留档
+    报告与新报告不可直接比①③;若要刷新基线,`@1`/新版本两侧皆需用新套件重跑。
+- **中间态红灯(属预期,非回归)**:自本条 commit 起至 sync+晋升完成,
+  `test_prompt_consistency` 与 t10 活体层 3 项红"@production 与 Git 不符"——
+  漂移探测器的本职;晋升后自然归绿(终态判据)。
+- **晋升与回滚**:sync 生成新版本后,@production 移动由人工执行(治理约定);
+  回滚 = 别名指回旧版本,秒级。

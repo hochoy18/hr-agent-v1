@@ -33,7 +33,12 @@ from app.schemas.document import DocumentCreate, DocumentUpdate
 from app.core.config import settings
 from app.utils.text_utils import extract_text_content
 from app.services.lightweight_document_service import BaseDocumentService
-from app.core.observability import set_span_outputs, traced_span
+from app.core.observability import (
+    set_span_outputs,
+    traced_generation,
+    traced_span,
+    usage_from_openai,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -86,13 +91,19 @@ class EnhancedDocumentService(BaseDocumentService):
             # 10000 字截断是数据序列化,留在本调用点填 {{content}} 槽
             messages = build_docs_semantic_split_messages(content[:10000])
 
-            response = await self.llm_service.client.chat.completions.create(
-                model=self.llm_service.llm_model,
-                messages=messages,
-                temperature=0.2,
-                max_tokens=1000,
-            )
-            raw = response.choices[0].message.content or ""
+            # 裸 openai 出口，手工补 generation 埋点
+            with traced_generation(
+                "llm.semantic_split", model=self.llm_service.llm_model, inputs=messages
+            ) as span:
+                response = await self.llm_service.client.chat.completions.create(
+                    model=self.llm_service.llm_model,
+                    messages=messages,
+                    temperature=0.2,
+                    max_tokens=1000,
+                )
+                raw = response.choices[0].message.content or ""
+                span.set_usage(usage_from_openai(getattr(response, "usage", None)))
+                set_span_outputs(span, {"content": raw})
             points = [p.strip() for p in raw.split("~~") if p.strip()]
             if not points:
                 return []

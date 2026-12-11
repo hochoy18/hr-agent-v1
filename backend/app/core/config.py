@@ -191,8 +191,19 @@ class Settings(BaseSettings):
     # 上下文设置
     CONTEXT_LIMIT: int = Field(10, description="要检索的上下文文档数量")  # 要检索的上下文文档数量
 
-    # MLflow GenAI 可观测性（本地 tracking server：trace 自动采集 + 会话聚合）
-    # MLFLOW_ENABLED=False 时 observability 全部退化为 no-op，对现有链路零影响
+    # Langfuse 可观测性（ADR 0004 取代 MLflow；PR-1 起观测门面走这里）
+    # LANGFUSE_ENABLED=False 时观测门面对 Langfuse 全部退化为 no-op，业务零影响。
+    # 三键由 .env/env 注入；SDK 原生会自读环境变量 LANGFUSE_*，但 pydantic-settings
+    # 不落 os.environ，故门面显式传参（见 observability.init_observability）。
+    LANGFUSE_ENABLED: bool = False
+    LANGFUSE_BASE_URL: str = "https://cloud.langfuse.com"
+    LANGFUSE_PUBLIC_KEY: str = ""
+    LANGFUSE_SECRET_KEY: str = ""
+    # trace 归属环境（Langfuse project 内多环境隔离；默认 development，§2）
+    LANGFUSE_ENVIRONMENT: str = "development"
+
+    # MLflow GenAI 可观测性（过渡保留：MLflow trace 开关保留至 PR-3 才拆，ADR 0004）
+    # MLFLOW_ENABLED=False 时 MLflow autolog 侧退化为 no-op；观测门面已换 Langfuse
     MLFLOW_ENABLED: bool = False
     MLFLOW_TRACKING_URI: str = "http://127.0.0.1:5000"
     MLFLOW_EXPERIMENT_NAME: str = "hr-ai"

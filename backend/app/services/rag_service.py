@@ -28,7 +28,13 @@ from langchain_openai import ChatOpenAI
 from app.services.embedding_service import get_embedding_service
 from app.services.rerank_service import get_rerank_service
 from app.core.config import settings
-from app.core.observability import is_enabled, set_span_attributes, set_span_outputs, traced_span
+from app.core.observability import (
+    is_enabled,
+    set_span_attributes,
+    set_span_outputs,
+    traced_span,
+    tracing_config,
+)
 from app.prompts.catalog import (
     RAG_ANSWER,
     RAG_GENERAL_ANSWER,
@@ -142,7 +148,7 @@ class RAGService:
                 max_tokens=512
             )
 
-            raw = (enhancer_llm | StrOutputParser()).invoke(messages)
+            raw = (enhancer_llm | StrOutputParser()).invoke(messages, config=tracing_config())
             rewritten_query = question
             expanded_keywords: List[str] = []
 
@@ -500,7 +506,7 @@ class RAGService:
                 temperature=0,
                 max_tokens=50
             )
-            resp = classifier_llm.invoke(classification_prompt)
+            resp = classifier_llm.invoke(classification_prompt, config=tracing_config())
             content = getattr(resp, "content", str(resp))
             logger.info(f"KB意图分类结果: question='{question[:50]}...', response='{content}'")
             # 如果明确包含 GENERAL 且不包含 KB，不走知识库
@@ -642,7 +648,7 @@ class RAGService:
                 try:
                     general_messages = self._general_chat_messages(conversation_history, question)
                     # 使用真正的流式输出
-                    async for chunk in (self.llm | StrOutputParser()).astream(general_messages):
+                    async for chunk in (self.llm | StrOutputParser()).astream(general_messages, config=tracing_config()):
                         # 处理不同类型的chunk
                         if isinstance(chunk, str):
                             if chunk.strip():  # 只发送非空字符串
@@ -769,7 +775,7 @@ class RAGService:
 
                 try:
                     general_messages = self._general_chat_messages(conversation_history, question)
-                    async for chunk in (self.llm | StrOutputParser()).astream(general_messages):
+                    async for chunk in (self.llm | StrOutputParser()).astream(general_messages, config=tracing_config()):
                         if isinstance(chunk, str):
                             if chunk.strip():
                                 yield {"type": "chunk", "content": chunk}
@@ -806,7 +812,7 @@ class RAGService:
             # 流式传输LLM的响应
             try:
                 # 使用真正的流式输出
-                async for chunk in (self.llm | StrOutputParser()).astream(rag_messages):
+                async for chunk in (self.llm | StrOutputParser()).astream(rag_messages, config=tracing_config()):
                     # 处理不同类型的chunk
                     if isinstance(chunk, str):
                         if chunk.strip():  # 只发送非空字符串

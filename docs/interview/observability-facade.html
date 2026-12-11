@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>面试笔记 · 门面设计:观测 API 的统一接缝(HR Agent × Langfuse)</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #fff; --text: #1e2433; --muted: #5a6478;
+    --border: #e5e8f0; --accent: #5b5bd6; --ok: #1a7f37; --warn: #d1242f;
+    --code-bg: #0f1420; --code-text: #dbe4ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.7;
+  }
+  /* ---------- 布局:左侧目录 + 右侧正文 ---------- */
+  .layout { display: flex; align-items: flex-start; max-width: 1560px; margin: 0 auto; min-height: 100vh; }
+  #toc {
+    position: sticky; top: 0; flex: none; width: var(--tocw, 240px);
+    max-height: 100vh; overflow: auto;
+    padding: 26px 12px 26px 22px;
+    background: #fbfcfe; border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+  }
+  #toc .toc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  #toc .toc-title { font-size: 12.5px; font-weight: 700; letter-spacing: 3px; color: var(--muted); white-space: nowrap; }
+  #toc-toggle {
+    border: 1px solid var(--border); background: #fff; border-radius: 6px;
+    width: 26px; height: 26px; cursor: pointer; font-size: 14px; line-height: 1; color: var(--muted);
+    flex: none;
+  }
+  #toc-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  #toc nav a {
+    display: block; padding: 5px 9px; margin: 1px 0; border-radius: 7px;
+    font-size: 13px; color: var(--text); text-decoration: none; line-height: 1.45;
+  }
+  #toc nav a.sub { padding-left: 24px; font-size: 12.5px; color: var(--muted); }
+  #toc nav a:hover { background: #eceef8; }
+  #toc nav a.active { background: #e4e4f8; color: var(--accent); font-weight: 600; }
+  #toc.collapsed { width: 46px; padding: 26px 8px; align-items: center; }
+  #toc.collapsed nav, #toc.collapsed .toc-title { display: none; }
+  #toc.collapsed + .resizer { display: none; }
+  .resizer { width: 6px; flex: none; align-self: stretch; cursor: col-resize; }
+  .resizer:hover, body.resizing .resizer { background: rgba(91, 91, 214, .35); }
+  body.resizing { user-select: none; cursor: col-resize; }
+  main { flex: 1; min-width: 0; padding: 32px 56px 80px; }
+  /* ---------- 正文 ---------- */
+  h1 { font-size: 26px; margin-bottom: 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+  h2 { font-size: 19px; margin: 36px 0 12px; padding-left: 10px; border-left: 4px solid var(--accent); scroll-margin-top: 24px; }
+  h3 { font-size: 15.5px; margin: 20px 0 8px; scroll-margin-top: 24px; }
+  p, li { font-size: 14.5px; }
+  ul { padding-left: 22px; margin: 8px 0; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+          padding: 18px 20px; margin: 14px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px;
+          background: var(--card); border-radius: 10px; overflow: hidden; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #eef0fa; font-weight: 600; }
+  code { background: #eceef6; border-radius: 4px; padding: 1px 6px;
+         font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--code-bg); color: var(--code-text); border-radius: 10px;
+        padding: 14px 16px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; margin: 10px 0; }
+  pre code { background: none; color: inherit; padding: 0; }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 600; }
+  .pill.ok { background: #dafbe1; color: var(--ok); }
+  .pill.no { background: #ffebe9; color: var(--warn); }
+  .pill.mid { background: #fff8c5; color: #9a6700; }
+  .qa { border-left: 3px solid var(--accent); background: #f2f2fb; border-radius: 0 10px 10px 0;
+        padding: 10px 16px; margin: 12px 0; font-size: 14px; }
+  .qa b { color: var(--accent); }
+  .cmt { color: #7f8db8; }
+  a.x { color: var(--accent); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--border); padding-top: 14px; }
+  /* ---------- 窄屏与打印 ---------- */
+  @media (max-width: 900px) {
+    .layout { display: block; }
+    #toc { position: static; width: auto !important; max-height: none; border-right: none; border-bottom: 1px solid var(--border); }
+    #toc.collapsed { width: auto; }
+    #toc.collapsed nav { display: block; }
+    #toc-toggle, .resizer { display: none; }
+    main { padding: 24px 20px 60px; }
+  }
+  @media print { #toc, .resizer { display: none; } main { padding: 0; } }
+</style>
+</head>
+<body>
+
+<div class="layout" id="layout">
+
+  <!-- ==================== 左侧目录 ==================== -->
+  <aside id="toc">
+    <div class="toc-head">
+      <span class="toc-title">目录</span>
+      <button id="toc-toggle" title="收起 / 展开目录">«</button>
+    </div>
+    <nav>
+      <a href="#s0">0 · 一句话结论(开场白)</a>
+      <a href="#s1">1 · 接缝是真的:grep 证据</a>
+      <a href="#s2">2 · API 全集:业务侧方言</a>
+      <a href="#s3">3 · _SpanAdapter:语义翻译</a>
+      <a href="#s4">4 · 三级降级:观测不伤业务</a>
+      <a href="#s5">5 · tags 归一:形状裁决点</a>
+      <a href="#s6">6 · 为什么收口:四条实证</a>
+      <a class="sub" href="#s61">6.1 供应商细节封在一处</a>
+      <a class="sub" href="#s62">6.2 可 revert / 可测 / 不重复</a>
+      <a href="#s7">7 · 追问预案(Middle Man)</a>
+      <a href="#s8">8 · 一分钟电梯陈述</a>
+    </nav>
+  </aside>
+  <div class="resizer" id="toc-resizer" title="拖拽调整目录宽度"></div>
+
+  <!-- ==================== 正文 ==================== -->
+  <main>
+
+<h1>门面设计:观测 API 的统一接缝</h1>
+<div class="sub">Issue #18 · Langfuse 迁移 02(架构面)| 代码位置:<code>backend/app/core/observability.py</code>(1137 行,12 个公开函数)· 姊妹篇:<a class="x" href="langfuse-data-masking.html">Langfuse 数据脱敏</a></div>
+
+<h2 id="s0">0. 一句话结论(面试开场白)</h2>
+<div class="card">
+  <p>全项目约 50 个观测调用点、17 个消费文件,但<b>没有一行业务代码 import langfuse</b>——所有观测流量都从
+  <code>app/core/observability.py</code> 这一个门面上进出。门面不是"包装层空壳",它干两件事:
+  <b>语义翻译</b>(把 Langfuse 的真实形状翻译成 MLflow 时代定形的业务方言)和<b>故障隔离</b>
+  (三级降级到 no-op,平台坏了业务零感知)。所以这次 MLflow→Langfuse 换内核,业务签名全部冻结,
+  整个迁移是一个可单 commit revert 的 PR。</p>
+</div>
+
+<h2 id="s1">1. 接缝是真的:两条 grep 证据</h2>
+<pre><code>grep -rn "from langfuse" app/ main.py | grep -v observability.py
+<span class="cmt"># → 0 个模块:SDK 只被门面认识</span>
+
+grep -rln "from app.core.observability import" app/ main.py scripts/ tests/
+<span class="cmt"># → 17 个消费文件(bridge/routing/rag/llm/loader/dify/tests…)</span></code></pre>
+<p>这两条是"统一接缝"的<b>物理证据</b>,面试时先摆证据再讲设计:接缝不是 PPT 概念,是可以用
+一条命令验证的依赖方向——业务 → 门面 → SDK,反向依赖为零。<code>tests/</code> 也在消费名单里,
+意味着单测同样只 mock 门面这一层(见 6.2)。</p>
+
+<h2 id="s2">2. API 全集:业务说的"观测方言"</h2>
+<table>
+  <tr><th>分组</th><th>函数</th><th>业务语义</th></tr>
+  <tr><td>生命周期</td><td><code>is_enabled</code> / <code>init_observability</code></td><td>开关与一次性初始化(main.py 启动钩子)</td></tr>
+  <tr><td>链路绑定</td><td><code>set_trace_context</code> / <code>tracing_config</code></td><td>session/user/tags 绑定;给 LangChain 的 config 片段(callbacks+metadata)</td></tr>
+  <tr><td>Span 面</td><td><code>traced_span</code> / <code>traced_generation</code></td><td>上下文管理器,返回<b>稳定方法面对象</b>(不是 SDK 原生对象)</td></tr>
+  <tr><td>写值面</td><td><code>set_span_outputs</code> / <code><wbr>set_span_attributes</wbr></code> / <code><wbr>record_prompt_source</wbr></code></td><td>对"可能是 no-op"的 span 安全写入;prompt 溯源记账</td></tr>
+  <tr><td>装饰器面</td><td><code>trace_embedding</code> / <code>trace_dify_sync</code> / <code>trace_dify_stream</code></td><td>一行装饰挂 EMBEDDING / Dify 调用链</td></tr>
+</table>
+<p>关键设计:这套形状的<b>词汇是 MLflow 时代定下来的</b>(LiveSpan 式的 <code>set_*</code> 方法、dict 形态的
+tags)。#18 票面验收第 1 条就是"签名冻结"——门面 API 不变,内核换人。业务侧对"底下是 MLflow 还是
+Langfuse"零知情,这正是门面的定义性收益。</p>
+
+<h2 id="s3">3. _SpanAdapter:门面在翻译什么(最硬的例子)</h2>
+<p>Langfuse 的 <code>observation.update(metadata=…)</code> 是<b>整字典替换</b>;MLflow LiveSpan 的
+<code>set_attribute(k, v)</code> 是<b>增量合并</b>。看真实调用点 <code>rag_service.py</code>:</p>
+<pre><code>set_span_attributes(span, {"terms": terms})          <span class="cmt"># L244</span>
+set_span_attributes(span, {"search_error": …})       <span class="cmt"># L322 —— 若直通 update,terms 被抹掉</span></code></pre>
+<p>适配器(L651)用本地累积消掉这个语义差:</p>
+<pre><code>class _SpanAdapter:
+    def __init__(self, observation):
+        self._obs = observation
+        self._metadata = {}                     <span class="cmt"># 本地账本</span>
+    def set_attribute(self, key, value):
+        if value is None: return                <span class="cmt"># None 不落</span>
+        self._metadata[key] = value             <span class="cmt"># 合并</span>
+        self._obs.update(metadata=dict(self._metadata))   <span class="cmt"># 整体重发</span></code></pre>
+<p>调用方重复 set 依然幂等追加,"替换 vs 合并"的供应商差异被完全封死。同一个适配器还顺手收口了三件事:
+<code>set_inputs/outputs</code> 过 <code>_clip</code>(<b>2000 字截断在全项目唯一一处执行</b>);
+<code>set_usage → usage_details</code>(平台自动计成本的字段名映射);
+<code>set_error → level+status_message</code>。<b>适配器不是透传,是在翻译语义。</b></p>
+
+<h2 id="s4">4. 三级降级:观测系统永远不能伤业务</h2>
+<p><code>init_observability</code>(L65-109)三道闸,每道只是"记日志 + 返回 False":</p>
+<pre><code>① LANGFUSE_ENABLED=False      → 配置面关闭,直接 no-op
+② Langfuse(**kwargs) 构造抛异常 → except Exception 吞掉(依赖/网络坏了)
+③ client.auth_check() 失败     → 密钥错了,降级</code></pre>
+<p>降级后的形态:各入口函数首行查 <code>_enabled</code>,<code>traced_span</code> 交给业务的是
+<code>_NoopSpan</code>(L603,<b>方法体全是 pass</b>),装饰器直接原样返回被装饰函数。效果是——
+<b>平台整体宕机时,应用行为 = 从没接过观测</b>:零异常路径、零栈开销(空 pass,不是 raise-then-catch)。
+这套 if/else 若散在 50 个调用点里,漏一处就是生产事故;收口后每个函数只需入口查一次。</p>
+
+<h2 id="s5">5. tags 归一:数据形状的唯一裁决点</h2>
+<pre><code>def _tags_to_list(tags):                       <span class="cmt"># L138</span>
+    if isinstance(tags, dict):
+        return [f"{k}={v}" for k, v in tags.items() if v is not None]
+    return [str(t) for t in tags if t is not None]</code></pre>
+<p>业务用结构化 dict <code>{"route.intent": "chat"}</code>(可命名空间、可类型检查),Langfuse 要扁平
+list <code>["route.intent=chat"]</code>;<code>None</code> 值键跳过,与 MLflow 时代行为一致——路由失败时
+<code>dest_node=None</code> 不会在平台产生 <code>"dest_node=None"</code> 脏标签。形状约定只写一次,
+平台将来原生支持嵌套 tags,还是只改这一个函数。</p>
+
+<h2 id="s6">6. 为什么收口而不是各处直连 SDK(用迁移本身当论据)</h2>
+
+<h3 id="s61">6.1 供应商细节封在一处</h3>
+<p>这次迁移在 SDK 源码里挖出的坑,全部死磕在门面内部,业务 0 感知:</p>
+<table>
+  <tr><th>SDK 真实形状</th><th>门面内的处置</th></tr>
+  <tr><td><code>mask_otel_spans</code> 钩子 None 的双命运(raise=静默丢整批 / None=放行)</td><td>fail-open 实现 + 哨兵单测(见姊妹篇 §3.4)</td></tr>
+  <tr><td>async LangGraph 节点回调跑在 langchain 拷贝的 context 里,<code>propagate_attributes</code> 触达不了</td><td>contextvar 根 handler 注册表 + 标记 span 通道(<code>_root_handler_var</code>)</td></tr>
+  <tr><td><code>trace_context</code> 不带 parent 时 SDK 合成<b>随机父 id</b> → 悬挂 observation</td><td><code>_binding_trace_context</code> 强制带 <code>parent_span_id</code></td></tr>
+  <tr><td>5.3.0 的 <code>CallbackHandler(session_id=…)</code> 构造参数根本不存在</td><td>session 经 metadata 到达链根,门面统一收编</td></tr>
+</table>
+<p>SDK 升级到 5.4/6.x,爆炸半径 = <b>一个文件</b>;直连模式下每个坑 × 50 个调用点。</p>
+
+<h3 id="s62">6.2 可 revert、可测、不重复</h3>
+<ul>
+  <li><b>可 revert</b>:业务签名零变化,回滚 = revert 门面+接线这一个 commit;直连模式 revert 面 = 全应用。</li>
+  <li><b>可测</b>:51 个单测只 mock 一个模块(Langfuse 类 + monkeypatch 掉 init/propagate);若 SDK 散在
+      各 service,每个测试都要配一套假 SDK 管线。</li>
+  <li><b>降级不重复</b>:三道闸写一次;直连模式下每处都要自己 try/except,<b>必漏</b>。</li>
+</ul>
+
+<h2 id="s7">7. 追问预案</h2>
+<div class="qa">Q:这不就是 Middle Man(空壳转发)code smell 吗?<br>
+A:Middle Man 指"只转发、不添行为"的壳。这个门面背后是 metadata 累积、截断唯一执行点、tags 归一、
+绑定修复、标记 span、三级降级——<b>12 个函数的接口,1100 行的行为</b>。按 deep-module 判据
+(小接口 + 大行为 = 有深度)它是挣到存在感的;哪天只剩转发,才该删。</div>
+<div class="qa">Q:门面会不会变成上帝文件(什么都往里塞)?<br>
+A:边界按"是不是观测语义"划:脱敏规则、绑定、adapter 都属观测域;业务逻辑、平台读回(在 scripts/)、
+prompt 注册(loader)都不进。1137 行、内部分 7 个注释分区,再胀就按 生命周期/span 面/装饰器面 拆子模块——
+门面 API 不变,拆的只是内部文件,这正是收口的自由度。</div>
+<div class="qa">Q:no-op 用空对象而不是 if 判断,理由?<br>
+A:空对象(_NoopSpan)让调用方<b>无条件走同一条代码路径</b>,不存在"enabled 分支写错漏测"的问题;
+且 <code>set_span_outputs</code> 这类写值函数对 adapter 和 noop 一视同仁(鸭子类型),业务不需要知道手里
+的 span 是真是假。</div>
+<div class="qa">Q:迁移中门面怎么保证"没改坏业务语义"?<br>
+A:验收第 1 条签名冻结 + 静态门禁:扫描所有 LLM 调用点必须经 <code>tracing_config</code> 接线;
+golden 评测线(jd 套件 20 例)对观测改动无感——这本身就是接缝存在的证明:换内核不该动输出一个字节。</div>
+
+<h2 id="s8">8. 一分钟电梯陈述</h2>
+<div class="card">
+<p>"我们的观测层是一个门面:17 个文件、约 50 个调用点,但全项目没有一行业务代码 import langfuse,
+一条 grep 就能验证接缝。门面干两件事——<b>语义翻译</b>:比如 Langfuse 的 update(metadata=) 是整字典替换,
+业务按 MLflow 习惯反复 set,适配器本地累积后整体重发,把供应商差异吃掉;2000 字截断、tags dict→扁平 list
+都只有一处执行。<b>故障隔离</b>:配置关闭、构造抛异常、auth 失败三道闸统一降到 no-op 空对象,平台宕机时
+应用行为和没接观测完全一样。收益在迁移本身兑现:MLflow→Langfuse 换内核,业务签名零变化、单测只 mock
+一个模块、整票一个可 revert 的 PR。别人问这是不是 Middle Man——12 个函数的接口后面站着 1100 行行为,
+deep module,不是壳。"</p>
+</div>
+
+<footer>HR Agent v1 · docs/interview · 2026-12-11 更新 · 对应提交:Issue #18(feature/prompt-jd-parse-optimize);源码真相以 backend/app/core/observability.py 为准,行号以该文件当前版本为锚</footer>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  var layout  = document.getElementById('layout');
+  var toc     = document.getElementById('toc');
+  var toggle  = document.getElementById('toc-toggle');
+  var resizer = document.getElementById('toc-resizer');
+  var KEY_W = 'lffacade-toc-w', KEY_C = 'lffacade-toc-collapsed';   /* 与脱敏篇 key 隔离,同域不互踩 */
+
+  function syncToggle() { toggle.textContent = toc.classList.contains('collapsed') ? '»' : '«'; }
+  if (localStorage.getItem(KEY_C) === '1') toc.classList.add('collapsed');
+  syncToggle();
+  toggle.addEventListener('click', function () {
+    toc.classList.toggle('collapsed');
+    localStorage.setItem(KEY_C, toc.classList.contains('collapsed') ? '1' : '0');
+    syncToggle();
+  });
+
+  function setW(px) {
+    px = Math.min(Math.max(px, 180), 420);
+    layout.style.setProperty('--tocw', px + 'px');
+    localStorage.setItem(KEY_W, px);
+  }
+  setW(parseInt(localStorage.getItem(KEY_W) || '240', 10));
+  var dragging = false;
+  resizer.addEventListener('mousedown', function (e) {
+    dragging = true; e.preventDefault();
+    document.body.classList.add('resizing');
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (!dragging) return;
+    setW(e.clientX - layout.getBoundingClientRect().left);
+  });
+  window.addEventListener('mouseup', function () {
+    if (!dragging) return;
+    dragging = false;
+    document.body.classList.remove('resizing');
+  });
+
+  var links   = Array.prototype.slice.call(toc.querySelectorAll('nav a'));
+  var targets = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  function onScroll() {
+    var line = window.scrollY + 96, idx = -1;
+    targets.forEach(function (t, i) {
+      if (!t) return;
+      if (t.getBoundingClientRect().top + window.scrollY <= line) idx = i;
+    });
+    links.forEach(function (l, i) { l.classList.toggle('active', i === idx); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>
