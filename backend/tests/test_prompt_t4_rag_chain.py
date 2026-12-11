@@ -6,7 +6,7 @@
   scripts/prompt_render_diff.py 的 `rag.*` 四键(20/20);真实 registry 开启态
   复核与回滚演练见 scripts/test_mlflow_p4_rag_chain.py;
 - fake registry 替换 ``loader._fetch_from_registry``,全程不连真实 server;
-- 改写开关(KB_QUERY_ENHANCE_ENABLED)与分组白名单(MLFLOW_PROMPTS_GROUPS)
+- 改写开关(KB_QUERY_ENHANCE_ENABLED)与分组白名单(LANGFUSE_PROMPTS_GROUPS)
   两条独立语义分别钉住(AC2/AC3)。
 """
 from __future__ import annotations
@@ -69,10 +69,10 @@ def fill(template: str, **kw) -> str:
 def hermetic(monkeypatch):
     """钉死配置与缓存:不继承本机 .env,rag 白名单默认关闭,测试间零串扰。"""
     monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)  # T6:裸 env 漏进 shell 不翻转本套件
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", False, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", "", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_LABEL", "production", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
     monkeypatch.setattr(settings, "KB_QUERY_ENHANCE_ENABLED", True, raising=False)
     monkeypatch.setattr(settings, "KB_QUERY_EXPANSION_MAX_TERMS", 6, raising=False)
     clear_prompt_cache()
@@ -81,8 +81,8 @@ def hermetic(monkeypatch):
 
 
 def enable(monkeypatch, groups: str):
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", True, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", groups, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", True, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", groups, raising=False)
 
 
 def install_fakes(monkeypatch, by_name: dict):
@@ -187,7 +187,7 @@ class TestCallSiteRegistryHit:
     def test_kb_routing_resolves_name_and_registry_wording(self, svc, monkeypatch):
         marked = RAG_KB_ROUTING_TEXT.replace("你是一个分类器。", "【v7】你是一个分类器。")
         calls = install_fakes(monkeypatch, {
-            RAG_KB_ROUTING: _RegistryPrompt(version=7, template=[{"role": "user", "content": marked}]),
+            RAG_KB_ROUTING: _RegistryPrompt(version=7, prompt=[{"role": "user", "content": marked}]),
         })
         enable(monkeypatch, "rag")
         out = svc._kb_routing_prompt(Q)
@@ -197,7 +197,7 @@ class TestCallSiteRegistryHit:
     def test_answer_resolves_name_and_registry_context(self, svc, monkeypatch):
         marked_sys = RAG_ANSWER_SYSTEM.replace("你是一个智能助手", "【v3】你是一个智能助手")
         calls = install_fakes(monkeypatch, {
-            RAG_ANSWER: _RegistryPrompt(version=3, template=[
+            RAG_ANSWER: _RegistryPrompt(version=3, prompt=[
                 {"role": "system", "content": marked_sys},
                 {"role": "user", "content": "{{question}}"},
             ]),
@@ -213,7 +213,7 @@ class TestCallSiteRegistryHit:
         g_marked = RAG_GENERAL_ANSWER_SYSTEM.replace("你是一个智能助手", "【g v2】")
         calls = install_fakes(monkeypatch, {
             RAG_QUERY_ENHANCE: boom,
-            RAG_GENERAL_ANSWER: _RegistryPrompt(version=2, template=[
+            RAG_GENERAL_ANSWER: _RegistryPrompt(version=2, prompt=[
                 {"role": "system", "content": g_marked},
                 {"role": "user", "content": "{{question}}"},
             ]),
@@ -234,7 +234,7 @@ class TestShapeGuards:
         """UI 直改删掉 {{context}} → 检索数据会静默丢 → 双向相等守卫回退兜底。"""
         bad = RAG_ANSWER_SYSTEM.replace("{{context}}", "(此处应有上下文)")
         install_fakes(monkeypatch, {
-            RAG_ANSWER: _RegistryPrompt(version=9, template=[
+            RAG_ANSWER: _RegistryPrompt(version=9, prompt=[
                 {"role": "system", "content": bad},
                 {"role": "user", "content": "{{question}}"},
             ]),
@@ -248,7 +248,7 @@ class TestShapeGuards:
     def test_role_shape_change_on_single_message_host_falls_back(self, svc, monkeypatch):
         """kb_routing 登记为单条 user;registry 版多出 system → 宿主取文本守卫回退。"""
         install_fakes(monkeypatch, {
-            RAG_KB_ROUTING: _RegistryPrompt(version=4, template=[
+            RAG_KB_ROUTING: _RegistryPrompt(version=4, prompt=[
                 {"role": "system", "content": "你是分类器"},
                 {"role": "user", "content": RAG_KB_ROUTING_TEXT},
             ]),
@@ -323,7 +323,7 @@ class TestGroupRollbackIsolation:
         """把 rag 移出白名单(=单分组回滚):其他分组照走 registry,rag 零网络回兜底。"""
         r_marked = RAG_KB_ROUTING_TEXT.replace("你是一个分类器。", "【不应被解析】")
         calls = install_fakes(monkeypatch, {
-            RAG_KB_ROUTING: _RegistryPrompt(version=1, template=[{"role": "user", "content": r_marked}]),
+            RAG_KB_ROUTING: _RegistryPrompt(version=1, prompt=[{"role": "user", "content": r_marked}]),
         })
         enable(monkeypatch, "global,fragments,router,chat")
         assert svc._kb_routing_prompt(Q) == fill(RAG_KB_ROUTING_TEXT, question=Q)
@@ -339,9 +339,9 @@ class TestGroupRollbackIsolation:
         host = CHAT_ANSWER_WITH_MEMORY_TEXT.replace("请结合以下历史对话记忆", "【不应被解析】")
         calls = install_fakes(monkeypatch, {
             CHAT_ANSWER_WITH_MEMORY: _RegistryPrompt(
-                version=1, template=[{"role": "user", "content": host}]
+                version=1, prompt=[{"role": "user", "content": host}]
             ),
-            RAG_KB_ROUTING: _RegistryPrompt(version=1, template=[
+            RAG_KB_ROUTING: _RegistryPrompt(version=1, prompt=[
                 {"role": "user", "content": RAG_KB_ROUTING_TEXT.replace("你是一个分类器。", "【rag v1】你是一个分类器。")}
             ]),
         })

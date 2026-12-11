@@ -165,11 +165,11 @@ def init_eval_mlflow() -> None:
 def eval_trace(case_id: str) -> Iterator[Any]:
     """AC1 载体：一条用例 = 一条 trace（span `dify_eval:{case_id}`）。
 
-    span 内的 prompt 解析自动挂 ``mlflow.linkedPrompts``（registry 命中由
-    load_prompt(link_to_model=True) 写入，缓存命中由 loader 补记），trace 标签再
-    给出 `eval_case_id`/`eval_prompt_pin`/`eval_prompt_versions`——两轮 A/B 的
-    trace 在 UI 按标签筛同一用例、按 linkedPrompts 分组版本，即为「可比对」。
-    未激活时原样透传（离线默认路径零 mlflow 触碰，纪律不变）。
+    #19 换轨注记：linkedPrompts 机制已删——prompt 的 trace 可见性现走 Langfuse
+    侧（原生 prompt 链接 + metadata 三件套，见 app/core/observability.py）。MLflow
+    侧本 trace 仍给 `eval_case_id`/`eval_prompt_pin`/`eval_prompt_versions` 标签，
+    两轮 A/B 按标签筛同一用例可比对；本 shim 整体重写为 Langfuse 归 PR-3
+    （plan §3）。未激活时原样透传（离线默认路径零 mlflow 触碰，纪律不变）。
     """
     if not _mlflow_active:
         yield None

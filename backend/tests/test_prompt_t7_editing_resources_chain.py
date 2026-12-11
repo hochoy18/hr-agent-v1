@@ -126,18 +126,18 @@ def fill(template: str, **kw) -> str:
 def hermetic(monkeypatch):
     """钉死配置与缓存:不继承本机 .env,T7 分组白名单默认关闭,零串扰。"""
     monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", False, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", "", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_LABEL", "production", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
     clear_prompt_cache()
     yield
     clear_prompt_cache()
 
 
 def enable(monkeypatch, groups: str):
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", True, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", groups, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", True, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", groups, raising=False)
 
 
 def install_fakes(monkeypatch, by_name: dict):
@@ -434,7 +434,7 @@ class TestNoSecondAccount:
         monkeypatch.setattr(hwe, "DifyService", _Dify)
         marked = JD_GENERATE_QUERY_USER.replace("请基于以下招聘需求生成一份", "【v2】请基于以下招聘需求生成一份")
         calls = install_fakes(monkeypatch, {
-            JD_GENERATE_QUERY: _RegistryPrompt(version=2, template=[{"role": "user", "content": marked}]),
+            JD_GENERATE_QUERY: _RegistryPrompt(version=2, prompt=[{"role": "user", "content": marked}]),
         })
         enable(monkeypatch, "jd")
         asyncio.run(hwe.generate_job_description(
@@ -461,13 +461,13 @@ class TestCallSiteRegistryHit:
 
     def test_editing_hosts_bind_own_names(self, monkeypatch):
         fakes = {
-            EDITING_JD_REQUEST_PARSE: _RegistryPrompt(version=2, template=self._user(self._marked(
+            EDITING_JD_REQUEST_PARSE: _RegistryPrompt(version=2, prompt=self._user(self._marked(
                 EDITING_JD_REQUEST_PARSE_USER, "你是 HR Agent 的 JD 修改请求解析器", "【e2】"))),
-            EDITING_CRITERIA_REQUEST_PARSE: _RegistryPrompt(version=3, template=self._user(self._marked(
+            EDITING_CRITERIA_REQUEST_PARSE: _RegistryPrompt(version=3, prompt=self._user(self._marked(
                 EDITING_CRITERIA_REQUEST_PARSE_USER, "你是 HR Agent 的评分标准修改请求解析器", "【c3】"))),
-            EDITING_JD_REWRITE: _RegistryPrompt(version=4, template=self._user(self._marked(
+            EDITING_JD_REWRITE: _RegistryPrompt(version=4, prompt=self._user(self._marked(
                 EDITING_JD_REWRITE_USER, "你是专业招聘 JD 编辑器", "【r4】"))),
-            EDITING_CRITERIA_REWRITE: _RegistryPrompt(version=5, template=self._user(self._marked(
+            EDITING_CRITERIA_REWRITE: _RegistryPrompt(version=5, prompt=self._user(self._marked(
                 EDITING_CRITERIA_REWRITE_USER, "你是专业简历评分标准编辑器", "【s5】"))),
         }
         calls = install_fakes(monkeypatch, fakes)
@@ -499,9 +499,9 @@ class TestCallSiteRegistryHit:
 
     def test_resources_and_jd_hosts_bind_own_names(self, monkeypatch):
         fakes = {
-            RESOURCES_DELETE_REQUEST_PARSE: _RegistryPrompt(version=2, template=self._user(self._marked(
+            RESOURCES_DELETE_REQUEST_PARSE: _RegistryPrompt(version=2, prompt=self._user(self._marked(
                 RESOURCES_DELETE_REQUEST_PARSE_USER, "你是 HR Agent 的删除请求解析器", "【d2】"))),
-            JD_PARSE_REQUIREMENTS: _RegistryPrompt(version=6, template=self._user(self._marked(
+            JD_PARSE_REQUIREMENTS: _RegistryPrompt(version=6, prompt=self._user(self._marked(
                 JD_PARSE_REQUIREMENTS_USER, "你是招聘需求解析器", "【p6】"))),
         }
         calls = install_fakes(monkeypatch, fakes)
@@ -522,9 +522,9 @@ class TestCallSiteRegistryHit:
 
     def test_interview_t7_hosts_bind_own_names(self, monkeypatch):
         fakes = {
-            INTERVIEW_PLAN_QUERY: _RegistryPrompt(version=2, template=self._user(
+            INTERVIEW_PLAN_QUERY: _RegistryPrompt(version=2, prompt=self._user(
                 "【q2】请根据候选人简历、JD要求和简历评分结果生成一份结构化面试计划。")),
-            INTERVIEW_CANDIDATE_RESOLVE: _RegistryPrompt(version=3, template=self._user(self._marked(
+            INTERVIEW_CANDIDATE_RESOLVE: _RegistryPrompt(version=3, prompt=self._user(self._marked(
                 INTERVIEW_CANDIDATE_RESOLVE_USER, "你是 HR Agent 的候选人解析器", "【h3】"))),
         }
         calls = install_fakes(monkeypatch, fakes)
@@ -544,7 +544,7 @@ class TestCallSiteRegistryHit:
     def test_criteria_generate_binds_own_name(self, monkeypatch):
         marked = self._marked(CRITERIA_GENERATE_QUERY_USER, "请基于以下JD内容", "【v7】")
         calls = install_fakes(monkeypatch, {
-            CRITERIA_GENERATE_QUERY: _RegistryPrompt(version=7, template=self._user(marked)),
+            CRITERIA_GENERATE_QUERY: _RegistryPrompt(version=7, prompt=self._user(marked)),
         })
         enable(monkeypatch, "criteria")
         out = build_scoring_criteria_query(JD_CONTENT, {"岗位名称": "后端工程师"})
@@ -620,7 +620,7 @@ class TestGroupRollbackIsolation:
         (缓存按启用态失效,回滚 ≤TTL 在 p7 真实环境脚本复核,这里验名单判定本身)。"""
         marked = EDITING_CRITERIA_REWRITE_USER.replace("你是专业简历评分标准编辑器", "【v9】你是专业简历评分标准编辑器")
         calls = install_fakes(monkeypatch, {
-            EDITING_CRITERIA_REWRITE: _RegistryPrompt(version=9, template=[
+            EDITING_CRITERIA_REWRITE: _RegistryPrompt(version=9, prompt=[
                 {"role": "user", "content": marked}]),
         })
         enable(monkeypatch, "editing")
@@ -647,7 +647,7 @@ class TestShapeGuards:
         """registry 版删掉 {{candidate_list}} 槽:列表数据不静默丢,回退兜底渲染。"""
         truncated = INTERVIEW_CANDIDATE_RESOLVE_USER.replace("{{candidate_list}}", "")
         calls = install_fakes(monkeypatch, {
-            INTERVIEW_CANDIDATE_RESOLVE: _RegistryPrompt(version=9, template=self._user(truncated)),
+            INTERVIEW_CANDIDATE_RESOLVE: _RegistryPrompt(version=9, prompt=self._user(truncated)),
         })
         enable(monkeypatch, "interview")
         agent, seen = make_resolve_agent('{"status":"no_specific"}', CANDIDATES)
@@ -665,7 +665,7 @@ class TestShapeGuards:
     def test_extra_message_shape_falls_back(self, monkeypatch, caplog):
         """registry 版多出 system 消息:单条 user 形状守卫回退。"""
         install_fakes(monkeypatch, {
-            EDITING_JD_REWRITE: _RegistryPrompt(version=3, template=[
+            EDITING_JD_REWRITE: _RegistryPrompt(version=3, prompt=[
                 {"role": "system", "content": "多余的一条"},
                 {"role": "user", "content": EDITING_JD_REWRITE_USER},
             ]),
@@ -683,7 +683,7 @@ class TestShapeGuards:
     def test_registry_extra_slot_falls_back(self, monkeypatch, caplog):
         """registry 版多出调用方永远不会提供的槽:同样回退,防"半渲染"文本送出。"""
         install_fakes(monkeypatch, {
-            RESOURCES_DELETE_REQUEST_PARSE: _RegistryPrompt(version=2, template=self._user(
+            RESOURCES_DELETE_REQUEST_PARSE: _RegistryPrompt(version=2, prompt=self._user(
                 RESOURCES_DELETE_REQUEST_PARSE_USER + "\n{{unknown_block}}"
             )),
         })

@@ -2,23 +2,26 @@
 
 解析语义(接缝 ① 首批单测的全部断言对象):
 
-- **直通**:白名单未命中(``MLFLOW_PROMPTS_ENABLED=False``,或分组不在
-  ``MLFLOW_PROMPTS_GROUPS``)→ 直接返回 catalog 兜底常量,零网络、零缓存;
+- **直通**:白名单未命中(``LANGFUSE_PROMPTS_ENABLED=False``,或分组不在
+  ``LANGFUSE_PROMPTS_GROUPS``)→ 直接返回 catalog 兜底常量,零网络、零缓存;
 - **命中**:白名单命中且缓存过期 → 走 registry,写入 TTL 缓存;
 - **缓存**:白名单命中且缓存未过期 → 直接返回缓存值,不再走网络;
-- **回退**:registry 失联 / 名字缺失 / 别名未晋升 → WARNING + 兜底常量,
+- **回退**:registry 失联 / 名字缺失 / label 未打 → WARNING + 兜底常量,
   请求绝不中断(对齐 observability"基础设施故障不阻断业务"的纪律)。
 
-与 trace 开关(``MLFLOW_ENABLED``)解耦:本模块只在 ``MLFLOW_PROMPTS_ENABLED``
-为真时触碰 mlflow,并在首次取数前自行 set_tracking_uri。
+与 trace 开关(``LANGFUSE_ENABLED``)解耦:本模块只在 ``LANGFUSE_PROMPTS_ENABLED``
+为真时触碰 Langfuse registry(client 构造见 ``app.prompts.platform``,门面启用时
+复用其实例)。registry 边界调用一律 ``cache_ttl_seconds=0`` 旁路 SDK 内建缓存
+(SDK 默认 60s SWR)——本模块的 TTL 缓存是唯一权威,Issue #19 AC1 有单测钉死。
 
-trace 链接:registry 命中时 ``mlflow.genai.load_prompt(link_to_model=True)``
-会把版本写进当前活跃 span 的 ``mlflow.linkedPrompts``;缓存命中路径由
-``_link_prompt_to_active_trace`` 补记同一属性,保证**每条** trace 都能按
-prompt 版本分组。链接是附加信息,任何失败静默,绝不影响解析结果。
+trace 链接(Issue #19 换轨):MLflow 时代的 linkedPrompts 内部 API hack 已删,
+registry/cache 命中改经 ``observability.link_prompt_to_trace`` 写 Langfuse 原生
+prompt↔trace 链接(后端只对 generation 类 observation 建链);metadata 三件套
+(``record_prompt_source``,Issue #18 过渡件)双轨照常——兜底态无版本可链,
+trace 上的三态可见全靠它。链接是附加信息,任何失败静默,绝不影响解析结果。
 
-评估注入(T6,接缝 ③):环境变量 ``PROMPT=name@version|别名[,…]`` 把指定名字
-钉到 registry 的具体版本/别名——**旁路分组白名单、压过默认别名**,评估套件据此
+评估注入(T6,接缝 ③):环境变量 ``PROMPT=name@version|label[,…]`` 把指定名字
+钉到 registry 的具体版本/label——**旁路分组白名单、压过默认 label**,评估套件据此
 对同一 prompt 的不同版本各跑一轮产出可比对的 A/B 记录(trace 带版本标签)。
 注入失联/版本缺失仍守"回退不阻断"纪律:WARNING + 兜底常量,但
 ``ResolvedPrompt.pinned=True`` 留痕,评估侧 preflight 据此判 A/B 无效(红),
@@ -38,11 +41,11 @@ import re
 import threading
 import time
 from dataclasses import dataclass, replace
-from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from app.core.config import settings
-from app.core.observability import record_prompt_source
+from app.core.observability import link_prompt_to_trace, record_prompt_source
+from app.prompts import platform as registry
 from app.prompts.catalog import PROMPTS, PromptSpec, prompt_group
 
 logger = logging.getLogger(__name__)
@@ -65,7 +68,7 @@ class ResolvedPrompt:
     pinned: bool = False  # 本次解析目标来自 PROMPT 注入(T6 评估 A/B)
 
 
-# ---- 评估注入(T6):PROMPT=name@version|别名[,…] → 指定名字钉到具体版本 ----
+# ---- 评估注入(T6):PROMPT=name@version|label[,…] → 指定名字钉到具体版本 ----
 
 PROMPT_PIN_ENV = "PROMPT"
 _PIN_ENTRY_RE = re.compile(r"^([A-Za-z0-9_.\-]+)@([A-Za-z0-9_.\-]+)$")
@@ -75,7 +78,7 @@ _pin_warned_raws: Set[str] = set()  # 畸形注入每种原文只 WARNING 一次
 def parse_prompt_pins(raw: str) -> Dict[str, str]:
     """纯解析 ``PROMPT`` 注入串为 ``{name: ref}``;畸形条目或同名重复抛 ValueError。
 
-    ref 为 registry 版本号(纯数字)或别名;逗号/分号分隔。名字必须过
+    ref 为 registry 版本号(纯数字 → version)或 label(否则);逗号/分号分隔。名字必须过
     ``prompt_group`` 两级形状校验——把 ``bare@2`` 这类手误也归入畸形条目,
     让评估侧 preflight 显性报错而不是静默不生效。同一名字出现两条同样显性拒绝:
     A/B 的版本证据要求每名字唯一,静默 last-wins 会让"我以为钉的是 v1"变成
@@ -104,7 +107,7 @@ def parse_prompt_pins(raw: str) -> Dict[str, str]:
         pins[name] = ref
     if errors:
         raise ValueError(
-            f"{PROMPT_PIN_ENV} 注入格式错误(应为 name@version|别名,逗号分隔): {errors}"
+            f"{PROMPT_PIN_ENV} 注入格式错误(应为 name@version|label,逗号分隔): {errors}"
         )
     if dupes:
         raise ValueError(
@@ -130,17 +133,19 @@ def _active_pins() -> Dict[str, str]:
 
 @dataclass(frozen=True)
 class _RegistryPrompt:
-    """``_fetch_from_registry`` 边界的返回载荷(测试以 fake 替换该边界)。"""
+    """``_fetch_from_registry`` 边界的返回载荷(测试以 fake 替换该边界)。
+
+    ``prompt`` 已是 catalog 形状(经 platform 读回归一):str 或 messages 列表。
+    """
 
     version: int
-    template: Union[str, List[Dict[str, str]]]
+    prompt: Union[str, List[Dict[str, str]]]
 
 
 # ---- TTL 缓存:key=(name, alias) → (过期时刻, 命中 registry 时的解析结果) ----
 _cache: Dict[tuple, tuple] = {}
 _cache_lock = threading.Lock()
 _now = time.monotonic  # 测试 monkeypatch 此别名拨时钟
-_tracking_uri_set = False
 
 
 def clear_prompt_cache() -> None:
@@ -150,73 +155,37 @@ def clear_prompt_cache() -> None:
 
 
 def _whitelist_allows(name: str) -> bool:
-    """分组白名单:总开关 + 名字首段 ∈ ``MLFLOW_PROMPTS_GROUPS``。"""
-    if not settings.MLFLOW_PROMPTS_ENABLED:
+    """分组白名单:总开关 + 名字首段 ∈ ``LANGFUSE_PROMPTS_GROUPS``。"""
+    if not settings.LANGFUSE_PROMPTS_ENABLED:
         return False
-    groups = {g.strip() for g in settings.MLFLOW_PROMPTS_GROUPS.split(",") if g.strip()}
+    groups = {g.strip() for g in settings.LANGFUSE_PROMPTS_GROUPS.split(",") if g.strip()}
     return prompt_group(name) in groups
 
 
-def _ensure_tracking_uri() -> None:
-    """prompt 解析与 trace 初始化解耦:首次取数前自行指向 tracking server。
-
-    同时要显式设活跃实验:mlflow 把 load_prompt(link_to_model=True)的使用关系记在
-    prompt tag `_mlflow_experiment_ids` 上,按当前活跃实验追加——不设在
-    MLFLOW_ENABLED=false 的部署里会落进 Default(0),污染默认实验(同 sync 的坑)。
-    实验名只是配置引用,不依赖 trace 开关,解耦语义不变。
-    """
-    global _tracking_uri_set
-    if _tracking_uri_set:
-        return
-    import mlflow
-
-    mlflow.set_tracking_uri(settings.MLFLOW_TRACKING_URI)
-    mlflow.set_experiment(settings.MLFLOW_EXPERIMENT_NAME)
-    _tracking_uri_set = True
-
-
 def _fetch_from_registry(name: str, alias: str) -> _RegistryPrompt:
-    """registry 边界:mlflow.genai.load_prompt(link_to_model=True)。
+    """registry 边界:Langfuse ``get_prompt``(client/旁路姿势见 app.prompts.platform)。
 
-    ``alias`` 位对 URI 模板 ``prompts:/{name}@{ref}`` 而言可以是别名,也可以是
-    纯数字版本号(PROMPT 注入路径直接钉版本)。
+    ``alias`` 位(历史名,现语义为 Langfuse label)可以是 label,也可以是
+    纯数字版本号(PROMPT 注入路径直接钉版本,AC3:语法与判定不变)。
 
-    - ``cache_ttl_seconds=0`` 旁路 mlflow 内建缓存——本模块的 TTL 缓存是唯一权威,
-      避免两层 60s 叠加成最长 120s 的陈旧窗口;
-    - 任何异常(失联/名字缺失/别名未晋升)向上抛,由 ``load_prompt`` 记 WARNING 回退;
-    - 活跃 span 内的 linkedPrompts 属性由 mlflow 自行写入。
+    - ``cache_ttl_seconds=0`` 在 ``registry.get_prompt_raw`` 内钉死,旁路 SDK
+      内建 60s SWR 缓存——本模块的 TTL 缓存是唯一权威,避免两层 60s 叠加;
+    - 读回载荷经 ``normalize_prompt_payload`` 归一成 catalog 形状再进缓存/渲染,
+      否则 SDK 的 ``{"type":"message",…}`` 多余键会造成 hash 假漂移与渲染炸;
+    - 任何异常(失联/名字缺失/label 未打/形状不符)向上抛,由 ``load_prompt``
+      记 WARNING 回退;
+    - prompt↔trace 原生链接不在此处发生,统一由 ``load_prompt`` 出口调
+      ``link_prompt_to_trace``(registry/cache 两路同姿势)。
     """
-    import mlflow.genai
-
-    _ensure_tracking_uri()
-    pv = mlflow.genai.load_prompt(
-        f"prompts:/{name}@{alias}", link_to_model=True, cache_ttl_seconds=0
+    client = registry.get_client()
+    version = int(alias) if alias.isdigit() else None
+    fetched = registry.get_prompt_raw(
+        client, name, version=version, label=None if version is not None else alias
     )
-    if pv is None:  # 防御:allow_missing=False 下理论不达此处
-        raise LookupError(f"registry 中不存在 prompts:/{name}@{alias}")
-    return _RegistryPrompt(version=int(pv.version), template=pv.template)
-
-
-def _link_prompt_to_active_trace(name: str, version: int) -> None:
-    """缓存命中路径补记 span 的 linkedPrompts 属性(registry 命中由 mlflow 写入)。
-
-    尽力而为:无活跃 span、mlflow 未装/不可达、属性结构变动……一律静默。
-    """
-    try:
-        from mlflow.tracing.constant import SpanAttributeKey
-        from mlflow.tracing.fluent import get_current_active_span
-        from mlflow.tracing.utils.prompt import update_linked_prompts_tag
-
-        span = get_current_active_span()
-        if span is None:
-            return
-        key = SpanAttributeKey.LINKED_PROMPTS
-        # update_linked_prompts_tag 只鸭子访问 .name/.version,无需构造 mlflow 实体
-        shim: Any = [SimpleNamespace(name=name, version=version)]
-        updated = update_linked_prompts_tag(span.attributes.get(key), shim)
-        span.set_attribute(key, updated)
-    except Exception as exc:  # pragma: no cover - 附加信息,失败不影响解析
-        logger.debug("补记 linkedPrompts 失败(忽略): %s", exc)
+    return _RegistryPrompt(
+        version=int(fetched.version),
+        prompt=registry.normalize_prompt_payload(fetched.prompt),
+    )
 
 
 def _fallback(spec: PromptSpec, alias: str, pinned: bool = False) -> ResolvedPrompt:
@@ -245,9 +214,9 @@ def load_prompt(
 
     Args:
         name: catalog 已登记的名字(引用 ``app.prompts.catalog`` 常量,勿裸拼)。
-        alias: 解析的 registry 别名,默认 ``MLFLOW_PROMPTS_ALIAS``(= @production);
+        alias: 解析的 registry label,默认 ``LANGFUSE_PROMPTS_LABEL``(= production);
             被 ``PROMPT`` 注入钉过该名字时,注入的 ref 压过这里一切取值。
-        cache_ttl_seconds: 覆盖 TTL 缓存时长;默认 ``MLFLOW_PROMPTS_CACHE_TTL_SECONDS``
+        cache_ttl_seconds: 覆盖 TTL 缓存时长;默认 ``LANGFUSE_PROMPTS_CACHE_TTL_SECONDS``
             (60s);0 = 每次直连 registry 不缓存。
     """
     try:
@@ -257,15 +226,15 @@ def load_prompt(
             f"prompt 名未在 catalog 登记(先在 app/prompts/catalog.py 进表): {name!r}"
         ) from None
 
-    alias = alias or settings.MLFLOW_PROMPTS_ALIAS
+    alias = alias or settings.LANGFUSE_PROMPTS_LABEL
     pin = _active_pins().get(name)
     pinned = pin is not None
     if pin is not None:  # 直接判空以便类型收窄;语义就是 pinned
-        alias = pin  # 注入=操作者显式指令:旁路白名单、压过默认与显式别名
+        alias = pin  # 注入=操作者显式指令:旁路白名单、压过默认与显式 label
     if not pinned and not _whitelist_allows(name):
         return _record(_fallback(spec, alias))
 
-    ttl = settings.MLFLOW_PROMPTS_CACHE_TTL_SECONDS if cache_ttl_seconds is None else cache_ttl_seconds
+    ttl = settings.LANGFUSE_PROMPTS_CACHE_TTL_SECONDS if cache_ttl_seconds is None else cache_ttl_seconds
     key = (name, alias)
     with _cache_lock:
         entry = _cache.get(key)
@@ -275,7 +244,7 @@ def load_prompt(
             cached = None
     if cached is not None:
         if cached.version is not None:
-            _link_prompt_to_active_trace(cached.name, cached.version)
+            link_prompt_to_trace(cached.name, cached.version)
         return _record(cached)
 
     try:
@@ -290,17 +259,18 @@ def load_prompt(
 
     resolved = ResolvedPrompt(
         name=name, alias=alias, version=fetched.version,
-        source=SOURCE_REGISTRY, template=fetched.template, pinned=pinned,
+        source=SOURCE_REGISTRY, template=fetched.prompt, pinned=pinned,
     )
     logger.info("Prompt registry 命中: %s@%s -> v%s%s", name, alias, fetched.version,
                 "(注入)" if pinned else "")
     if ttl > 0:
         with _cache_lock:
             _cache[key] = (_now() + ttl, resolved)
+    link_prompt_to_trace(name, fetched.version)  # 原生链接:registry/cache 命中都要有
     return _record(resolved)
 
 
-# ---- 渲染(MLflow 双花括号槽位,ADR 0003) ----
+# ---- 渲染(Langfuse 双花括号 {{slot}} 槽位约定,ADR 0003) ----
 
 _SLOT_RE = re.compile(r"\{\{\s*(\w+)\s*\}\}")
 

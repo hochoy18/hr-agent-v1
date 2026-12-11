@@ -2,7 +2,7 @@
 
 断言解析行为与名字绑定(命中/缓存/直通/回退),不逐字断言业务文案——
 文案由 sync 与评估把关(spec 测试决策)。fake registry 替换
-``loader._fetch_from_registry`` 边界,全程不连真实 MLflow server。
+``loader._fetch_from_registry`` 边界,全程不连真实 Langfuse 平台。
 """
 from __future__ import annotations
 
@@ -41,18 +41,18 @@ def hermetic(monkeypatch):
 
     PROMPT(评估注入,T6)也从环境消毒:裸 env 变量漏进 shell 不该翻转全量单测。"""
     monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", False, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", "", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_LABEL", "production", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
     clear_prompt_cache()
     yield
     clear_prompt_cache()
 
 
 def enable_global(monkeypatch, groups: str = "global"):
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", True, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", groups, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", True, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", groups, raising=False)
 
 
 def install_fake(monkeypatch, result):
@@ -71,7 +71,7 @@ def install_fake(monkeypatch, result):
 
 REGISTRY_TEXT = "registry 版系统提示"
 REGISTRY_V7 = _RegistryPrompt(
-    version=7, template=[{"role": "system", "content": REGISTRY_TEXT}]
+    version=7, prompt=[{"role": "system", "content": REGISTRY_TEXT}]
 )
 
 
@@ -123,7 +123,7 @@ class TestRegistryHitAndCache:
     def test_cache_expiry_refetches_and_picks_new_version(self, monkeypatch):
         clock = {"t": 1000.0}
         monkeypatch.setattr(loader, "_now", lambda: clock["t"])
-        v8 = _RegistryPrompt(version=8, template=[{"role": "system", "content": "v8 文案"}])
+        v8 = _RegistryPrompt(version=8, prompt=[{"role": "system", "content": "v8 文案"}])
         results = [REGISTRY_V7, v8]
         calls: list = []
 
@@ -157,18 +157,21 @@ class TestRegistryHitAndCache:
             (GLOBAL_SYSTEM, "production"),
         ]
 
-    def test_cache_hit_relinks_active_trace(self, monkeypatch):
-        """registry 命中由 mlflow 写链接;缓存命中路径必须补记同一属性。"""
+    def test_registry_and_cache_hits_link_prompt_trace(self, monkeypatch):
+        """换轨(Issue #19):registry/cache 两条命中路径都必须走原生链接。
+
+        MLflow 时代 registry 命中由 load_prompt(link_to_model) 自动写、缓存命中
+        补记;Langfuse 两路统一由 loader 出口调 link_prompt_to_trace。"""
         install_fake(monkeypatch, REGISTRY_V7)
         enable_global(monkeypatch)
         linked: list = []
         monkeypatch.setattr(
-            loader, "_link_prompt_to_active_trace",
+            loader, "link_prompt_to_trace",
             lambda name, version: linked.append((name, version)),
         )
-        load_prompt(GLOBAL_SYSTEM)      # registry:不补记(mlflow 自己写)
-        load_prompt(GLOBAL_SYSTEM)      # cache:补记
-        assert linked == [(GLOBAL_SYSTEM, 7)]
+        load_prompt(GLOBAL_SYSTEM)      # registry 命中
+        load_prompt(GLOBAL_SYSTEM)      # cache 命中
+        assert linked == [(GLOBAL_SYSTEM, 7), (GLOBAL_SYSTEM, 7)]
 
     def test_clear_prompt_cache_forces_refetch(self, monkeypatch):
         calls = install_fake(monkeypatch, REGISTRY_V7)
@@ -178,23 +181,47 @@ class TestRegistryHitAndCache:
         load_prompt(GLOBAL_SYSTEM)
         assert len(calls) == 2
 
-    def test_ensure_tracking_uri_pins_experiment(self, monkeypatch):
-        """回归:首次数数必须同时钉住实验,否则 link 记到 Default 实验(评审发现的坑)。"""
-        import mlflow
 
-        seen: list = []
-        monkeypatch.setattr(mlflow, "set_tracking_uri", lambda uri: seen.append(("uri", uri)))
-        monkeypatch.setattr(
-            mlflow, "set_experiment",
-            lambda name: seen.append(("exp", name)) or SimpleNamespace(experiment_id="1"),
+class TestRegistryBoundaryLangfuse:
+    """``_fetch_from_registry`` 的真实形态(只 fake client,不 fake 边界):
+
+    AC1 的钉法——``cache_ttl_seconds=0`` 必须抵达 SDK get_prompt(旁路其内建 60s
+    SWR,自建 TTL 是唯一权威);AC3 的 dispatch——纯数字 ref → version,否则 label。
+    """
+
+    class FakeClient:
+        def __init__(self, prompt_payload, version=7):
+            self.calls: list = []
+            self._payload = prompt_payload
+            self._version = version
+
+        def get_prompt(self, name, **kwargs):
+            self.calls.append((name, kwargs))
+            return SimpleNamespace(version=self._version, prompt=self._payload)
+
+    def _install(self, monkeypatch, payload, version=7):
+        fake = self.FakeClient(payload, version)
+        monkeypatch.setattr(loader.registry, "get_client", lambda: fake)
+        return fake
+
+    def test_label_ref_dispatch_with_cache_bypass(self, monkeypatch):
+        fake = self._install(
+            monkeypatch, [{"type": "message", "role": "system", "content": "s"}]
         )
-        monkeypatch.setattr(loader, "_tracking_uri_set", False)
-        loader._ensure_tracking_uri()
-        loader._ensure_tracking_uri()  # 只跑一次
-        assert seen == [
-            ("uri", settings.MLFLOW_TRACKING_URI),
-            ("exp", settings.MLFLOW_EXPERIMENT_NAME),
-        ]
+        fetched = loader._fetch_from_registry(GLOBAL_SYSTEM, "production")
+        assert fake.calls == [(
+            GLOBAL_SYSTEM,
+            {"version": None, "label": "production", "cache_ttl_seconds": 0},
+        )]
+        assert fetched.version == 7
+        # 读回归一:多余的 "type":"message" 键不进缓存/渲染(防 hash 假漂移)
+        assert fetched.prompt == [{"role": "system", "content": "s"}]
+
+    def test_digit_ref_dispatches_to_version(self, monkeypatch):
+        fake = self._install(monkeypatch, "文本片段")
+        fetched = loader._fetch_from_registry(GLOBAL_SYSTEM, "42")
+        assert fake.calls == [(GLOBAL_SYSTEM, {"version": 42, "label": None, "cache_ttl_seconds": 0})]
+        assert fetched.prompt == "文本片段"
 
 
 class TestFallbackOnFailure:
@@ -213,7 +240,7 @@ class TestFallbackOnFailure:
         assert any(GLOBAL_SYSTEM in r.getMessage() for r in warnings)
 
     def test_missing_alias_falls_back_same_way(self, monkeypatch, caplog):
-        install_fake(monkeypatch, RuntimeError("prompts:/global.system@production not found"))
+        install_fake(monkeypatch, RuntimeError("Prompt 'global.system' with label 'production' not found"))
         enable_global(monkeypatch)
         with caplog.at_level(logging.WARNING, logger="app.prompts.loader"):
             assert system_prompt_text(GLOBAL_SYSTEM) == GLOBAL_SYSTEM_TEXT
@@ -223,7 +250,7 @@ class TestFallbackOnFailure:
         """有人在 UI 把内容改成完整往返形状 → 取单 system 文本失败 → 回退兜底,绝不抛。"""
         two_msgs = _RegistryPrompt(
             version=9,
-            template=[
+            prompt=[
                 {"role": "system", "content": "s"},
                 {"role": "user", "content": "u {{data_block}}"},
             ],
@@ -305,7 +332,7 @@ class TestPromptPinInjection:
 
     def test_pin_miss_falls_back_flagged_not_raising(self, monkeypatch, caplog):
         """钉的版本取不到=评估配置错,但 loader 纪律不破:WARNING+兜底,pinned 留痕。"""
-        install_fake(monkeypatch, RuntimeError("prompts:/judge.dify_eval@99 not found"))
+        install_fake(monkeypatch, RuntimeError("Prompt 'judge.dify_eval' with version 99 not found"))
         monkeypatch.setenv(loader.PROMPT_PIN_ENV, f"{JUDGE_DIFY_EVAL}@99")
         with caplog.at_level(logging.WARNING, logger="app.prompts.loader"):
             resolved = load_prompt(JUDGE_DIFY_EVAL)

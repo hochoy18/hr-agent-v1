@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# ⚠️ 已失活(Issue #19 / PR-2,2026-12-11):settings.MLFLOW_PROMPTS_* 与
+# linkedPrompts 内部 API 已删,本脚本现跑必炸;断言的 registry 面证据已换轨
+# 至 scripts/test_langfuse_p2_prompts.py。全量改写 test_langfuse_p0–p10 归
+# PR-3(docs/plan-langfuse-migration.md §3),届时删除本文件。
 """T7 编辑/资源链真实环境自测 + 分组回滚演练(Issue #8)。
 
     .venv/bin/python scripts/test_mlflow_p7_editing_resources_chain.py

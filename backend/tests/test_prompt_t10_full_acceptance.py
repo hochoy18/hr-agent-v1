@@ -1,29 +1,32 @@
-"""T10 全量验收门(Issue #11 AC1):35 个名字全量在册、各有 @production、分组账目钉死。
+"""T10 全量验收门(Issue #11 AC1 → #19 换轨):35 个名字全量在册、各有 production、分组账目钉死。
 
 两层:
 - 离线账本层(永不跳过):catalog 户头名册/分组派生/全量白名单字符串三处口径
   (.env.example、runbook)互相钉死——T9 评审遗留项"16 组白名单字符串未对 catalog
   派生分组做测试钉死"在此闭环。新增/改名/挪分组必须同步更新本文件与
   docs/prompt-inventory.md 计数核对,验收盘账从此有机械判据;
-- 活体审计门(连真实 registry,server 不可达整体 skip,与一致性门同纪律):
-  registry 户头与 catalog 恰好相等(无缺、无游离户头),每个名字 @production
-  已晋升且指向与 Git 事实源同内容的版本——ADR 0001 全量迁移完成的常驻形态。
+- 活体审计门(连真实 Langfuse registry,registry 未就绪整体 skip,与一致性门
+  同纪律):registry 名册(列表 API)与 catalog 恰好相等(无缺、无游离户头),
+  每个名字有 production label 且指向与 Git 事实源同内容的最新版本——ADR 0001
+  全量迁移完成的常驻形态(Issue #19:MLflow 别名换 Langfuse label)。
 
-一次性治理闭环演练(改文案→sync→晋升→回滚→漂移报警,含 trace 版本关联)在
-scripts/test_mlflow_p10_full_acceptance_chain.py,证据记录于 Issue #11。
+一次性治理闭环演练(改文案→sync→晋升→回滚→漂移报警,含 trace 原生链接)在
+scripts/test_langfuse_p2_prompts.py,证据记录于 Issue #11/#19。
 """
 from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
 
-import httpx
 import pytest
 
-from app.core.config import settings
-from app.prompts.catalog import PROMPTS, prompt_group
+from app.prompts.catalog import GLOBAL_SYSTEM, PROMPTS, prompt_group
 from app.prompts.fragments import MEMORY_HEADER
-from app.prompts.sync import STATUS_IN_SYNC, template_sha256
+from app.prompts.sync import (
+    STATUS_IN_SYNC,
+    registry_roster,
+    template_sha256,
+)
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_ROOT.parent
@@ -79,11 +82,18 @@ GROUP_COUNTS = {
 }
 
 
-def _server_reachable() -> bool:
-    """GET /health → 200 才算可达;与 test_prompt_consistency 同判据、同 skip 纪律。"""
+def _registry_ready() -> bool:
+    """探活兼探"已入库",与 test_prompt_consistency 同判据同 skip 纪律:
+    GLOBAL_SYSTEM 的 latest 读不回 = 不可达或一次性入库未跑(Issue #19 延后项),
+    在空 registry 上跑全量盘账只会 35 条全红,没有信息量。"""
     try:
-        resp = httpx.get(f"{settings.MLFLOW_TRACKING_URI.rstrip('/')}/health", timeout=2.0)
-        return resp.status_code == 200
+        from app.prompts import platform
+
+        client = platform.get_client()
+        client.get_prompt(
+            GLOBAL_SYSTEM, label="latest", cache_ttl_seconds=0, fetch_timeout_seconds=2.0
+        )
+        return True
     except Exception:
         return False
 
@@ -116,52 +126,49 @@ class TestCatalogLedger:
         env_example = (BACKEND_ROOT / ".env.example").read_text(encoding="utf-8")
         runbook = (REPO_ROOT / "docs" / "runbook-mlflow.md").read_text(encoding="utf-8")
         assert FULL_GROUPS in env_example, ".env.example 的全量白名单注释与本门失配"
-        assert FULL_GROUPS in runbook, "runbook 的 MLFLOW_PROMPTS_GROUPS 与本门失配"
+        assert FULL_GROUPS in runbook, "runbook 的分组白名单串与本门失配"
 
 
-@pytest.mark.skipif("not _server_reachable()", reason="MLflow server 不可达:活体盘账跳过(离线账本层仍执行)")
-class TestProductionAliasLive:
-    """活体审计门:registry 全量户头各有 @production,且指向与 Git 同内容的版本。"""
+@pytest.mark.skipif("not _registry_ready()", reason="Langfuse registry 未就绪(不可达或未入库):活体盘账跳过(离线账本层仍执行)")
+class TestProductionLabelLive:
+    """活体审计门:registry 全量户头各有 production label,且指向与 Git 同内容的版本。"""
+
+    def _client(self):
+        from app.prompts import platform
+
+        return platform.get_client()
 
     def test_registry_roster_equals_catalog(self):
-        """无缺、无游离:registry 检索结果与 catalog 名册恰好相等(ADR 0001 单向镜像;
-        空壳户头(有名无版)同样视为游离,一并拒绝)。"""
-        import mlflow
-        import mlflow.genai
-
-        mlflow.set_tracking_uri(settings.MLFLOW_TRACKING_URI)
-        names = {p.name for p in mlflow.genai.search_prompts()}
+        """无缺、无游离:列表 API 盘出的 registry 名册与 catalog 恰好相等
+        (ADR 0001 单向镜像;空壳户头(versions 为空)同样视为游离,一并拒绝)。"""
+        roster = registry_roster(self._client())
+        names = {n for n, meta in roster.items() if getattr(meta, "versions", None)}
         assert names == set(PROMPTS), (
             f"registry 与 catalog 名册不符: 缺 {sorted(set(PROMPTS) - names)} "
             f"游离 {sorted(names - set(PROMPTS))}"
         )
 
     def test_every_name_has_production_at_catalog_content(self):
-        """AC1 判据"各有 @production" + 治理闭环终态:别名可解析、版本==最新版
-        (无待晋升滞留)、内容与 Git 事实源同 hash(与一致性门同一把尺子)。"""
-        import mlflow
-        import mlflow.genai
+        """AC1 判据"各有 production" + 治理闭环终态:label 可解析、版本==最新版
+        (无待晋升滞留)、内容与 Git 事实源同 hash(读回落 SDK 缓存旁路 +
+        形状归一,与一致性门同一把尺子)。"""
+        from app.prompts import platform
 
-        mlflow.set_tracking_uri(settings.MLFLOW_TRACKING_URI)
+        client = self._client()
         offenders = []
         for name in sorted(PROMPTS):
             try:
-                # cache_ttl_seconds=0:旁路 mlflow 内建 PromptCache(别名 60s/版本 ∞),
-                # 盘账必须读当前真相——同 runbook §四 T10 节读侧坑 1、p10 脚本 load_fresh。
-                prod = mlflow.genai.load_prompt(
-                    f"prompts:/{name}@production", cache_ttl_seconds=0
-                )
-                latest = mlflow.genai.load_prompt(name, cache_ttl_seconds=0)
+                prod = platform.get_prompt_raw(client, name, label="production")
+                latest = platform.get_prompt_raw(client, name, label="latest")
             except Exception as exc:
-                offenders.append(f"{name}: @production 不可解析({type(exc).__name__}: {exc})")
+                offenders.append(f"{name}: production 不可解析({type(exc).__name__}: {exc})")
                 continue
-            if prod is None:
-                offenders.append(f"{name}: 无 @production 别名")
-            elif int(prod.version) != int(latest.version):
-                offenders.append(f"{name}: @production v{prod.version} 落后 latest v{latest.version}")
-            elif template_sha256(prod.template) != template_sha256(PROMPTS[name].template):
-                offenders.append(f"{name}: @production v{prod.version} 内容与 Git 事实源不符")
-        assert not offenders, "@production 盘账异常:\n" + "\n".join("  - " + o for o in offenders)
+            if int(prod.version) != int(latest.version):
+                offenders.append(f"{name}: production v{prod.version} 落后 latest v{latest.version}")
+            elif template_sha256(platform.normalize_prompt_payload(prod.prompt)) != \
+                    template_sha256(PROMPTS[name].template):
+                offenders.append(f"{name}: production v{prod.version} 内容与 Git 事实源不符")
+        assert not offenders, "production 盘账异常:\n" + "\n".join("  - " + o for o in offenders)
 
     def test_consistency_gate_baseline_green(self):
         """AC2 常驻面:全量 35 户 in_sync(与 sync --check 同一实现 run_check)。"""
