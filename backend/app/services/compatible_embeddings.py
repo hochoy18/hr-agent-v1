@@ -9,6 +9,7 @@ from typing import List, Optional
 from openai import OpenAI
 from langchain_core.embeddings import Embeddings
 from ..core.config import settings
+from ..core.observability import set_span_outputs, traced_span
 import logging
 logger = logging.getLogger(__name__)
 
@@ -37,34 +38,60 @@ class CompatibleOpenAIEmbeddings(Embeddings):
     BATCH_SIZE = 20  # API限制为25，留余量
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
-        """嵌入搜索文档，自动分批次处理以符合API限制。"""
+        """嵌入搜索文档，自动分批次处理以符合API限制。
+
+        同步 openai SDK 出口：Langfuse 无 autolog，手工补 EMBEDDING observation
+        （向量本体不进 trace，只记维度/批数/预览）。
+        """
         try:
-            all_embeddings = []
-            for i in range(0, len(texts), self.BATCH_SIZE):
-                batch = texts[i:i + self.BATCH_SIZE]
-                response = self.client.embeddings.create(
-                    model=self.model,
-                    input=batch,
-                    dimensions=self.dimensions,
-                    encoding_format="float"
-                )
-                sorted_data = sorted(response.data, key=lambda x: x.index)
-                all_embeddings.extend(d.embedding for d in sorted_data)
-            return all_embeddings
+            with traced_span(
+                "generate_embeddings", "EMBEDDING",
+                inputs={"count": len(texts), "model": self.model, "preview_text": texts[0] if texts else None},
+            ) as span:
+                all_embeddings = []
+                batches = 0
+                for i in range(0, len(texts), self.BATCH_SIZE):
+                    batch = texts[i:i + self.BATCH_SIZE]
+                    response = self.client.embeddings.create(
+                        model=self.model,
+                        input=batch,
+                        dimensions=self.dimensions,
+                        encoding_format="float"
+                    )
+                    batches += 1
+                    sorted_data = sorted(response.data, key=lambda x: x.index)
+                    all_embeddings.extend(d.embedding for d in sorted_data)
+                set_span_outputs(span, {
+                    "model": self.model,
+                    "count": len(all_embeddings),
+                    "dimensions": len(all_embeddings[0]) if all_embeddings else 0,
+                    "batches": batches,
+                })
+                return all_embeddings
         except Exception as e:
             logger.error(f"嵌入文档时出错: {e}")
             raise
 
     def embed_query(self, text: str) -> List[float]:
-        """嵌入查询文本。"""
+        """嵌入查询文本（同 embed_documents，手工 EMBEDDING observation）。"""
         try:
-            response = self.client.embeddings.create(
-                model=self.model,
-                input=text,
-                dimensions=self.dimensions,
-                encoding_format="float"
-            )
-            return response.data[0].embedding
+            with traced_span(
+                "generate_embedding", "EMBEDDING",
+                inputs={"text": text, "model": self.model},
+            ) as span:
+                response = self.client.embeddings.create(
+                    model=self.model,
+                    input=text,
+                    dimensions=self.dimensions,
+                    encoding_format="float"
+                )
+                vector = response.data[0].embedding
+                set_span_outputs(span, {
+                    "model": self.model,
+                    "dimensions": len(vector),
+                    "preview": vector[:8],
+                })
+                return vector
         except Exception as e:
             logger.error(f"嵌入查询时出错: {e}")
             raise

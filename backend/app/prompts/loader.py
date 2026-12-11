@@ -42,6 +42,7 @@ from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from app.core.config import settings
+from app.core.observability import record_prompt_source
 from app.prompts.catalog import PROMPTS, PromptSpec, prompt_group
 
 logger = logging.getLogger(__name__)
@@ -225,6 +226,16 @@ def _fallback(spec: PromptSpec, alias: str, pinned: bool = False) -> ResolvedPro
     )
 
 
+def _record(resolved: ResolvedPrompt) -> ResolvedPrompt:
+    """过渡件(Issue #18):解析结果写进当前 observation 的 trace metadata
+    (prompt.name/version/source),registry 换轨前后 trace 都可追溯;无活跃
+    span/未启用时门面自动 no-op。"""
+    record_prompt_source(
+        name=resolved.name, version=resolved.version, source=resolved.source
+    )
+    return resolved
+
+
 def load_prompt(
     name: str,
     alias: Optional[str] = None,
@@ -252,7 +263,7 @@ def load_prompt(
     if pin is not None:  # 直接判空以便类型收窄;语义就是 pinned
         alias = pin  # 注入=操作者显式指令:旁路白名单、压过默认与显式别名
     if not pinned and not _whitelist_allows(name):
-        return _fallback(spec, alias)
+        return _record(_fallback(spec, alias))
 
     ttl = settings.MLFLOW_PROMPTS_CACHE_TTL_SECONDS if cache_ttl_seconds is None else cache_ttl_seconds
     key = (name, alias)
@@ -265,7 +276,7 @@ def load_prompt(
     if cached is not None:
         if cached.version is not None:
             _link_prompt_to_active_trace(cached.name, cached.version)
-        return cached
+        return _record(cached)
 
     try:
         fetched = _fetch_from_registry(name, alias)
@@ -275,7 +286,7 @@ def load_prompt(
             "(PROMPT 注入的版本不可达/不存在,A/B 无效)" if pinned else "",
             name, alias, type(exc).__name__, exc,
         )
-        return _fallback(spec, alias, pinned=pinned)
+        return _record(_fallback(spec, alias, pinned=pinned))
 
     resolved = ResolvedPrompt(
         name=name, alias=alias, version=fetched.version,
@@ -286,7 +297,7 @@ def load_prompt(
     if ttl > 0:
         with _cache_lock:
             _cache[key] = (_now() + ttl, resolved)
-    return resolved
+    return _record(resolved)
 
 
 # ---- 渲染(MLflow 双花括号槽位,ADR 0003) ----
