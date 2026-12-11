@@ -48,7 +48,7 @@ HR Agent 是一个以**自然语言对话为核心交互方式**的智能 HR 管
 | 层级   | 技术                                      |
 | ------ | ----------------------------------------- |
 | 前端   | Vue 3, Vite, Element Plus, Pinia, ECharts |
-| 后端   | Python 3.10+, FastAPI, SQLAlchemy (异步)   |
+| 后端   | Python 3.11–3.12, FastAPI, SQLAlchemy (异步), uv 管理依赖 |
 | Agent 编排 | LangGraph 1.0（主图 + 意图子图 + interrupt 确认 + PostgreSQL checkpoint） |
 | 数据库 | PostgreSQL + pgvector (向量搜索)           |
 | AI 模型 | 通义千问 (Qwen-Max), text-embedding-v1    |
@@ -544,7 +544,8 @@ Interview (面试记录)
 ## 九、快速启动
 
 ### 环境要求
-- Python 3.10+
+- Python 3.11–3.12（当前依赖锁定：numpy 2.3 要求 ≥3.11；pydantic 2.7 无 3.13 wheel。`backend/.python-version` 已锁定 3.12，uv 会自动选用）
+- [uv](https://docs.astral.sh/uv/) >= 0.5（`pip install uv` 或 `brew install uv`）
 - Node.js >= 16
 - PostgreSQL 13+ (需启用 pgvector 扩展)
 - Docker (可选)
@@ -560,13 +561,13 @@ docker compose up -d    # 启动 PostgreSQL + pgvector
 
 ```bash
 cd backend
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+uv sync                 # 按 pyproject.toml/uv.lock 创建 .venv 并安装全部依赖
 cp .env.example .env    # 编辑 .env 填入 API Key
-python scripts/seed_roles.py   # 初始化角色和默认用户
-python main.py          # 启动 http://localhost:8000
+uv run python scripts/seed_roles.py   # 初始化角色和默认用户
+uv run python main.py   # 启动 http://localhost:8000
 ```
+
+> 依赖以 `pyproject.toml` + `uv.lock` 为唯一来源；`requirements.txt` 是 `uv export --no-hashes --no-annotate --frozen` 生成的导出文件，仅供 Docker/pip 生态兼容，请勿手工编辑。改依赖请编辑 `pyproject.toml` 后执行 `uv lock && uv sync && uv export --no-hashes --no-annotate --frozen -o requirements.txt`。
 
 ### 3. 启动前端
 
@@ -580,7 +581,7 @@ npm run dev             # 启动 http://localhost:3000
 
 ```bash
 cd backend
-./venv/bin/python -m pytest tests/ -q      # 111 例
+uv run pytest tests/ -q      # 111 例
 ```
 
 Agent 链路的行为回归走评测集（不是单测，会真实调用模型）：

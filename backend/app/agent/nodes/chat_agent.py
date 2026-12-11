@@ -19,6 +19,8 @@ from typing import Any, Dict, Optional, Tuple
 from langchain_core.messages import AIMessageChunk, HumanMessage, SystemMessage
 from langgraph.config import get_stream_writer
 
+from app.prompts.fragments import build_memory_section
+
 logger = logging.getLogger(__name__)
 
 _agent = None
@@ -32,12 +34,16 @@ def _build_agent():
 
         from app.agent.llm import get_chat_model
         from app.agent.tools.chat_tools import CHAT_TOOLS
-        from app.services.llm_service import LLMService
+        from app.prompts.catalog import GLOBAL_SYSTEM
+        from app.prompts.loader import system_prompt_text
 
         _agent = create_agent(
             model=get_chat_model(),
             tools=CHAT_TOOLS,
-            system_prompt=LLMService().system_prompt,
+            # global.system 经三级解析取用（ADR 0002）。注意：编译图进程内缓存，
+            # system 文本烘焙在构建时刻的解析值里——@production 晋升/回滚后本路径
+            # 需重启进程生效（LLMService 的 generate/stream 路径无此限制），见 runbook。
+            system_prompt=system_prompt_text(GLOBAL_SYSTEM),
             # 显式关闭子 agent 持久化：它默认自带 InMemorySaver，checkpoint 循环会
             # 强制要求 config 带 thread_id，而主图的 thread_id 不应泄漏进子图。
             # 会话连续性由每轮注入 memory_context 实现。
@@ -72,7 +78,7 @@ async def run_chat_agent(state: Dict[str, Any], config: Dict[str, Any]) -> Tuple
     memory_context = state.get("memory_context") or ""
     messages = []
     if memory_context:
-        messages.append(SystemMessage(content=f"历史对话记忆（供理解当前消息参考）：\n{memory_context}"))
+        messages.append(SystemMessage(content=build_memory_section(memory_context)))
     messages.append(HumanMessage(content=state["user_message"]))
 
     result = await agent.ainvoke({"messages": messages}, _inner_config(config))
@@ -93,7 +99,7 @@ async def run_chat_agent_stream(state: Dict[str, Any], config: Dict[str, Any]) -
     memory_context = state.get("memory_context") or ""
     messages = []
     if memory_context:
-        messages.append(SystemMessage(content=f"历史对话记忆（供理解当前消息参考）：\n{memory_context}"))
+        messages.append(SystemMessage(content=build_memory_section(memory_context)))
     messages.append(HumanMessage(content=state["user_message"]))
 
     writer = get_stream_writer()

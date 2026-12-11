@@ -13,6 +13,7 @@ from app.core.database import init_db, close_db  # 启动时初始化数据库�
 from app.api.v1.api import api_router  # 后端所有API路由入口
 from app.core.middleware import setup_middleware   # 注册自定义中间件
 from app.core.logging import setup_logging  # 初始化日志系统
+from app.core.observability import init_observability  # MLflow GenAI tracing（开关控制，失败降级 no-op）
 from app.core.exception_handlers import setup_exception_handlers  # 注册统一异常处理器
 from app.services.email_scheduler import EmailScheduler  # 邮件定时抓取/调度服务
 from app.agent.checkpoint import init_checkpointer, close_checkpointer  # LangGraph 检查点器
@@ -52,6 +53,9 @@ async def lifespan(app: FastAPI):
     logger.info("正在启动HR Agent后端...")
     setup_logging()
     logger.info("日志配置完成")
+
+    # MLflow autolog（langchain/openai）——MLFLOW_ENABLED=False 或 server 不可达时自动跳过
+    init_observability()
 
     try:
         await init_db()

@@ -9,10 +9,20 @@ from typing import Dict, Any, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.prompts.catalog import ROUTER_INTENT_CLASSIFY
+from app.prompts.loader import load_prompt, message_text_safe
 from app.services.llm_service import LLMService
 from app.services.kb_selection_service import KBSelectionService
 
 logger = logging.getLogger(__name__)
+
+
+def _build_intent_classify_prompt(query: str) -> str:
+    """路由分类指令骨架(宿主 ``router.intent_classify``,T9):待分类输入走
+    ``{{query}}`` 数据块槽;经 registry→缓存→兜底三级解析(ADR 0002)。"""
+    return message_text_safe(
+        load_prompt(ROUTER_INTENT_CLASSIFY), {"query": query}, role="user"
+    )
 
 
 class IntentService:
@@ -69,19 +79,9 @@ class IntentService:
         Returns:
             分类后的意图标签
         """
-        # 约束分类提示，要求返回预定义标签之一
-        prompt = (
-            "你是HR系统的路由分类器。根据用户输入在以下意图中选择一个，并只返回对应标签：\n"
-            "- jd: 生成/撰写职位JD\n"
-            "- resume_screening: 上传/筛选/评价/评分候选人简历\n"
-            "- interview_plan: 生成面试方案/流程/题目\n"
-            "- exam_generate: 生成考试试卷/出题/考试管理\n"
-            "- email_notification: 生成候选人邮件通知/面试邀约/考试邀请\n"
-            "- kb_qa: 基于知识库的问答/查询文档\n\n"
-            f"用户输入：{query}\n\n"
-            "输出：仅返回上述六个标签之一，不要解释。"
-        )
-        
+        # 约束分类提示，要求返回预定义标签之一(骨架事实源见 router.intent_classify)
+        prompt = _build_intent_classify_prompt(query)
+
         try:
             if self.llm_service is None:
                 self.llm_service = LLMService()

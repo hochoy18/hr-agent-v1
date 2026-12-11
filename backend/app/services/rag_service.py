@@ -2,6 +2,13 @@
 RAG检索增强生成服务：
     使用LangChain、PGVector、ChatOpenAI、rerank 服务和 PostgreSQL全文检索，
     把问题扩展、向量检索、关键词检索、结果合并重排、上下文拼接、最终回答串起来。若判断问题不需要知识库，也能走普通聊天链路。
+
+Prompt 接线(T4):四段指令骨架事实源在 app/prompts/catalog.py(rag 分组
+answer/general_answer/kb_routing/query_enhance),本模块只序列化数据块
+(检索上下文/原始问题)填 ``{{slot}}``,经 loader 三级解析渲染(ADR 0002/0003);
+LangChain ChatPromptTemplate 载体已退役——本模块曾是全项目唯一使用者。
+渲染接缝 _kb_routing_prompt/_query_enhance_messages/_kb_answer_messages/
+_general_chat_messages 兼作 scripts/prompt_render_diff.py 的 rag.* 键复现入口。
 """
 import logging
 import re
@@ -12,15 +19,23 @@ from sqlalchemy import text
 
 # LangChain导入
 from langchain_core.documents import Document as LangChainDocument
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages.utils import convert_to_messages
 from langchain_core.output_parsers import StrOutputParser
-from langchain_core.runnables import RunnablePassthrough
 from langchain_postgres import PGVector
 from langchain_openai import ChatOpenAI
 
 from app.services.embedding_service import get_embedding_service
 from app.services.rerank_service import get_rerank_service
 from app.core.config import settings
+from app.core.observability import is_enabled, set_span_attributes, set_span_outputs, traced_span
+from app.prompts.catalog import (
+    RAG_ANSWER,
+    RAG_GENERAL_ANSWER,
+    RAG_KB_ROUTING,
+    RAG_QUERY_ENHANCE,
+)
+from app.prompts.loader import load_prompt, message_text_safe, render_messages_safe
 
 logger = logging.getLogger(__name__)
 
@@ -38,11 +53,12 @@ class RAGService:
         # 初始化重排服务
         self.rerank_service = get_rerank_service()
 
-        # 初始化LLM
+        # 初始化LLM（网关优先，见 settings.chat_endpoint）
+        llm_api_key, llm_base_url, llm_model = settings.chat_endpoint
         self.llm = ChatOpenAI(
-            model=settings.LLM_MODEL,
-            api_key=settings.LLM_API_KEY,
-            base_url=settings.LLM_BASE_URL,
+            model=llm_model,
+            api_key=llm_api_key,
+            base_url=llm_base_url,
             temperature=0.7,
             max_tokens=2000
         )
@@ -114,39 +130,19 @@ class RAGService:
             if not getattr(settings, "KB_QUERY_ENHANCE_ENABLED", False):
                 return {"rewritten_query": question, "expanded_keywords": []}
 
-            system_prompt = (
-                "你是一个检索查询增强器。\n"
-                "通过对上下文理解，理解用户真实意图，输出更清晰的检索查询和若干关键术语扩展。\n"
-                "返回严格的 JSON 对象：{{\"rewritten_query\": \"...\", \"expanded_keywords\": [\"...\"]}}。\n"
-                "注意：扩展术语需短而准，避免过长句子。"
-            )
-
             conversation_history = conversation_history or []
-            prompt = ChatPromptTemplate.from_messages([
-                ("system", system_prompt),
-                MessagesPlaceholder(variable_name="chat_history"),
-                ("human", "原始查询：{question}\n请返回 JSON 格式结果")
-            ])
+            messages = self._query_enhance_messages(question, conversation_history)
 
+            enhancer_api_key, enhancer_base_url, enhancer_model = settings.chat_endpoint
             enhancer_llm = ChatOpenAI(
-                model=settings.LLM_MODEL,
-                api_key=settings.LLM_API_KEY,
-                base_url=settings.LLM_BASE_URL,
+                model=enhancer_model,
+                api_key=enhancer_api_key,
+                base_url=enhancer_base_url,
                 temperature=0.2,
                 max_tokens=512
             )
 
-            chain = (
-                {
-                    "question": RunnablePassthrough(),
-                    "chat_history": lambda x: conversation_history
-                }
-                | prompt
-                | enhancer_llm
-                | StrOutputParser()
-            )
-
-            raw = chain.invoke(question)
+            raw = (enhancer_llm | StrOutputParser()).invoke(messages)
             rewritten_query = question
             expanded_keywords: List[str] = []
 
@@ -173,6 +169,42 @@ class RAGService:
             logger.warning(f"查询增强失败: {e}")
             return {"rewritten_query": question, "expanded_keywords": []}
 
+    def _query_enhance_messages(
+        self, question: str, conversation_history: List[Dict[str, str]]
+    ) -> List[BaseMessage]:
+        """查询改写往返(T4 渲染接缝):``rag.query_enhance`` 骨架 + 原始对话历史。
+
+        system/user 骨架经 loader 三级解析渲染 {{question}}(registry→缓存→兜底,
+        ADR 0002);历史是**数据**,沿用 MessagesPlaceholder 时代的 dict 转换语义
+        (convert_to_messages:role 非法在这里抛 ValueError,由 _enhance_query_for_kb
+        外层捕获回退原问句),组装在骨架两条之间,与迁移前序列逐条一致。
+        """
+        if not isinstance(conversation_history, list):
+            # MessagesPlaceholder 同语义:list 之外一律拒绝(否则 convert_to_messages
+            # 会静默拆开 dict/str 造成行为漂移)
+            raise ValueError(
+                f"chat_history should be a list of messages, got {type(conversation_history)}"
+            )
+        msgs = render_messages_safe(
+            load_prompt(RAG_QUERY_ENHANCE), {"question": question}, roles=("system", "user")
+        )
+        return [
+            SystemMessage(content=msgs[0]["content"]),
+            *convert_to_messages(conversation_history),
+            HumanMessage(content=msgs[1]["content"]),
+        ]
+
+    @staticmethod
+    def _to_chat_history(conversation_history: List[Dict[str, str]]) -> List[BaseMessage]:
+        """生成链的对话历史:仅认 user/assistant,其余角色跳过(迁移前语义)。"""
+        formatted: List[BaseMessage] = []
+        for msg in conversation_history:
+            if msg.get("role") == "user":
+                formatted.append(HumanMessage(content=msg.get("content", "")))
+            elif msg.get("role") == "assistant":
+                formatted.append(AIMessage(content=msg.get("content", "")))
+        return formatted
+
     async def _tsvector_search(
         self,
         collection_name: str,
@@ -187,71 +219,103 @@ class RAGService:
         - 英文和数字使用 OR 前缀 tsquery
         - 中文及扩展关键词分别使用 ILIKE，按关键词命中比例排序
         返回 (LangChainDocument, score) 列表，与向量检索输出格式一致。
+
+        MLflow：裸 SQL 全文检索 autolog 抓不到，用 traced_span 补 RETRIEVER span。
         """
-        try:
-            terms = self._extract_keyword_terms(query, extra_terms)
-            if not terms:
+        with traced_span(
+            "rag.retrieve.keyword",
+            "RETRIEVER",
+            inputs={
+                "query": query,
+                "collection": collection_name,
+                "k": k,
+                "knowledge_base_id": str(knowledge_base_id) if knowledge_base_id else None,
+                "extra_terms": extra_terms,
+            },
+        ) as span:
+            try:
+                terms = self._extract_keyword_terms(query, extra_terms)
+                set_span_attributes(span, {"terms": terms})
+                if not terms:
+                    set_span_outputs(span, {"count": 0, "results": []})
+                    return []
+
+                english_terms = [term for term in terms if re.fullmatch(r"[a-z0-9]+", term)]
+                tsquery_or = " | ".join(f"{term}:*" for term in english_terms) if english_terms else None
+
+                params = {
+                    "collection_name": collection_name,
+                    "limit": k,
+                }
+                keyword_conditions = []
+                keyword_score_parts = []
+                for index, term in enumerate(terms):
+                    param_name = f"term_{index}"
+                    escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                    params[param_name] = f"%{escaped_term}%"
+                    keyword_conditions.append(f"document ILIKE :{param_name} ESCAPE E'\\\\'")
+                    keyword_score_parts.append(
+                        f"CASE WHEN document ILIKE :{param_name} ESCAPE E'\\\\' THEN 1.0 ELSE 0.0 END"
+                    )
+
+                keyword_match_sql = " OR ".join(keyword_conditions)
+                keyword_score_sql = f"({' + '.join(keyword_score_parts)}) / {len(terms)}.0"
+                match_conditions = [keyword_match_sql]
+                if tsquery_or:
+                    params["tsq"] = tsquery_or
+                    ts_rank_sql = "ts_rank_cd(to_tsvector('simple', document), to_tsquery('simple', :tsq))"
+                    match_conditions.insert(
+                        0,
+                        "to_tsvector('simple', document) @@ to_tsquery('simple', :tsq)"
+                    )
+                else:
+                    ts_rank_sql = "0.0"
+                relevance_score_sql = f"({ts_rank_sql} + {keyword_score_sql})"
+                base_sql = (
+                    "SELECT id, document, cmetadata, "
+                    f"{relevance_score_sql} AS relevance_score "
+                    "FROM langchain_pg_embedding "
+                    "WHERE cmetadata->>'collection_name' = :collection_name "
+                    f"AND ({' OR '.join(match_conditions)}) "
+                )
+
+                if knowledge_base_id:
+                    base_sql += "AND cmetadata->>'knowledge_base_id' = :kb_id "
+                    params["kb_id"] = str(knowledge_base_id)
+
+                base_sql += "ORDER BY relevance_score DESC LIMIT :limit"
+
+                res2 = await self.db.execute(text(base_sql), params)
+                rows = res2.fetchall()
+                results: List[tuple] = []
+                for r in rows:
+                    doc_text = r[1]
+                    metadata = r[2] or {}
+                    page_content = doc_text
+                    lc_doc = LangChainDocument(page_content=page_content, metadata=metadata)
+                    results.append((lc_doc, float(r[3]) if r[3] is not None else 0.0))
+                set_span_outputs(
+                    span,
+                    {
+                        "count": len(results),
+                        "results": [
+                            {
+                                "document_id": d.metadata.get("document_id"),
+                                "chunk_index": d.metadata.get("chunk_index"),
+                                "score": round(float(s), 4),
+                                "preview": d.page_content[:120],
+                            }
+                            for d, s in results[:10]
+                        ],
+                    },
+                )
+                return results
+            except Exception as e:
+                logger.warning(f"tsvector搜索错误: {e}")
+                await self.db.rollback()
+                set_span_attributes(span, {"search_error": str(e)[:200]})
+                set_span_outputs(span, {"count": 0, "results": []})
                 return []
-
-            english_terms = [term for term in terms if re.fullmatch(r"[a-z0-9]+", term)]
-            tsquery_or = " | ".join(f"{term}:*" for term in english_terms) if english_terms else None
-
-            params = {
-                "collection_name": collection_name,
-                "limit": k,
-            }
-            keyword_conditions = []
-            keyword_score_parts = []
-            for index, term in enumerate(terms):
-                param_name = f"term_{index}"
-                escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-                params[param_name] = f"%{escaped_term}%"
-                keyword_conditions.append(f"document ILIKE :{param_name} ESCAPE E'\\\\'")
-                keyword_score_parts.append(
-                    f"CASE WHEN document ILIKE :{param_name} ESCAPE E'\\\\' THEN 1.0 ELSE 0.0 END"
-                )
-
-            keyword_match_sql = " OR ".join(keyword_conditions)
-            keyword_score_sql = f"({' + '.join(keyword_score_parts)}) / {len(terms)}.0"
-            match_conditions = [keyword_match_sql]
-            if tsquery_or:
-                params["tsq"] = tsquery_or
-                ts_rank_sql = "ts_rank_cd(to_tsvector('simple', document), to_tsquery('simple', :tsq))"
-                match_conditions.insert(
-                    0,
-                    "to_tsvector('simple', document) @@ to_tsquery('simple', :tsq)"
-                )
-            else:
-                ts_rank_sql = "0.0"
-            relevance_score_sql = f"({ts_rank_sql} + {keyword_score_sql})"
-            base_sql = (
-                "SELECT id, document, cmetadata, "
-                f"{relevance_score_sql} AS relevance_score "
-                "FROM langchain_pg_embedding "
-                "WHERE cmetadata->>'collection_name' = :collection_name "
-                f"AND ({' OR '.join(match_conditions)}) "
-            )
-
-            if knowledge_base_id:
-                base_sql += "AND cmetadata->>'knowledge_base_id' = :kb_id "
-                params["kb_id"] = str(knowledge_base_id)
-
-            base_sql += "ORDER BY relevance_score DESC LIMIT :limit"
-
-            res2 = await self.db.execute(text(base_sql), params)
-            rows = res2.fetchall()
-            results: List[tuple] = []
-            for r in rows:
-                doc_text = r[1]
-                metadata = r[2] or {}
-                page_content = doc_text
-                lc_doc = LangChainDocument(page_content=page_content, metadata=metadata)
-                results.append((lc_doc, float(r[3]) if r[3] is not None else 0.0))
-            return results
-        except Exception as e:
-            logger.warning(f"tsvector搜索错误: {e}")
-            await self.db.rollback()
-            return []
 
     async def _merge_docs_with_scores(
         self,
@@ -367,50 +431,41 @@ class RAGService:
                 })
             return docs, sources
 
-    def _create_rag_chain_with_docs(self, docs: List[LangChainDocument], conversation_history: List[Dict[str, str]]):
-        """创建带预检索文档的RAG链。"""
-        from langchain_core.messages import HumanMessage, AIMessage
-        
-        # 转换对话历史格式
-        formatted_history = []
-        for msg in conversation_history:
-            if msg.get("role") == "user":
-                formatted_history.append(HumanMessage(content=msg.get("content", "")))
-            elif msg.get("role") == "assistant":
-                formatted_history.append(AIMessage(content=msg.get("content", "")))
+    def _kb_answer_messages(
+        self,
+        docs: List[LangChainDocument],
+        conversation_history: List[Dict[str, str]],
+        question: str,
+    ) -> List[BaseMessage]:
+        """RAG 有上下文回答的送模型消息序列(T4 渲染接缝)。
 
-        # 创建提示模板
-        system_prompt = """你是一个智能助手，基于提供的上下文信息回答用户问题。
-
-                        上下文信息：
-                        {context}
-                        
-                        请根据上下文信息回答用户的问题。如果上下文信息不足以回答问题，请诚实地说明。
-                        保持回答准确、有用且简洁。"""
-
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", system_prompt),
-            MessagesPlaceholder(variable_name="chat_history"),
-            ("human", "{question}")
-        ])
-
-        # 格式化文档
-        def format_docs(docs_list):
-            return "\n\n".join(doc.page_content for doc in docs_list)
-
-        # 使用预检索文档创建链
-        rag_chain = (
-            {
-                "context": lambda x: format_docs(docs),
-                "question": RunnablePassthrough(),
-                "chat_history": lambda x: formatted_history
-            }
-            | prompt
-            | self.llm
-            | StrOutputParser()
+        骨架=``rag.answer``(system 含 {{context}} 槽 + human {{question}} 槽,
+        loader 三级解析渲染);检索文档正文序列化后走**数据块**槽位(ADR 0003),
+        对话历史仅是消息数据,由代码组装在 system 与 human 之间——最终序列与
+        迁移前(ChatPromptTemplate + MessagesPlaceholder)逐条一致。
+        """
+        context = "\n\n".join(doc.page_content for doc in docs)
+        msgs = render_messages_safe(
+            load_prompt(RAG_ANSWER),
+            {"context": context, "question": question},
+            roles=("system", "user"),
         )
+        return [
+            SystemMessage(content=msgs[0]["content"]),
+            *self._to_chat_history(conversation_history),
+            HumanMessage(content=msgs[1]["content"]),
+        ]
 
-        return rag_chain
+    def _kb_routing_prompt(self, question: str) -> str:
+        """KB-GENERAL 分类 prompt 文本(T4 渲染接缝)。
+
+        骨架=``rag.kb_routing``(单条 user 消息形状,同 chat.answer_with_memory
+        先例);待分类问题走 {{question}} 数据块槽,渲染成品直接
+        invoke 给确定性分类器 LLM(迁移前是 f-string 内联拼整段,形状不变)。
+        """
+        return message_text_safe(
+            load_prompt(RAG_KB_ROUTING), {"question": question}, role="user"
+        )
 
     def _should_use_knowledge_base(self, question: str) -> bool:
         """决定用户问题是否应使用知识库检索。
@@ -434,25 +489,14 @@ class RAGService:
                 return False
 
             # 带明确指令和示例的基于LLM的分类
-            classification_prompt = (
-                "你是一个分类器。判断该问题是否需要基于知识库内容回答还是由大模型自主回答。\n"
-                "只有用户在明显是闲聊的内容才输出GENERAL。\n"
-                "其他情况都输出KB\n"
-                "示例：\n"
-                "问：讲个笑话\n答：GENERAL\n"
-                "问：你好\n答：GENERAL\n"
-                "问：你是谁\n答：GENERAL\n"
-                "问：作首诗\n答：GENERAL\n"
-                "而其他情况或者判断不准的时候，都输出KB\n"
-                "重要规则：你只需要输出一个词。只能回答KB或者GENERAL。不要解释，不要说其他任何话。\n"
-                f"问：{question}\n答："
-            )
+            classification_prompt = self._kb_routing_prompt(question)
             # 使用确定性分类器LLM
             from langchain_openai import ChatOpenAI
+            classifier_api_key, classifier_base_url, classifier_model = settings.chat_endpoint
             classifier_llm = ChatOpenAI(
-                model=settings.LLM_MODEL,
-                api_key=settings.LLM_API_KEY,
-                base_url=settings.LLM_BASE_URL,
+                model=classifier_model,
+                api_key=classifier_api_key,
+                base_url=classifier_base_url,
                 temperature=0,
                 max_tokens=50
             )
@@ -468,37 +512,23 @@ class RAGService:
             logger.warning(f"KB意图检测失败，默认使用KB: {e}")
             return True
 
-    def _create_general_chat_chain(self, conversation_history: List[Dict[str, str]]):
-        """不带KB上下文的通用聊天链。"""
-        from langchain_core.messages import HumanMessage, AIMessage
-        
-        # 转换对话历史格式
-        formatted_history = []
-        for msg in conversation_history:
-            if msg.get("role") == "user":
-                formatted_history.append(HumanMessage(content=msg.get("content", "")))
-            elif msg.get("role") == "assistant":
-                formatted_history.append(AIMessage(content=msg.get("content", "")))
-        
-        system_prompt = (
-            "你是一个智能助手。直接根据用户问题进行回答，不使用任何知识库上下文。"
-            "保持回答准确、简洁、有帮助。"
+    def _general_chat_messages(
+        self, conversation_history: List[Dict[str, str]], question: str
+    ) -> List[BaseMessage]:
+        """无 KB 上下文直答的送模型消息序列(T4 渲染接缝)。
+
+        骨架=``rag.general_answer``(system 固定文案 + human {{question}} 槽,
+        loader 三级解析渲染);历史数据组装在两者之间,最终序列与迁移前逐条一致
+        (KB 未命中与无文档回退两个分支共用本接缝)。
+        """
+        msgs = render_messages_safe(
+            load_prompt(RAG_GENERAL_ANSWER), {"question": question}, roles=("system", "user")
         )
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", system_prompt),
-            MessagesPlaceholder(variable_name="chat_history"),
-            ("human", "{question}")
-        ])
-        chain = (
-            {
-                "question": RunnablePassthrough(),
-                "chat_history": lambda x: formatted_history
-            }
-            | prompt
-            | self.llm
-            | StrOutputParser()
-        )
-        return chain
+        return [
+            SystemMessage(content=msgs[0]["content"]),
+            *self._to_chat_history(conversation_history),
+            HumanMessage(content=msgs[1]["content"]),
+        ]
 
     async def ask_question_stream(
         self,
@@ -509,7 +539,11 @@ class RAGService:
         context_limit: int = settings.CONTEXT_LIMIT
     ):
         """
-        使用RAG工作流进行流式响应的问题提问
+        使用RAG工作流进行流式响应的问题提问（MLflow 埋点外壳）。
+
+        根 span `rag.ask_question` 把意图分类、查询改写、两路检索、重排、最终生成
+        （含 langchain/openai autolog 自动产生的子 span）聚进同一条 trace；
+        未启用时直接透传 _ask_question_stream_impl，零开销。
 
         Args:
             question: 用户问题
@@ -521,6 +555,64 @@ class RAGService:
         Yields:
             包含流式响应数据的字典
         """
+        if not is_enabled():
+            async for chunk in self._ask_question_stream_impl(
+                question, user_id, knowledge_base_id, conversation_history, context_limit
+            ):
+                yield chunk
+            return
+
+        answer_parts: List[str] = []
+        num_sources = 0
+        context_used = None
+        with traced_span(
+            "rag.ask_question",
+            "CHAIN",
+            inputs={
+                "question": question,
+                "user_id": str(user_id),
+                "knowledge_base_id": str(knowledge_base_id) if knowledge_base_id else None,
+                "context_limit": context_limit,
+                "history_turns": len(conversation_history or []),
+            },
+            user=str(user_id),
+        ) as span:
+            async for chunk in self._ask_question_stream_impl(
+                question, user_id, knowledge_base_id, conversation_history, context_limit
+            ):
+                if isinstance(chunk, dict):
+                    ctype = chunk.get("type")
+                    if ctype == "chunk":
+                        answer_parts.append(str(chunk.get("content") or ""))
+                    elif ctype == "start":
+                        num_sources = chunk.get("num_sources", 0)
+                        context_used = chunk.get("context_used")
+                    elif ctype == "end":
+                        num_sources = chunk.get("num_sources", num_sources)
+                    elif ctype == "error":
+                        set_span_attributes(span, {"rag_error": str(chunk.get("error"))[:200]})
+                yield chunk
+
+            answer = "".join(answer_parts)
+            set_span_outputs(
+                span,
+                {
+                    "answer": answer,
+                    "answer_chars": len(answer),
+                    "context_used": context_used,
+                    "num_sources": num_sources,
+                },
+            )
+
+    async def _ask_question_stream_impl(
+        self,
+        question: str,
+        user_id: UUID,
+        knowledge_base_id: Optional[UUID] = None,
+        conversation_history: Optional[List[Dict[str, str]]] = None,
+        context_limit: int = settings.CONTEXT_LIMIT
+    ):
+        """RAG 流式问答主流程（检索两路 + 合并重排 + 生成），埋点见 ask_question_stream 外壳。"""
         try:
             conversation_history = conversation_history or []
 
@@ -548,9 +640,9 @@ class RAGService:
                     "content": "说明：以下回复为通用闲聊内容，不是从知识库中获取的。\n\n"
                 }
                 try:
-                    general_chain = self._create_general_chat_chain(conversation_history)
+                    general_messages = self._general_chat_messages(conversation_history, question)
                     # 使用真正的流式输出
-                    async for chunk in general_chain.astream({"question": question}):
+                    async for chunk in (self.llm | StrOutputParser()).astream(general_messages):
                         # 处理不同类型的chunk
                         if isinstance(chunk, str):
                             if chunk.strip():  # 只发送非空字符串
@@ -601,11 +693,38 @@ class RAGService:
                 filter_conditions["knowledge_base_id"] = str(knowledge_base_id)
 
             # 多路径检索：内容（向量）+ 文本（tsvector）
-            content_results = vector_store.similarity_search_with_relevance_scores(
-                rewritten_query,
-                k=context_limit,
-                filter=filter_conditions if filter_conditions else None
-            )
+            # PGVector 检索：内部 embeddings（openai SDK）由 autolog 采集，
+            # 检索本体（SQL 相似度查询）autolog 抓不到，补 RETRIEVER span
+            with traced_span(
+                "rag.retrieve.vector",
+                "RETRIEVER",
+                inputs={
+                    "query": rewritten_query,
+                    "k": context_limit,
+                    "collection": collection_name,
+                    "filter": filter_conditions or None,
+                },
+            ) as vspan:
+                content_results = vector_store.similarity_search_with_relevance_scores(
+                    rewritten_query,
+                    k=context_limit,
+                    filter=filter_conditions if filter_conditions else None
+                )
+                set_span_outputs(
+                    vspan,
+                    {
+                        "count": len(content_results),
+                        "results": [
+                            {
+                                "document_id": d.metadata.get("document_id"),
+                                "chunk_index": d.metadata.get("chunk_index"),
+                                "score": round(float(s), 4),
+                                "preview": d.page_content[:120],
+                            }
+                            for d, s in content_results[:10]
+                        ],
+                    },
+                )
             text_results = await self._tsvector_search(
                 collection_name,
                 question,
@@ -649,8 +768,8 @@ class RAGService:
                 }
 
                 try:
-                    general_chain = self._create_general_chat_chain(conversation_history)
-                    async for chunk in general_chain.astream({"question": question}):
+                    general_messages = self._general_chat_messages(conversation_history, question)
+                    async for chunk in (self.llm | StrOutputParser()).astream(general_messages):
                         if isinstance(chunk, str):
                             if chunk.strip():
                                 yield {"type": "chunk", "content": chunk}
@@ -681,13 +800,13 @@ class RAGService:
                 "num_sources": len(sources)
             }
 
-            # 使用预检索文档创建RAG链（无额外检索）
-            rag_chain = self._create_rag_chain_with_docs(relevant_docs, conversation_history)
+            # 预检索文档已渲染进取舍消息序列(无额外检索)
+            rag_messages = self._kb_answer_messages(relevant_docs, conversation_history, question)
 
             # 流式传输LLM的响应
             try:
                 # 使用真正的流式输出
-                async for chunk in rag_chain.astream({"question": question}):
+                async for chunk in (self.llm | StrOutputParser()).astream(rag_messages):
                     # 处理不同类型的chunk
                     if isinstance(chunk, str):
                         if chunk.strip():  # 只发送非空字符串

@@ -35,6 +35,12 @@ from app.services.scoring_criteria_service import ScoringCriteriaService
 from app.utils.text_utils import extract_text_content
 
 from app.agent.chains.types import AgentToolSpec, ReActDecision
+from app.prompts.editing import (
+    build_criteria_request_parse_prompt,
+    build_criteria_rewrite_prompt,
+    build_jd_request_parse_prompt,
+    build_jd_rewrite_prompt,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,16 +50,9 @@ logger = logging.getLogger(__name__)
 
 class _AgentServiceEditingMixin:
     async def _parse_jd_edit_request(self, message: str, memory_context: str = "") -> Dict[str, Any]:
-        prompt = (
-            "你是 HR Agent 的 JD 修改请求解析器。请严格返回 JSON，不要解释。\n"
-            "字段：keyword, changes, title, department, location, salary_range, experience_level, education, job_type, skills。\n"
-            "keyword 填用户用于定位 JD 的岗位名、地点、薪资、ID短码或序号，例如“前端”“AI产品经理”“长沙”“15K”“第一个”；没有则返回 null。\n"
-            "changes 填用户明确提出的修改要求；如果用户只是说“帮我改改上次那个JD”但没有说明改什么，返回 null。\n"
-            "如果用户明确要求修改薪资、地点、经验、学历、职位名称、部门、工作类型或技能，请同步填入对应结构化字段；未提到返回 null，skills 未提到返回 null。\n"
-            "如果上一轮助手已经询问“你想具体改哪些内容”，当前用户消息通常就是 changes。\n"
-            f"{self._format_memory_for_prompt(memory_context)}"
-            f"当前用户消息：{message}\n"
-            "返回格式：{\"keyword\":null,\"changes\":null,\"title\":null,\"department\":null,\"location\":null,\"salary_range\":null,\"experience_level\":null,\"education\":null,\"job_type\":null,\"skills\":null}"
+        # T7:骨架进 registry(editing.jd_request_parse),记忆块与消息走数据块槽
+        prompt = build_jd_request_parse_prompt(
+            self._format_memory_for_prompt(memory_context), message
         )
         try:
             if self.llm_service is None:
@@ -114,15 +113,8 @@ class _AgentServiceEditingMixin:
         }
 
     async def _parse_criteria_edit_request(self, message: str, memory_context: str = "") -> Dict[str, Any]:
-        prompt = (
-            "你是 HR Agent 的评分标准修改请求解析器。请严格返回 JSON，不要解释。\n"
-            "字段：keyword, changes。\n"
-            "keyword 填用户用于定位评分标准的岗位名或关键词，例如“前端”“AI产品经理”；没有则返回 null。\n"
-            "changes 填用户明确提出的评分标准修改要求；如果用户只是说“帮我改改评分标准”但没有说明改什么，返回 null。\n"
-            "如果上一轮助手已经询问“你想具体改哪些评分规则”，当前用户消息通常就是 changes。\n"
-            f"{self._format_memory_for_prompt(memory_context)}"
-            f"当前用户消息：{message}\n"
-            "返回格式：{\"keyword\":null,\"changes\":null}"
+        prompt = build_criteria_request_parse_prompt(
+            self._format_memory_for_prompt(memory_context), message
         )
         try:
             if self.llm_service is None:
@@ -480,13 +472,7 @@ class _AgentServiceEditingMixin:
         return collapsed
 
     async def _rewrite_jd_content(self, original_content: str, edit_instructions: str) -> str:
-        prompt = (
-            "你是专业招聘 JD 编辑器。请在保留原 JD 结构和没有被要求修改的信息的前提下，"
-            "只根据用户修改要求输出修改后的完整 JD 正文。\n"
-            "不要输出解释、差异说明或 Markdown 代码块。\n\n"
-            f"原 JD：\n{original_content}\n\n"
-            f"用户修改要求：\n{edit_instructions}"
-        )
+        prompt = build_jd_rewrite_prompt(original_content, edit_instructions)
         if self.llm_service is None:
             self.llm_service = LLMService()
         response = await self.llm_service.generate_response(prompt)
@@ -496,14 +482,7 @@ class _AgentServiceEditingMixin:
         return updated
 
     async def _rewrite_criteria_content(self, original_content: str, edit_instructions: str) -> str:
-        prompt = (
-            "你是专业简历评分标准编辑器。请在保留原评分标准结构和未被要求修改的信息的前提下，"
-            "只根据用户修改要求输出修改后的完整评分标准正文。\n"
-            "如果涉及分值调整，请保持总分口径清晰，并同步调整相关维度描述，避免分值前后矛盾。\n"
-            "不要输出解释、差异说明或 Markdown 代码块。\n\n"
-            f"原评分标准：\n{original_content}\n\n"
-            f"用户修改要求：\n{edit_instructions}"
-        )
+        prompt = build_criteria_rewrite_prompt(original_content, edit_instructions)
         if self.llm_service is None:
             self.llm_service = LLMService()
         response = await self.llm_service.generate_response(prompt)

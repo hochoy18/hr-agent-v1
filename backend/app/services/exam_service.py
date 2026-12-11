@@ -20,6 +20,12 @@ from sqlalchemy.orm import selectinload
 
 from app.models.exam import Exam, Question
 from app.models.exam_result import ExamResult
+from app.prompts.catalog import (
+    EXAM_GENERATE_QUERY,
+    EXAM_GENERATE_QUERY_WITH_PLAN,
+    EXAM_GRADE_ANSWER,
+)
+from app.prompts.loader import load_prompt, message_text_safe
 from app.services.dify_service import DifyService
 from app.services.enhanced_document_service import EnhancedDocumentService
 from app.core.logging import logger
@@ -686,7 +692,8 @@ class ExamService:
             # 分值分配算法（按 2:3:5 权重，并将剩余分数依次分配给最后几题）
             question_scores = self._allocate_question_scores(total_score, question_counts or {})
 
-            # 构建试卷生成查询
+            # 构建试卷生成查询(T8:出题两分支两宿主进 registry,见
+            # app/prompts/exam.py;下面只序列化数据块——配置行走 requirement_lines)
             has_interview_plan_context = bool(
                 special_requirements
                 and ("当前面试方案" in special_requirements or "面试方案" in special_requirements)
@@ -697,36 +704,15 @@ class ExamService:
                 interview_question_count = max(1, total_question_count - document_question_count) if total_question_count > 1 else 0
                 if document_question_count + interview_question_count > total_question_count and total_question_count:
                     document_question_count = max(1, total_question_count - interview_question_count)
-                query_parts = [
-                    f"请基于下方【参考文档】生成一份{subject}笔试试卷，并参考【面试方案】调整出题重点。",
-                    "题目来源配比必须接近 8:2：约 80% 题目来自【参考文档】知识点，约 20% 题目来自【面试方案】中的能力验证点、风险点或追问方向。",
-                    "如果总题数较少，至少生成 1 道面试方案导向题，其余题目来自参考文档。",
-                    "参考文档题：题干、选项、参考答案和解析必须主要依据【参考文档】。",
-                    "面试方案导向题：可以围绕面试方案中的能力短板、风险点、追问方向设计情境题/简答题，但仍应尽量结合参考文档中的业务或知识背景。",
-                    "禁止把面试流程、面试安排、候选人评价原文直接改写成试题。",
-                ]
-                if total_question_count:
-                    query_parts.append(
-                        f"本次共 {total_question_count} 题，请生成约 {document_question_count} 道参考文档题、"
-                        f"{interview_question_count} 道面试方案导向题。"
-                    )
             else:
-                query_parts = [f"请基于以下文档内容生成一份{subject}试卷"]
+                total_question_count = document_question_count = interview_question_count = 0
 
-            query_parts.extend([
-                "请严格按以下结构化格式输出，每题之间用 *** 分隔，每题只占一条记录：",
-                "题干|题型|选项|正确答案|分值|解析",
-                "题型只能使用中文：单选题、多选题、简答题。不要输出 single_choice、multiple_choice、short_answer。",
-                "单选题/多选题的选项用中文分号；分隔，例如：选项A；选项B；选项C；选项D。选项文本中不要再带 A.、B.、C.、D. 前缀。",
-                "正确答案只填写选项字母或简答题要点，例如：A、AC、略。",
-                "不要输出 Markdown 标题、编号列表或额外说明。",
-            ])
-
+            requirement_lines: List[str] = []
             if title:
-                query_parts.append(f"试卷标题：{title}")
+                requirement_lines.append(f"试卷标题：{title}")
 
             if description:
-                query_parts.append(f"试卷描述：{description}")
+                requirement_lines.append(f"试卷描述：{description}")
 
             if question_types:
                 type_labels = {
@@ -738,7 +724,7 @@ class ExamService:
                     "short": "简答题",
                 }
                 types_str = "、".join(type_labels.get(item, item) for item in question_types)
-                query_parts.append(f"题目类型：{types_str}")
+                requirement_lines.append(f"题目类型：{types_str}")
 
             if question_counts:
                 counts_parts = []
@@ -756,14 +742,14 @@ class ExamService:
                         expected_total_questions += int(count)
                         counts_parts.append(f"{type_labels.get(q_type, q_type)}：{count}题")
                 if counts_parts:
-                    query_parts.append(f"题目数量：{', '.join(counts_parts)}")
-                    query_parts.append(
+                    requirement_lines.append(f"题目数量：{', '.join(counts_parts)}")
+                    requirement_lines.append(
                         f"必须严格生成合计 {expected_total_questions} 题，且每种题型数量必须与上面的配置完全一致；"
                         "不得少题、多题或合并题目。"
                     )
 
             if total_score:
-                query_parts.append(f"试卷总分：{total_score}")
+                requirement_lines.append(f"试卷总分：{total_score}")
 
             # 在提示词中明确每题分值设置，要求严格遵循
             # 仅在存在题量时附加说明
@@ -782,13 +768,20 @@ class ExamService:
                 ]
                 scores_lines = [s for s in scores_lines if s]
                 if scores_lines:
-                    query_parts.append("请严格按照以下每题分值设置生成试卷：")
-                    query_parts.extend(scores_lines)
+                    requirement_lines.append("请严格按照以下每题分值设置生成试卷：")
+                    requirement_lines.extend(scores_lines)
 
             if special_requirements:
-                query_parts.append(f"特殊要求：{special_requirements}")
+                requirement_lines.append(f"特殊要求：{special_requirements}")
 
-            query = "\n".join(query_parts)
+            query = self._build_exam_generate_query(
+                subject=subject,
+                has_interview_plan_context=has_interview_plan_context,
+                total_question_count=total_question_count,
+                document_question_count=document_question_count,
+                interview_question_count=interview_question_count,
+                requirement_lines=requirement_lines,
+            )
             print('试卷要求：', query)
 
             workflow_file_content = combined_content
@@ -863,6 +856,58 @@ class ExamService:
         except Exception as e:
             logger.error(f"生成试卷时出错: {str(e)}")
             raise
+
+    @staticmethod
+    def _build_exam_generate_query(
+        subject: str,
+        has_interview_plan_context: bool,
+        total_question_count: int,
+        document_question_count: int,
+        interview_question_count: int,
+        requirement_lines: List[str],
+    ) -> str:
+        """出题 query 渲染(T8,exam.generate_query / exam.generate_query_with_plan)。
+
+        两分支=两宿主(ADR 0003 模板内不分支);可选的"本次共 N 题"行与配置行
+        整段走数据块槽——无值时空串。配置行序列化由 generate_exam 完成后传入。
+        """
+        requirements = ("\n" + "\n".join(requirement_lines)) if requirement_lines else ""
+        if has_interview_plan_context:
+            count_lines = (
+                f"本次共 {total_question_count} 题，请生成约 {document_question_count} 道参考文档题、"
+                f"{interview_question_count} 道面试方案导向题。\n"
+            ) if total_question_count else ""
+            return message_text_safe(
+                load_prompt(EXAM_GENERATE_QUERY_WITH_PLAN),
+                {"subject": subject, "count_lines": count_lines, "requirements": requirements},
+                role="user",
+            )
+        return message_text_safe(
+            load_prompt(EXAM_GENERATE_QUERY),
+            {"subject": subject, "requirements": requirements},
+            role="user",
+        )
+
+    @staticmethod
+    def _build_exam_grade_query(q_info: Dict[str, Any]) -> str:
+        """逐题阅卷 query 渲染(T8,exam.grade_answer;送 Dify wf6)。
+
+        选项行整段走 {{options_section}} 块值(无选项空串);分值等非标量键由
+        渲染器 str() 化,与迁移前 f-string 输出一致。
+        """
+        return message_text_safe(
+            load_prompt(EXAM_GRADE_ANSWER),
+            {
+                "question_type": q_info["题目类型"],
+                "question_content": q_info["题目内容"],
+                "options_section": f"选项：{q_info['选项']}\n" if q_info.get("选项") else "",
+                "correct_answer": q_info["标准答案"],
+                "explanation": q_info["解析"],
+                "max_score": q_info["分值"],
+                "student_answer": q_info["考生答案"],
+            },
+            role="user",
+        )
 
     def _question_count_from_config(self, question_counts: Optional[Dict[str, int]]) -> int:
         if not question_counts:
@@ -1241,22 +1286,8 @@ class ExamService:
                     continue
 
                 # 为每道题构造精简评分提示，减少上下文噪声
-                per_query_parts = [
-                    f"请对以下试题进行评分，仅返回该题的得分(数字即可)：",
-                    f"题目类型：{q_info['题目类型']}",
-                    f"题目内容：{q_info['题目内容']}",
-                ]
-                if q_info.get('选项'):
-                    per_query_parts.append(f"选项：{q_info['选项']}")
-                per_query_parts.extend([
-                    f"标准答案：{q_info['标准答案']}",
-                    f"解析：{q_info['解析']}",
-                    f"分值（满分）：{q_info['分值']}",
-                    f"考生答案：{q_info['考生答案']}",
-                    "",
-                    "请严格返回纯数字（可为小数），不要包含其他文字、单位或标点。如果用户没有作答，必须判0分，否则会收到惩罚！"
-                ])
-                per_query = "\n".join([p for p in per_query_parts if p])
+                # (T8:骨架进 registry exam.grade_answer,见 _build_exam_grade_query)
+                per_query = self._build_exam_grade_query(q_info)
 
                 # 逐题调用工作流进行评分
                 try:

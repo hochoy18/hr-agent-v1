@@ -21,6 +21,8 @@ from app.core.config import settings
 import httpx
 
 from app.models.resume_evaluation import ResumeEvaluation, ResumeStatus
+from app.prompts.catalog import RESUME_EVALUATE_MODEL, RESUME_JD_AUTO_MATCH
+from app.prompts.loader import load_prompt, message_text_safe
 # from app.models.job_description import JobDescription
 from app.schemas.resume_evaluation import (
     ResumeEvaluationCreate,
@@ -384,21 +386,17 @@ class ResumeEvaluationService:
                 }
                 for jd in jds
             ]
-            # 构造提示词
-            prompt = (
-                "你是一个职位匹配助手。"
-                "1、如果候选人投递邮件的主题中包括了他要投递的岗位，则直接根据主题subject从给定的JD列表中选择最匹配的一项，匹配到直接输出jd id，不需要再根据简历内容匹配。若没有匹配到，则直接输出None"
-                "2、如果投递邮件主题中没有要投递的岗位，则从候选人的简历内容，去从给定的JD列表中选择最匹配的一项。如果没有匹配到合适的岗位，则直接输出None"
-                "输出要求：不要给出匹配理由，直接输出jd id的值,或者None"
-            )
+            # 构造提示词(T8:骨架进 registry resume.jd_auto_match,见
+            # app/prompts/resume.py;主题/简历/JD 列表为数据块,序列化+截断在调用点)
             try:
                 # 使用通用 LLM 服务进行匹配，而不是 Dify 工作流
                 import json as _json
                 jd_compact = _json.dumps(jd_options, ensure_ascii=False)[:12000]
-                llm_input = (
-                    f"{prompt}\n\n候选人投递邮件主题：{subject}\n\n候选人简历：\n{resume_text[:8000]}\n\nJD列表(JSON)：\n{jd_compact}\n\n"
-                    " "
-                )
+                llm_input = message_text_safe(
+                    load_prompt(RESUME_JD_AUTO_MATCH),
+                    {"subject": subject, "resume": resume_text[:8000], "jd_list": jd_compact},
+                    role="user",
+                ) + "\n\n "
                 jd_id_str = await self.llm_service.generate_response(message=llm_input)
                 print(f"LLM JD匹配结果：{jd_id_str}")
                 if not jd_id_str:
@@ -519,46 +517,12 @@ class ResumeEvaluationService:
             return self._get_default_evaluation_model()
 
     def _get_default_evaluation_model(self) -> str:
-        """获取默认评价模型"""
-        return """
-        请根据以下职位要求对简历进行评价，并按照指定的JSON格式返回结果：
+        """获取默认评价模型(T8:静态文案即 resume.evaluate_model 宿主,零槽位)。
 
-        评价维度：
-        1. 学历匹配度 (0-20分)
-        2. 工作经验匹配度 (0-25分)
-        3. 技能匹配度 (0-25分)
-        4. 项目经验匹配度 (0-20分)
-        5. 综合素质 (0-10分)
-
-        请提取简历中的以下信息：
-        - 姓名
-        - 候选人自述的当前职位或期望职位
-        - 工作年限
-        - 教育水平
-        - 年龄
-        - 性别
-        - 毕业院校
-
-        返回格式必须是有效的JSON：
-        {
-          "evaluation_metrics": [
-            {
-              "name": "学历",
-              "score": 15,
-              "max": 20,
-              "reason": "本科学历，符合岗位要求"
-            }
-          ],
-          "total_score": 85,
-          "name": "张三",
-          "position": "前端开发工程师",
-          "workYears": "3年",
-          "education": "本科",
-          "age": 28,
-          "sex": "男",
-          "school": "上海理工大学"
-        }
+        远程 scoring-criteria 存在时由 `_get_evaluation_model` 整体覆盖,
+        registry 只管这份默认文案(T8/AC2 覆盖逻辑原样保留)。
         """
+        return message_text_safe(load_prompt(RESUME_EVALUATE_MODEL), role="user")
 
     async def _call_dify_evaluation(
         self,
@@ -1140,33 +1104,3 @@ class ResumeEvaluationService:
             logger.error(f"更新简历状态失败: {e}")
             await self.db.rollback()
             raise
-
-
-    def _build_evaluation_prompt(
-        self,
-        evaluation_model: str,
-        jd_info: JobDescriptionResponse,
-        resume_text: str,
-        candidate_name: Optional[str] = None
-    ) -> str:
-        """构建评价提示词"""
-        base_prompt = f"""
-        {evaluation_model}
-
-        职位信息：
-        - 职位名称: {jd_info.title}
-        - 部门: {jd_info.department or "未知部门"}
-        - 职位要求: {jd_info.requirements}
-        - 技能要求: {jd_info.skills}
-        - 教育要求: {jd_info.education}
-        - 工作经验要求: {jd_info.experience_level or "不限"}
-
-        简历内容：
-        """
-
-        if candidate_name:
-            base_prompt += f"候选人：{candidate_name}\n"
-
-        base_prompt += f"简历内容：\n{resume_text}\n\n请严格按照JSON格式返回评价结果。"
-
-        return base_prompt

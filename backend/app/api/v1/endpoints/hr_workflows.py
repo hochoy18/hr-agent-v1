@@ -39,6 +39,10 @@ from app.services.job_description_service import JobDescriptionService
 from app.schemas.resume_evaluation import ResumeEvaluationResult
 from app.api.deps import get_current_user
 from app.core.logging import logger
+from app.prompts.dify_queries import build_jd_query, build_scoring_criteria_query
+from app.prompts.exam import build_exam_intent_parse_prompt
+from app.prompts.interview import build_interview_plan_query_prompt
+from app.prompts.resources import build_jd_parse_requirements_prompt
 from app.schemas.job_description import JDGenerateRequest
 from app.schemas.scoring_criteria import ScoringCriteriaGenerateRequest
 from app.schemas.exam import ExamGenerateRequest, ExamSubmitRequest
@@ -63,35 +67,11 @@ async def parse_requirements(
     """
     try:
         dify_service = DifyService()
-        prompt = (
-            "你是一个招聘助手。请从以下中文需求中提取结构化字段，并严格以JSON格式返回。\n"
-            "不要添加解释，不要返回除JSON外的任何内容。\n"
-            "需求文本：\n" + request.text + "\n\n"
-            "JSON字段定义：{\n"
-            "  \"job_title\": 岗位名称（如JAVA开发工程师、财务经理），\n"
-            "  \"department\": 部门（如技术部、财务部，若无法判断可为空），\n"
-            "  \"location\": 工作地点（城市名），\n"
-            "  \"salary\": 薪资范围（原样返回，如15000-20000或25-35K），\n"
-            "  \"experience\": 工作经验（如3-5年、5年以上），\n"
-            "  \"education\": 学历要求（如本科、专科，若未提及可为空），\n"
-            "  \"job_type\": 工作性质（如全职、兼职，若未提及可为空），\n"
-            "  \"skills\": 技能标签数组（如[\"Java\", \"Spring\"]），\n"
-            "  \"benefits\": 福利数组（如[\"五险一金\", \"带薪年假\"]），\n"
-            "  \"additional_requirements\": 其他补充要求（原文提炼）。\n"
-            "}\n"
-            "示例返回：{\n"
-            "  \"job_title\": \"JAVA开发工程师\",\n"
-            "  \"department\": \"技术部\",\n"
-            "  \"location\": \"北京\",\n"
-            "  \"salary\": \"15000-20000\",\n"
-            "  \"experience\": \"3-5年\",\n"
-            "  \"education\": \"本科\",\n"
-            "  \"job_type\": \"全职\",\n"
-            "  \"skills\": [\"Java\", \"Spring\", \"MySQL\"],\n"
-            "  \"benefits\": [\"五险一金\", \"带薪年假\"],\n"
-            "  \"additional_requirements\": \"具备良好的沟通能力\"\n"
-            "}"
-        )
+        # T9 归一:端点旧文案与链侧 jd.parse_requirements 近重复,改走链侧宿主
+        # builder(端点无对话记忆,{{memory_section}} 填空串)。渲染字节相对
+        # 迁移前的变化即归一取舍,记录见 docs/prompt-inventory.md T9 节
+        # (判据:prompt_render_diff `endpoint.parse-requirements.query` 预期差异)。
+        prompt = build_jd_parse_requirements_prompt("", request.text)
 
         ai_response = await dify_service.call_workflow_sync(
             workflow_type=1,
@@ -191,17 +171,15 @@ async def generate_job_description(
     try:
         dify_service = DifyService()
         
-        # 构建查询内容
-        query_parts = [f"请基于给定要求，生成岗位JD。要求如下：{request.requirements}"]
-        
-        if request.position_title:
-            query_parts.append(f"岗位名称：{request.position_title}")
-        if request.department:
-            query_parts.append(f"部门：{request.department}")
-        if request.experience_level:
-            query_parts.append(f"经验要求：{request.experience_level}")
-        
-        query = "\n".join(query_parts)
+        # 构建查询内容(骨架与 agent 链共用,事实源在 app/prompts/dify_queries)
+        query = build_jd_query(
+            request.requirements,
+            {
+                "岗位名称": request.position_title,
+                "部门": request.department,
+                "经验要求": request.experience_level,
+            },
+        )
         
         # 额外输入参数
         additional_inputs = {}
@@ -261,33 +239,18 @@ async def generate_scoring_criteria(
     try:
         dify_service = DifyService()
         
-        # 构建查询内容
-        query_parts = [
-            f"请基于以下JD内容，生成详细的简历评分标准：\n{request.jd_content}",
-            "\n请生成包含以下维度的评分标准：",
-            "1. 技能匹配度（40%）",
-            "2. 工作经验匹配度（30%）", 
-            "3. 教育背景匹配度（15%）",
-            "4. 项目经验匹配度（15%）",
-            "\n每个维度请提供具体的评分细则和分数区间。"
-        ]
-        
-        if request.job_title:
-            query_parts.append(f"\n岗位名称：{request.job_title}")
-            
+        # 构建查询内容(骨架与 agent 链共用,事实源在 app/prompts/dify_queries)
+        scoring_fields = {"岗位名称": request.job_title}
         if request.requirements:
-            if request.requirements.get('experience'):
-                query_parts.append(f"经验要求：{request.requirements['experience']}")
-            if request.requirements.get('education'):
-                query_parts.append(f"学历要求：{request.requirements['education']}")
-            if request.requirements.get('skills'):
-                skills = request.requirements['skills']
-                if isinstance(skills, list):
-                    query_parts.append(f"技能要求：{', '.join(skills)}")
-                else:
-                    query_parts.append(f"技能要求：{skills}")
-        
-        query = "\n".join(query_parts)
+            scoring_fields["经验要求"] = request.requirements.get("experience")
+            scoring_fields["学历要求"] = request.requirements.get("education")
+            skills = request.requirements.get("skills")
+            if isinstance(skills, list):
+                scoring_fields["技能要求"] = "、".join(skills)
+            elif skills:
+                scoring_fields["技能要求"] = skills
+
+        query = build_scoring_criteria_query(request.jd_content, scoring_fields)
         
         # 额外输入参数
         additional_inputs = {
@@ -426,8 +389,9 @@ async def generate_interview_plan_by_resume(
         
         dify_service = DifyService()
         
-        # 构建查询内容
-        query = f"请根据简历和JD要求生成面试方案。"
+        # 构建查询内容(T9 归一:端点旧措辞并入链侧零槽宿主 interview.plan_query,
+        # 与 agent 链同户头;预期差异记录见 docs/prompt-inventory.md T9 节)
+        query = build_interview_plan_query_prompt()
         
         # 额外输入参数
         additional_inputs = {
@@ -484,38 +448,10 @@ async def parse_exam_intent(
     import re
     try:
         dify_service = DifyService()
-        prompt = (
-            "你是考试出题助手。请从以下中文需求中提取结构化字段，并严格以JSON格式返回。\n"
-            "不要添加解释，不要返回除JSON外的任何内容。\n"
-            "需求文本：\n" + request.text + "\n\n"
-            "JSON字段定义：{\n"
-            "  \"title\": 试卷标题（若未提及可从语义中提取或留空）,\n"
-            "  \"subject\": 科目（如Java、市场营销，若未提及可留空）,\n"
-            "  \"total_score\": 整数，总分（若未提及，默认100）,\n"
-            "  \"difficulty\": 难度（easy/medium/hard）,\n"
-            "  \"duration\": 整数，考试时长（分钟）,\n"
-            "  \"question_counts\": 对象，包含各题型数量，如{\n"
-            "    \"single_choice\": 单选题数量（整数，若未提及默认为5）,\n"
-            "    \"multiple_choice\": 多选题数量（整数，若未提及默认为5）,\n"
-            "    \"short_answer\": 简答题数量（整数，若未提及默认为2）\n"
-            "  },\n"
-            "  \"special_requirements\": 其他补充要求（原文提炼，若无则空字符串）\n"
-            "}\n"
-            "示例返回：{\n"
-            "  \"title\": \"Java基础测试\",\n"
-            "  \"subject\": \"Java\",\n"
-            "  \"total_score\": 100,\n"
-            "  \"difficulty\": \"medium\",\n"
-            "  \"duration\": 90,\n"
-            "  \"question_counts\": {\n"
-            "    \"single_choice\": 10,\n"
-            "    \"multiple_choice\": 5,\n"
-            "    \"short_answer\": 2,\n"
-            "    \"fill_blank\": 0\n"
-            "  },\n"
-            "  \"special_requirements\": \"题目覆盖集合、泛型、异常处理等\"\n"
-            "}"
-        )
+        # 试卷意图解析宿主 exam.intent_parse(T9):端点文案逐字骨架化进表,
+        # 渲染字节与迁移前一致(判据 prompt_render_diff
+        # `endpoint.papers-parse-intent.query` 键)
+        prompt = build_exam_intent_parse_prompt(request.text)
 
         ai_response = await dify_service.call_workflow_sync(
             workflow_type=5,

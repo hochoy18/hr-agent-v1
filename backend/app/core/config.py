@@ -85,7 +85,8 @@ class Settings(BaseSettings):
     """
         AI 能力相关配置：
             VECTOR_DIMENSION：向量维度，当前是 1536。
-            LLM_API_KEY、LLM_BASE_URL、LLM_MODEL：大模型配置。
+            LLM_API_KEY、LLM_BASE_URL、LLM_MODEL：大模型配置（直连时生效）。
+            GATEWAY_API_KEY、GATEWAY_BASE_URL、GATEWAY_MODEL：MLflow AI Gateway（chat 链路，网关优先）。
             EMBEDDING_API_KEY、EMBEDDING_BASE_URL、EMBEDDING_MODEL： Embedding配置。
             QWEN_API_KEY、QWEN_MODEL： 通义千问重排模型配置。
             RERANK_ENABLED、RERANK_TOP_K、RERANK_FINAL_K：重排开关和数量。
@@ -102,6 +103,29 @@ class Settings(BaseSettings):
     LLM_API_KEY: Optional[str] = None
     LLM_BASE_URL: Optional[str] = None
     LLM_MODEL: str = "qwen-max"
+
+    # MLflow AI Gateway 设置（仅切换 chat 链路；embedding/重排/ASR 不受影响）：
+    #   配置 GATEWAY_BASE_URL 即走网关，注释掉该行回退 LLM_* 直连；
+    #   网关不校验客户端 key（凭证在服务端配置），GATEWAY_API_KEY 非空占位即可；
+    #   GATEWAY_MODEL 为网关 endpoint 名（MLflow UI 创建），为空时复用 LLM_MODEL。
+    GATEWAY_API_KEY: Optional[str] = None
+    GATEWAY_BASE_URL: Optional[str] = None
+    GATEWAY_MODEL: Optional[str] = None
+
+    @property
+    def chat_endpoint(self) -> tuple:
+        """chat 链路生效的 (api_key, base_url, model)：网关优先，未配置回退 LLM_* 直连。"""
+        if self.GATEWAY_BASE_URL:
+            return (
+                self.GATEWAY_API_KEY or "EMPTY",
+                self.GATEWAY_BASE_URL,
+                self.GATEWAY_MODEL or self.LLM_MODEL,
+            )
+        return (
+            self.LLM_API_KEY,
+            self.LLM_BASE_URL or "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            self.LLM_MODEL,
+        )
 
     # ReAct 路由设置：react=规则未命中时走只读工具 ReAct 循环（默认）；rule=仅本地规则（LLM 路由开关关闭）
     AGENT_ROUTER_MODE: str = "react"
@@ -166,6 +190,24 @@ class Settings(BaseSettings):
 
     # 上下文设置
     CONTEXT_LIMIT: int = Field(10, description="要检索的上下文文档数量")  # 要检索的上下文文档数量
+
+    # MLflow GenAI 可观测性（本地 tracking server：trace 自动采集 + 会话聚合）
+    # MLFLOW_ENABLED=False 时 observability 全部退化为 no-op，对现有链路零影响
+    MLFLOW_ENABLED: bool = False
+    MLFLOW_TRACKING_URI: str = "http://127.0.0.1:5000"
+    MLFLOW_EXPERIMENT_NAME: str = "hr-ai"
+
+    # MLflow Prompt Registry 运行时解析（ADR 0002；与上面的 trace 开关相互独立）：
+    #   MLFLOW_PROMPTS_ENABLED=False（默认）= 所有调用点直通兜底常量，零网络；
+    #   MLFLOW_PROMPTS_GROUPS = 分组白名单（名字首段），逗号分隔，如 "global,router"；
+    #     启用与回滚的最小单位是分组（CONTEXT.md「分组」），未列入的分组不受影响；
+    #   MLFLOW_PROMPTS_ALIAS = 解析用的 registry 别名，默认 production（人工晋升，ADR 0001）；
+    #   MLFLOW_PROMPTS_CACHE_TTL_SECONDS = 进程内解析缓存 TTL，0 = 每次直连 registry。
+    # registry 失联自动回退兜底常量并打 WARNING，绝不阻断业务。
+    MLFLOW_PROMPTS_ENABLED: bool = False
+    MLFLOW_PROMPTS_GROUPS: str = ""
+    MLFLOW_PROMPTS_ALIAS: str = "production"
+    MLFLOW_PROMPTS_CACHE_TTL_SECONDS: int = 60
 
     # 日志设置
     LOG_LEVEL: str = "INFO"

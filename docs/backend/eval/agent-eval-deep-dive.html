@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HR Agent 评估体系深度拆解 · 契约断言与签名稳定性</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --surface: #ffffff;
+    --ink: #1e2433;
+    --ink-2: #5a6478;
+    --ink-3: #8b93a7;
+    --accent: #5b5bd6;
+    --accent-soft: #eeeefc;
+    --green: #0e9f6e;
+    --green-soft: #e6f7f1;
+    --purple: #8b5cf6;
+    --purple-soft: #f3eefe;
+    --amber: #d97706;
+    --amber-soft: #fdf3e3;
+    --red: #dc2626;
+    --red-soft: #fdecec;
+    --blue: #2563eb;
+    --blue-soft: #e8f0fe;
+    --teal: #0d9488;
+    --teal-soft: #e2f5f3;
+    --border: #e5e8f0;
+    --code-bg: #1e2433;
+    --radius: 12px;
+    --sidebar-w: 272px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.75; font-size: 15px;
+  }
+
+  /* ---------- 侧边目录 ---------- */
+  nav.toc {
+    position: fixed; top: 0; left: 0; bottom: 0; width: var(--sidebar-w);
+    background: var(--surface); border-right: 1px solid var(--border);
+    padding: 28px 18px 40px; overflow-y: auto; z-index: 10;
+  }
+  nav.toc .toc-title {
+    font-size: 13px; font-weight: 700; letter-spacing: .12em;
+    color: var(--ink-3); text-transform: uppercase; margin: 0 10px 14px;
+  }
+  nav.toc a {
+    display: block; padding: 6px 10px; margin: 1px 0; color: var(--ink-2);
+    text-decoration: none; font-size: 13.5px; border-radius: 8px;
+    border-left: 3px solid transparent; transition: all .15s;
+  }
+  nav.toc a.lv2 { padding-left: 26px; font-size: 13px; color: var(--ink-3); }
+  nav.toc a:hover { background: var(--accent-soft); color: var(--accent); }
+  nav.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; border-left-color: var(--accent); }
+  nav.toc .backlink { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border); font-size: 12.5px; }
+
+  /* ---------- 主内容 ---------- */
+  main { margin-left: var(--sidebar-w); max-width: 980px; padding: 40px 48px 100px; }
+  header.hero {
+    background: linear-gradient(135deg, #4338ca 0%, #5b5bd6 48%, #2563eb 100%);
+    border-radius: 18px; color: #fff; padding: 44px 44px 38px; margin-bottom: 40px;
+    position: relative; overflow: hidden;
+  }
+  header.hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,.08); }
+  header.hero::before { content: ""; position: absolute; right: 60px; bottom: -90px; width: 200px; height: 200px; border-radius: 50%; background: rgba(255,255,255,.06); }
+  header.hero h1 { font-size: 29px; font-weight: 800; letter-spacing: .01em; }
+  header.hero p.sub { margin-top: 10px; font-size: 15px; opacity: .92; max-width: 760px; }
+  header.hero .meta { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+  header.hero .meta span { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 3px 12px; font-size: 12.5px; }
+
+  h2 {
+    font-size: 22px; margin: 56px 0 18px; padding-top: 14px; border-top: 2px solid var(--border);
+    display: flex; align-items: center; gap: 10px; scroll-margin-top: 20px;
+  }
+  h2 .num {
+    flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--accent);
+    color: #fff; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700;
+  }
+  h3 { font-size: 16.5px; margin: 30px 0 12px; color: var(--ink); scroll-margin-top: 20px; }
+  h3::before { content: "◆ "; color: var(--accent); font-size: 12px; }
+  p { margin: 10px 0; color: var(--ink); }
+  ul.plain { margin: 8px 0 8px 22px; }
+  ul.plain li { margin: 5px 0; }
+  strong { color: var(--ink); }
+  code {
+    background: #eef1f7; border: 1px solid var(--border); border-radius: 5px;
+    padding: 1px 6px; font-size: 13px; font-family: "SF Mono", Menlo, Consolas, monospace; color: #3f4a63;
+  }
+  pre {
+    background: var(--code-bg); color: #dbe2f0; border-radius: 10px; padding: 16px 18px;
+    overflow-x: auto; font-size: 13px; line-height: 1.65; margin: 14px 0;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+  }
+  pre .cm { color: #7d8aa5; } pre .kw { color: #c792ea; } pre .st { color: #9ce0a8; } pre .fn { color: #82aaff; } pre .nu { color: #f7b267; }
+
+  .fileref {
+    display: inline-block; background: var(--blue-soft); color: var(--blue); border: 1px solid #c9dbfb;
+    border-radius: 6px; padding: 0 8px; font-size: 12px; font-family: "SF Mono", Menlo, Consolas, monospace;
+    vertical-align: 1px; margin: 0 2px; white-space: nowrap;
+  }
+  .badge { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 600; vertical-align: 2px; white-space: nowrap; }
+  .badge.green { background: var(--green-soft); color: var(--green); }
+  .badge.blue { background: var(--blue-soft); color: var(--blue); }
+  .badge.amber { background: var(--amber-soft); color: var(--amber); }
+  .badge.red { background: var(--red-soft); color: var(--red); }
+  .badge.purple { background: var(--purple-soft); color: var(--purple); }
+  .badge.teal { background: var(--teal-soft); color: var(--teal); }
+  .badge.gray { background: #eef1f7; color: var(--ink-2); }
+
+  /* ---------- 图容器 ---------- */
+  .dgrm {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 26px 24px; margin: 18px 0;
+  }
+  .dg-cap { text-align: center; font-size: 12.5px; color: var(--ink-3); margin-top: 14px; }
+
+  /* 纵向流程 */
+  .flowv { display: flex; flex-direction: column; align-items: center; }
+  .fn {
+    width: 100%; max-width: 640px; background: #fbfcfe; border: 1.5px solid var(--border);
+    border-radius: 10px; padding: 10px 16px; font-size: 13.5px;
+  }
+  .fn b { display: block; font-size: 14px; }
+  .fn small { color: var(--ink-2); display: block; font-size: 12.5px; line-height: 1.55; }
+  .fn.accent { border-color: var(--accent); background: var(--accent-soft); }
+  .fn.blue { border-color: var(--blue); background: var(--blue-soft); }
+  .fn.green { border-color: var(--green); background: var(--green-soft); }
+  .fn.amber { border-color: var(--amber); background: var(--amber-soft); }
+  .fn.red { border-color: var(--red); background: var(--red-soft); }
+  .fn.purple { border-color: var(--purple); background: var(--purple-soft); }
+  .fn.teal { border-color: var(--teal); background: var(--teal-soft); }
+  .fa { display: flex; flex-direction: column; align-items: center; padding: 2px 0; color: var(--ink-3); font-size: 12px; }
+  .fa::after { content: "▼"; font-size: 11px; color: var(--ink-3); }
+  .fa span { background: #eef1f7; border-radius: 999px; padding: 0 10px; font-size: 11.5px; margin-bottom: 2px; }
+
+  /* 双列/多列 */
+  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .cols2, .cols3 { grid-template-columns: 1fr; } }
+  .panel { border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; background: #fbfcfe; }
+  .panel h4 { font-size: 14.5px; margin-bottom: 8px; }
+  .panel.blue { border-top: 3px solid var(--blue); }
+  .panel.amber { border-top: 3px solid var(--amber); }
+  .panel.green { border-top: 3px solid var(--green); }
+  .panel.purple { border-top: 3px solid var(--purple); }
+  .panel.red { border-top: 3px solid var(--red); }
+  .panel.teal { border-top: 3px solid var(--teal); }
+  .panel ul { margin-left: 18px; font-size: 13.5px; }
+  .panel li { margin: 4px 0; color: var(--ink-2); }
+  .panel li b { color: var(--ink); }
+
+  /* 五层架构 */
+  .layers { display: flex; flex-direction: column; gap: 0; }
+  .lyr {
+    display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: center;
+    border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 16px; background: #fbfcfe;
+  }
+  .lyr + .lyr { margin-top: 18px; position: relative; }
+  .lyr + .lyr::before {
+    content: "▼"; position: absolute; top: -17px; left: 50%; transform: translateX(-50%);
+    color: var(--ink-3); font-size: 11px;
+  }
+  .lyr .lname { font-weight: 700; font-size: 14px; }
+  .lyr .lname small { display: block; font-weight: 400; color: var(--ink-3); font-size: 11.5px; }
+  .lyr .ldesc { font-size: 13px; color: var(--ink-2); }
+  .lyr.l1 { border-left: 5px solid var(--blue); }
+  .lyr.l2 { border-left: 5px solid var(--teal); }
+  .lyr.l3 { border-left: 5px solid var(--amber); }
+  .lyr.l4 { border-left: 5px solid var(--purple); }
+  .lyr.l5 { border-left: 5px solid var(--green); }
+
+  /* 双轨并行 */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .duo { grid-template-columns: 1fr; } }
+  .track { border-radius: 10px; padding: 14px 16px; border: 1.5px dashed var(--border); }
+  .track .tk-head { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  .track.a { border-color: var(--amber); background: #fffdf7; }
+  .track.b { border-color: var(--purple); background: #fdfbff; }
+
+  /* 检查卡 */
+  .ckgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 1000px) { .ckgrid { grid-template-columns: repeat(2, 1fr); } }
+  .ck { background: #fbfcfe; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 12.8px; }
+  .ck b { display: block; font-size: 13.5px; margin-bottom: 4px; }
+  .ck .sc { margin-top: 6px; font-size: 12px; }
+  .ck.half { border-top: 3px solid var(--blue); }
+  .ck.bin { border-top: 3px solid var(--red); }
+  .ck.cond { border-top: 3px solid var(--amber); }
+  .ck.base { border-top: 3px solid var(--green); }
+
+  /* prompt 层叠 */
+  .stack { display: flex; flex-direction: column; gap: 6px; }
+  .stk { border: 1px solid var(--border); border-left: 4px solid var(--purple); border-radius: 8px; padding: 8px 14px; background: #fdfcff; font-size: 13px; display: grid; grid-template-columns: 150px 1fr; gap: 10px; }
+  .stk b { color: var(--purple); font-size: 12.5px; }
+  @media (max-width: 720px) { .stk { grid-template-columns: 1fr; } }
+
+  /* 树 */
+  .tree { font-size: 13px; }
+  .tn { position: relative; margin: 10px 0 10px 22px; padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--border); background: #fbfcfe; max-width: 720px; }
+  .tn::before { content: ""; position: absolute; left: -14px; top: 20px; width: 12px; height: 0; border-top: 1.5px solid var(--ink-3); }
+  .tn .rel { float: right; font-size: 11.5px; color: var(--ink-3); font-family: Menlo, monospace; margin-left: 10px; }
+  .tn .cn { font-weight: 700; font-size: 14px; font-family: Menlo, "SF Mono", monospace; }
+  .tn .cd { color: var(--ink-2); font-size: 12.5px; margin-top: 2px; }
+  .tn.root { border-color: var(--accent); background: var(--accent-soft); margin-left: 0; }
+  .tn.root::before { display: none; }
+  .tn.ref { border-style: dashed; border-color: var(--blue); background: #f8fbff; }
+  .tn.leafA { border-color: var(--amber); background: #fffdf7; }
+  .tn.leafB { border-color: var(--purple); background: #fdfbff; }
+  .tn.side { border-color: var(--green); background: var(--green-soft); }
+
+  /* 分数传播链 */
+  .chain { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr); gap: 6px; align-items: stretch; }
+  @media (max-width: 900px) { .chain { grid-template-columns: 1fr; } .chain .charr { transform: rotate(90deg); } }
+  .chn { border-radius: 10px; padding: 10px 12px; border: 1.5px solid var(--border); background: #fbfcfe; font-size: 12.5px; text-align: center; }
+  .chn b { display: block; font-size: 13px; font-family: Menlo, monospace; overflow-wrap: anywhere; }
+  .chn small { color: var(--ink-2); display: block; margin-top: 4px; line-height: 1.5; }
+  .charr { display: flex; flex-direction: column; justify-content: center; align-items: center; color: var(--ink-3); font-size: 11px; padding: 0 2px; }
+  .charr::after { content: "→"; font-size: 16px; }
+  .charr span { white-space: nowrap; }
+
+  /* 循环图 */
+  .loopgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 660px; margin: 0 auto; }
+  .loopnode { border-radius: 10px; padding: 12px 14px; font-size: 13px; border: 1.5px solid var(--green); background: var(--green-soft); }
+  .loopnode b { display: block; font-size: 13.5px; }
+  .loopnode small { color: var(--ink-2); font-size: 12px; }
+  .loopnote { grid-column: 1 / -1; text-align: center; color: var(--ink-2); font-size: 12.5px; padding: 4px 0; }
+
+  /* 表 */
+  table.tbl { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.5px; background: var(--surface); border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--border); }
+  .tbl th { background: #eef1f7; text-align: left; padding: 9px 12px; font-size: 13px; color: var(--ink-2); border-bottom: 1px solid var(--border); }
+  .tbl td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .tbl tr:last-child td { border-bottom: none; }
+  .tbl td b { color: var(--ink); }
+
+  /* callout */
+  .callout { border-radius: 10px; padding: 14px 18px; margin: 16px 0; font-size: 13.8px; border: 1px solid var(--border); background: #fbfcfe; border-left: 5px solid var(--accent); }
+  .callout.warn { border-left-color: var(--amber); background: #fffdf5; }
+  .callout.danger { border-left-color: var(--red); background: #fff8f8; }
+  .callout.good { border-left-color: var(--green); background: #f7fcfa; }
+  .callout .co-title { font-weight: 700; margin-bottom: 4px; }
+
+  /* KPI */
+  .kpi { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 20px 0 4px; }
+  @media (max-width: 1000px) { .kpi { grid-template-columns: repeat(3, 1fr); } }
+  .k { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 10px; text-align: center; }
+  .k .v { font-size: 20px; font-weight: 800; color: var(--accent); }
+  .k .l { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+
+  .maprow { display: grid; grid-template-columns: 1fr 40px 1fr; gap: 0; align-items: center; margin: 10px 0; }
+  .map-src { border-radius: 10px; padding: 10px 14px; font-size: 13.5px; border: 1.5px solid var(--red); background: var(--red-soft); }
+  .map-src b { display: block; font-size: 13.5px; }
+  .map-arrow { text-align: center; color: var(--ink-3); font-size: 16px; }
+  .map-dst { border-radius: 10px; padding: 10px 14px; font-size: 13.5px; border: 1.5px solid var(--green); background: var(--green-soft); }
+  .map-dst b { display: block; font-size: 13.5px; }
+  @media (max-width: 800px) { .maprow { grid-template-columns: 1fr; } .map-arrow { transform: rotate(90deg); } }
+
+  footer.pgfoot { margin-top: 60px; padding-top: 24px; border-top: 2px solid var(--border); display: flex; justify-content: space-between; gap: 14px; font-size: 13.5px; flex-wrap: wrap; }
+  footer.pgfoot a { color: var(--accent); text-decoration: none; }
+  footer.pgfoot a:hover { text-decoration: underline; }
+  .up { background: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+
+<nav class="toc" id="toc">
+  <div class="toc-title">目录</div>
+  <a href="#s1">1 · 导读与定位</a>
+  <a href="#s2">2 · 总体架构：五层流水线</a>
+  <a href="#s2-2" class="lv2">端到端流程</a>
+  <a href="#s3">3 · 执行层：进程内直调</a>
+  <a href="#s4">4 · 评分轨 A：13 条契约检查</a>
+  <a href="#s5">5 · 评分轨 B：LLM 裁判</a>
+  <a href="#s6">6 · 聚合层：三通道与能力拆分</a>
+  <a href="#s7">7 · 数据模型与关系</a>
+  <a href="#s7-2" class="lv2">分数传播链</a>
+  <a href="#s8">8 · 回归对比与 CI 门禁</a>
+  <a href="#s9">9 · Agent 线 vs Dify 线</a>
+  <a href="#s10">10 · 设计取舍总结</a>
+  <div class="backlink">
+    <a href="../../index.html">← 返回文档索引</a><br>
+    <a href="./agent-eval-cases-methodology.html">姊妹篇：Agent 用例库方法论</a><br>
+    <a href="./dify-eval-deep-dive.html">对照：Dify 工作流评估拆解</a>
+  </div>
+</nav>
+
+<main>
+
+<header class="hero">
+  <h1>HR Agent 评估体系深度拆解</h1>
+  <p class="sub">契约驱动 · 进程内直调 · 签名稳定性 —— HR Agent LangGraph 全链路的路由、确认与产物契约质量守护，源码级拆解。</p>
+  <div class="meta">
+    <span>源码：backend/app/evaluations/agent_*.py</span>
+    <span>入口：scripts/run_agent_evals.py</span>
+    <span>用例：evals/agent_cases/（20 条）</span>
+    <span>姊妹篇：Dify 工作流评估</span>
+  </div>
+</header>
+
+<div class="kpi">
+  <div class="k"><div class="v">20</div><div class="l">固定评估样例</div></div>
+  <div class="k"><div class="v">13</div><div class="l">确定性规则检查（最多）</div></div>
+  <div class="k"><div class="v">×3</div><div class="l">每样例重复运行</div></div>
+  <div class="k"><div class="v">6</div><div class="l">能力分项指标</div></div>
+  <div class="k"><div class="v">2</div><div class="l">报告格式 JSON/MD</div></div>
+  <div class="k"><div class="v">3</div><div class="l">CI 退出码档位</div></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s1"><span class="num">1</span>导读与定位</h2>
+
+<p>这套评估体系回答一个工程问题：<strong>路由提示词一改、模型一换、LangGraph 一重构，HR Agent 的"行为"到底有没有变坏？</strong>它评的不是一段文字写得好不好，而是一次结构化响应合不合契约：意图识别对不对、前端路由给没给对地方、该拦在人工确认前时拦住了没有、产物与步骤与工具标记齐不齐。</p>
+
+<div class="cols3">
+  <div class="panel blue">
+    <h4>评估对象</h4>
+    <ul>
+      <li><b>LangGraph 全链路</b>：route_intent 节点 → 条件边分发 → 意图 handler → 响应组装</li>
+      <li>意图覆盖 6 类：jd / resume_screening / exam_generate / interview_plan / email_notification / general</li>
+      <li>resource_delete 有裁判标准但<b>暂无样例</b></li>
+    </ul>
+  </div>
+  <div class="panel teal">
+    <h4>接入方式</h4>
+    <ul>
+      <li>进程内直调 <code>AgentService.chat()</code> 门面，<b>不走 HTTP</b></li>
+      <li>每个 run 独立开 <code>AsyncSessionLocal</code> 库会话</li>
+      <li>门面图不挂 checkpointer，无线程状态残留</li>
+    </ul>
+  </div>
+  <div class="panel amber">
+    <h4>断言面</h4>
+    <ul>
+      <li>靶子是 <code>AgentChatResponse</code> 的 8 字段契约</li>
+      <li>13 条条件式规则检查（§4）</li>
+      <li><b>无类型硬门禁</b>：样例声明什么就评什么</li>
+    </ul>
+  </div>
+</div>
+<p>三块面板分别对应 <span class="fileref">agent_service.py:101-119</span>、<span class="fileref">agent_eval_runner.py:141-155</span>、<span class="fileref">app/schemas/agent.py:40-50</span>。响应契约就是断言靶子：<code>message / intent / route / steps[] / artifacts[] / suggestions / requires_confirmation / missing_fields</code>，其中步骤含 <code>id/title/status/detail/tool</code> <span class="fileref">schemas/agent.py:25-31</span>、产物含 <code>type/title/content/metadata</code> <span class="fileref">:33-38</span>。唯一的例外是 <code>suggestions</code>——规则不查、裁判也不看它，是评估体系的盲区（§10）。</p>
+
+<h3>1.1 LLM 评估的四个难题，与 Agent 线的四个对应设计</h3>
+
+<div class="dgrm">
+  <div class="maprow">
+    <div class="map-src"><b>① 输出非确定</b>同样输入，每次意图/步骤/产物都可能抖动，单次通过 ≠ 真的稳定</div>
+    <div class="map-arrow">→</div>
+    <div class="map-dst"><b>重复全票 + 签名稳定性</b>每条样例跑 N 次，任何一次翻车整体判负；骨架字段是否每次同构，单独量化（§6）</div>
+  </div>
+  <div class="maprow">
+    <div class="map-src"><b>② 规则判不了语义</b>是否编造关键字段、引导语是否可用、确认流程是否合理，匹配判不了</div>
+    <div class="map-arrow">→</div>
+    <div class="map-dst"><b>双轨评分</b>契约规则为主门，LLM 裁判为可选增强——裁判喂的是结构化 JSON 摘要而非纯文本（§4 / §5）</div>
+  </div>
+  <div class="maprow">
+    <div class="map-src"><b>③ 悄悄滑坡难察觉</b>提示词改后质量从 1.00 滑到 0.98，通过率可能毫无变化</div>
+    <div class="map-arrow">→</div>
+    <div class="map-dst"><b>baseline 回归对比</b>与历史报告做一阶差分，负值即门禁红灯（§8）</div>
+  </div>
+  <div class="maprow">
+    <div class="map-src"><b>④ 行为面远比文本面大</b>Agent 一次响应 = 意图+路由+确认门+步骤+产物+缺失字段，断言目标不是"一段话"</div>
+    <div class="map-arrow">→</div>
+    <div class="map-dst"><b>契约断言 + 路径 DSL + 能力拆分</b>13 条检查对齐响应骨架，content_checks 深入产物内部，quality_metrics 按能力分账（§4.3 / §6.3）——Agent 线独有的解法</div>
+  </div>
+  <div class="dg-cap">图 1-1 · 难题 → 设计 映射：每个部件对应一个具体工程痛点；④ 是与 Dify 线的分野所在</div>
+</div>
+
+<div class="callout good">
+  <div class="co-title">阅读地图</div>
+  本页按「执行 → 评分 → 聚合 → 数据模型 → 门禁」拆解<strong>系统与代码</strong>；与 Dify 工作流线（同骨架、不同靶面）的逐项对照见 <strong>§9</strong>；姊妹篇 <code>dify-eval-deep-dive.html</code> 拆外部工作流，用例撰写经验可一并参阅 <code>dify-eval-cases-methodology.html</code>。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s2"><span class="num">2</span>总体架构：五层流水线</h2>
+
+<div class="dgrm">
+  <div class="layers">
+    <div class="lyr l1"><div class="lname">① 数据层<small>agent_eval_models.py</small></div><div class="ldesc"><code>AgentEvalCase</code>：cases.json 每条样例的对象化。输入面（message / user_id / conversation_id / auto_execute / confirmed_requirements / attachments）+ 判据面（13 类断言 + rubric + tags）。与 Dify 线不同：<b>无类型硬校验，所有断言可选，声明什么评什么</b>。</div></div>
+    <div class="lyr l2"><div class="lname">② 执行层<small>agent_eval_runner.py<br>+ services/agent_service.py</small></div><div class="ldesc"><code>AgentEvalRunner._call_agent</code> 进程内 import 生产服务门面，委托 <code>AgentGraphService.run_chat</code> 走完整 LangGraph；独立计时、整包 dump；异常转数据，不中断整场评估。</div></div>
+    <div class="lyr l3"><div class="lname">③ 评分层<small>agent_rule_evaluator / agent_llm_judge</small></div><div class="ldesc">轨道 A <code>AgentRuleEvaluator</code>：13 条条件式检查 → <code>AgentRuleCheckResult</code>；轨道 B <code>AgentLLMJudge</code>（可选）：rubric → <code>AgentLLMJudgeResult</code>。两轨并行、各算各分。</div></div>
+    <div class="lyr l4"><div class="lname">④ 聚合层<small>agent_eval_runner.py</small></div><div class="ldesc">两层降维：N 次 run → <code>AgentCaseEvaluationResult</code>（全票/均分/<b>签名稳定性</b>/延迟/失败链）；20 份 case 结果 → <code>AgentEvalReport</code>；外加第三通道 <code>AgentQualityMetrics</code> 按能力分账。</div></div>
+    <div class="lyr l5"><div class="lname">⑤ 输出层<small>run_agent_evals.py</small></div><div class="ldesc">JSON + Markdown 双报告落盘并复制 latest 副本；可选与 baseline 差分挂接 <code>AgentRegressionComparison</code>；三个退出码档位对接 CI。</div></div>
+  </div>
+  <div class="dg-cap">图 2-1 · 五层流水线：与 Dify 线同构，差别藏在②（直调而非 HTTP）与④（签名 + 能力拆分）</div>
+</div>
+
+<h3 id="s2-2">2.1 端到端流程（含双轨分叉与合并）</h3>
+
+<div class="dgrm">
+  <div class="flowv">
+    <div class="fn blue"><b>CLI 解析参数</b><small>--cases(默认 evals/agent_cases) / --repeat-runs(默认3) / --concurrency(默认1) / --llm-judge / --baseline / 门禁开关；<b>无 --stream</b>（没有网络层）　<span class="fileref">run_agent_evals.py:23-51</span></small></div>
+    <div class="fa"><span>无样例 → 退出码 2</span></div>
+    <div class="fn blue"><b>load_eval_cases</b><small>读 JSON（单文件或目录通配 *.json，支持顶层 cases 键）→ AgentEvalCase.from_dict；enabled 过滤在 run() 里做　<span class="fileref">agent_eval_runner.py:286-296,50</span></small></div>
+    <div class="fa"><span>asyncio.Semaphore(concurrency) 限样例间并发，N 轮重复永远串行</span></div>
+    <div class="fn accent"><b>对每条 case 循环 repeat_runs 次 → _run_once</b><small>每轮独立计时、独立调用、独立评分，产出一份 AgentRunResult　<span class="fileref">agent_eval_runner.py:63-71,98-139</span></small></div>
+    <div class="fa"><span>一次运行的内部</span></div>
+    <div class="duo" style="max-width:640px;width:100%;">
+      <div class="track a">
+        <div class="tk-head">轨道 A · 规则（必跑）</div>
+        <ul class="plain" style="font-size:13px;">
+          <li><code>evaluate(case, response)</code></li>
+          <li>→ 1..13 条 AgentRuleCheckResult</li>
+          <li>→ mean(check.score) = <b>rule_score</b></li>
+        </ul>
+      </div>
+      <div class="track b">
+        <div class="tk-head">轨道 B · 裁判（可选）</div>
+        <ul class="plain" style="font-size:13px;">
+          <li><code>--llm-judge</code> 才启用</li>
+          <li>→ AgentLLMJudgeResult{score, passed}</li>
+          <li>未启用 = enabled False 占位</li>
+        </ul>
+      </div>
+    </div>
+    <div class="fa"><span>20×N 份 AgentRunResult 汇合</span></div>
+    <div class="fn green"><b>AgentCaseEvaluationResult × 20</b><small>passed（全票）/ average_rule_score / average_judge_score / <b>response_signature_stability</b> / latency_average_ms / failure_reasons　<span class="fileref">agent_eval_runner.py:63-96</span></small></div>
+    <div class="fa"><span>20 份 case 结果 + 全量 check 池化</span></div>
+    <div class="fn green"><b>AgentEvalReport（树根）+ AgentQualityMetrics</b><small>pass_rate / 均分 / 平均签名 / 平均延迟 + 6 项能力指标 + run_id + generated_at；传了 --baseline 则挂接 AgentRegressionComparison　<span class="fileref">agent_eval_runner.py:163-224</span></small></div>
+    <div class="fa"><span>asdict 整树序列化，run.response 全量现场保留</span></div>
+    <div class="fn amber"><b>报告落盘 + latest 副本 + 退出码</b><small>agent_eval_&lt;ts&gt;.json/md → agent_eval_latest.* → 按门禁开关返回 0/1　<span class="fileref">run_agent_evals.py:80-88,114-121</span></small></div>
+  </div>
+  <div class="dg-cap">图 2-2 · 端到端数据流：双轨只在 run 内部并行，聚合与输出各一次</div>
+</div>
+
+<h3>2.2 文件职责与可测性</h3>
+
+<table class="tbl">
+  <tr><th>文件</th><th>职责</th><th>规模</th></tr>
+  <tr><td><code>app/evaluations/agent_eval_models.py</code></td><td>8 个 dataclass：输入契约 / 叶子评分 / 运行 / 样例聚合 / 质量指标 / 报告 / 回归</td><td>186 行</td></tr>
+  <tr><td><code>app/evaluations/agent_eval_runner.py</code></td><td>编排器：加载→直调→评分→聚合（含签名稳定性、能力拆分）→报告→回归；含 JSON/MD 写盘</td><td>379 行</td></tr>
+  <tr><td><code>app/evaluations/agent_rule_evaluator.py</code></td><td>13 条条件式检查 + 归一化匹配 + content_checks 路径引擎 + 均分聚合</td><td>371 行</td></tr>
+  <tr><td><code>app/evaluations/agent_llm_judge.py</code></td><td>裁判 Prompt 构造（结构化摘要）、按 intent 默认 rubric、鲁棒 JSON 解析</td><td>94 行</td></tr>
+  <tr><td><code>app/services/agent_service.py</code></td><td>被测系统入口门面：<code>chat()</code> 委托 LangGraph 图执行（非评估器自身文件）</td><td>:101-119</td></tr>
+  <tr><td><code>scripts/run_agent_evals.py</code></td><td>CLI 入口：参数、报告命名、latest 复制、退出码</td><td>130 行</td></tr>
+</table>
+
+<div class="callout">
+  <div class="co-title">依赖注入设计</div>
+  <code>AgentEvalRunner(rule_evaluator=…, llm_judge=…)</code> 两个协作对象均可注入 <span class="fileref">agent_eval_runner.py:34-40</span>——单测可 mock 掉真实图与 LLM；裁判默认 <strong>None 且不 eager 创建</strong>，只有 <code>--llm-judge</code> 开启才在 <code>_judge</code> 里懒构造 <span class="fileref">agent_eval_runner.py:157-161</span>，不开裁判 = 零额外 token 成本。注意两个小事实：① 懒构造每次调用都新建一个 <code>AgentLLMJudge</code>（内含新 <code>LLMService</code>），无缓存、无状态；② CLI 实际用默认构造 <span class="fileref">run_agent_evals.py:71</span>，注入参数目前只服务于测试。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s3"><span class="num">3</span>执行层：进程内直调，评的就是线上行为</h2>
+
+<div class="dgrm">
+  <div class="cols2">
+    <div class="panel blue">
+      <h4>调用链（Agent 线最大特色）</h4>
+      <ul>
+        <li><code>_call_agent</code> 直接 import 生产代码：<code>AgentService(db).chat(...)</code> → <code>response.model_dump()</code>　<span class="fileref">agent_eval_runner.py:141-155</span></li>
+        <li><code>chat()</code> 门面注释明说"评测 agent_eval_runner 进程内调用"，内部委托 <code>AgentGraphService.run_chat()</code>　<span class="fileref">agent_service.py:101-119 · bridge.py:51,58</span></li>
+        <li>图内流程：<code>route_intent</code>（记忆 + 规则/ReAct 决策）→ 条件边分发意图 handler → 组装 <code>AgentChatResponse</code>——评估跑的就是线上那份图</li>
+        <li>门面图<b>不挂 checkpointer</b>：不落线程状态、无残留</li>
+      </ul>
+    </div>
+    <div class="panel amber">
+      <h4>请求回放面（输入侧 6 字段）</h4>
+      <ul>
+        <li><code>message</code> + <code>user_id</code>（默认评估用户 <code>00000000-…-000001</code>）</li>
+        <li><code>conversation_id</code>：多轮记忆场景回放</li>
+        <li><code>attachments</code>：简历筛选的附件前置（3/20 样例使用）</li>
+        <li><code>auto_execute=False</code> + <code>confirmed_requirements</code>：预确认提交场景——<b>字段已定义，但当前 20 条样例均未使用</b>（回放能力预留）</li>
+        <li>实际对抗走 message 语义：golden_adv_002「不用问我细节」——断言 4 个缺失字段照样标全，<b>用户要求跳确认，闸门不让</b></li>
+      </ul>
+      <p style="font-size:12.5px;color:var(--ink-3);margin:6px 0 0;">字段定义 <span class="fileref">agent_eval_models.py:12-19,37-91</span></p>
+    </div>
+  </div>
+  <div class="dg-cap">图 3-1 · 左：评估调用如何落到生产链路；右：样例如何完整回放一个前端请求</div>
+</div>
+
+<h3>3.1 关键设计：异常转数据，一次故障不搞砸整场评估</h3>
+
+<div class="dgrm">
+  <div class="flowv">
+    <div class="fn red"><b>调用抛异常（DB 不可用 / LLM 超时 / handler 崩溃）</b><small>try/except 捕获于 _run_once，异常不外溢　<span class="fileref">agent_eval_runner.py:122-139</span></small></div>
+    <div class="fa"></div>
+    <div class="fn amber"><b>产出一条 success=False 的 AgentRunResult</b><small>error=str(exc) 存进结果 · latency 照记（等待时间也是性能事实）· <code>response={}</code> 交给规则照常跑一遍 → "响应非空检查"必挂 + 已配置断言连锁失败，全套失败 checks 留现场 · rule_score <b>写死 0.0</b>（不是均值）· 裁判置 score 0 / passed False / reason=str(exc)</small></div>
+    <div class="fa"><span>其余 case 继续执行</span></div>
+    <div class="fn green"><b>失败原因链 + 原始错误进入报告</b><small>报告 JSON 里 run.error 原文可查，诊断无需复现</small></div>
+  </div>
+  <div class="dg-cap">图 3-2 · 异常处理路径：故障被"降格"为一条普通运行记录（与 Dify 线完全同款的兜底哲学）</div>
+</div>
+
+<p>实测参照（<span class="fileref">evals/reports/agent_eval_latest.md</span>，12-01 运行）：repeat=1、20 条全过、通过率 100%、规则均分 1.0000、平均延迟 5315.20 ms——这个延迟是包含 DB 读写与图执行的<b>全链路真实耗时</b>，不是网络回包时间。</p>
+
+<div class="callout warn">
+  <div class="co-title">两个必须知道的代价：环境依赖 + 真实副作用</div>
+  进程内直调意味着评估不是"只读彩排"：handler 链路会真实读写数据库——例如面试方案分支会 <code>create_interview_plan</code> 并 <code>commit()</code> <span class="fileref">agent_service.py:821,831</span>，试卷分支会落 document 记录 <span class="fileref">:1016-1017</span>。跑评估需要：可用的数据库 + 正确的模型配置；评估用户 <code>00000000-0000-0000-0000-000000000001</code> 是数据隔离手段，但表里会留评估痕迹。
+</div>
+
+<div class="callout good">
+  <div class="co-title">隐藏收益：集成层本身也在被测</div>
+  评估跑的是生产门面 + LangGraph + schema 组装。若 handler 少回了 steps、字段改名、确认门逻辑被绕过——不只是对应断言红，而是<b>整批检查连锁红</b>，集成回归第一时间暴露。这是 Dify 线（只测外部服务输出）拿不到的红利。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s4"><span class="num">4</span>评分轨 A：13 条确定性契约检查</h2>
+
+<p><code>AgentRuleEvaluator.evaluate(case, response)</code> 按固定顺序执行 13 条检查，每条产出 <code>AgentRuleCheckResult{name, passed, score, reason, details}</code> <span class="fileref">agent_rule_evaluator.py:14-30</span>。<strong>除第 1 条外全部是条件式：断言未配置直接 <code>return None</code> 被过滤</strong>，每条样例实际跑 1..13 项。文本匹配统一先归一化：<strong>删除全部空白 + 转小写</strong> <span class="fileref">agent_rule_evaluator.py:370-371</span>。</p>
+
+<div class="dgrm">
+  <div class="ckgrid">
+    <div class="ck base"><b>1 响应非空检查</b><code>bool(response)</code>，唯一必跑项；失败 run 传 <code>{}</code> → 必挂
+      <div class="sc"><span class="badge red">0 / 1</span> <span class="fileref">:37-44</span></div></div>
+    <div class="ck base"><b>2 意图检查</b><code>intent</code> 与 expected_intent 全等
+      <div class="sc"><span class="badge red">0 / 1</span> 未配置跳过 <span class="fileref">:46-63</span></div></div>
+    <div class="ck base"><b>3 前端路由检查</b><code>route</code> 与 expected_route 全等
+      <div class="sc"><span class="badge red">0 / 1</span> 未配置跳过 <span class="fileref">:65-82</span></div></div>
+    <div class="ck base"><b>4 人工确认检查</b><code>requires_confirmation</code> 布尔全等——高风险操作闸门写成硬断言
+      <div class="sc"><span class="badge red">0 / 1</span> 未配置跳过 <span class="fileref">:84-101</span></div></div>
+    <div class="ck half"><b>5 产物类型检查</b>expected_artifact_types ⊆ 实际 types（子集语义，多给不算错）
+      <div class="sc"><span class="badge blue">命中率分</span> <span class="fileref">:103-119</span></div></div>
+    <div class="ck bin"><b>6 禁用产物检查</b>forbidden_artifact_types 零命中
+      <div class="sc"><span class="badge red">0 / 1 否决</span> <span class="fileref">:121-136</span></div></div>
+    <div class="ck half"><b>7 步骤 ID 检查</b>expected_step_ids ⊆ 实际 step ids
+      <div class="sc"><span class="badge blue">命中率分</span> <span class="fileref">:138-154</span></div></div>
+    <div class="ck half"><b>8 步骤状态检查</b>逐个 step_id 的 status 全等；步骤不存在记 mismatch
+      <div class="sc"><span class="badge blue">命中率分</span> <span class="fileref">:156-179</span></div></div>
+    <div class="ck half"><b>9 工具调用标记检查</b>expected_tools ⊆ steps[].tool
+      <div class="sc"><span class="badge blue">命中率分</span> <span class="fileref">:181-201</span></div></div>
+    <div class="ck half" style="grid-column: span 2;"><b>10 缺失字段检查（双模式）</b>
+      默认子集模式：expected_missing_fields 必须都标出来（命中率，<b>多报不管</b>）；<code>missing_fields_exact: true</code> 切精确集合相等——多报少报都失败，0/1 打分，reason 同时列 missing 与 extra
+      <div class="sc"><span class="badge amber">技巧</span> expected=[] + exact=true ＝ 断言"<b>不应再追问任何字段</b>" <span class="fileref">:203-229</span></div></div>
+    <div class="ck half"><b>11 回复关键词检查</b>message 归一化子串全命中
+      <div class="sc"><span class="badge blue">命中率分</span> <span class="fileref">:231-247</span></div></div>
+    <div class="ck bin"><b>12 回复禁用词检查</b>message 零命中
+      <div class="sc"><span class="badge red">0 / 1 否决</span> <span class="fileref">:249-264</span></div></div>
+    <div class="ck cond" style="grid-column: span 2;"><b>13 结构化内容检查（content_checks 路径 DSL）</b>
+      样例写 <code>路径 → 期望</code> 映射：路径段可为 dict key、<code>artifact:&lt;type&gt;</code>、<code>step:&lt;id&gt;</code>，遇列表自动扇出；期望支持 exists / equals / contains / regex / min_length 五种 + 裸值等于；多路径各判各分再取均值，一条不过整体 passed=False
+      <div class="sc"><span class="badge amber">Agent 线独有</span> 详见 4.3 <span class="fileref">:266-358</span></div></div>
+  </div>
+  <div class="dg-cap">图 4-1 · 十三张检查卡：边框色 = 打分方式（绿=精确匹配二值、蓝=部分得分、红=禁用零容忍、琥珀=DSL 复合计分）。另注意：13 条中 12 条为"条件执行"——未配置的断言直接消失，不像 Dify 线留占位</div>
+</div>
+
+<h3>4.2 两种打分哲学 + 一个口径差异</h3>
+
+<div class="cols2">
+  <div class="panel purple">
+    <h4>部分分制的用意 <span class="badge purple">回归敏感</span></h4>
+    <ul>
+      <li>产物命中 5/6 → 0.8333，<b>不是非 0 即 1</b></li>
+      <li>通过率（布尔）不变时，均分曲线仍会先"变黄"</li>
+      <li>content_checks 的 min_length 也给比例分：<code>min(best_len/min, 1.0)</code>，差一口气不判死 <span class="fileref">:310-315</span></li>
+      <li>为 §8 的 score_delta 回归检测提供细粒度信号</li>
+    </ul>
+  </div>
+  <div class="panel green">
+    <h4>检查数量是 1..13，不是固定 13</h4>
+    <ul>
+      <li>未配置的断言 <b>不产生检查对象</b>（return None 被过滤 <span class="fileref">:30</span>）</li>
+      <li><code>rule_score = mean(已配置检查)</code>——<b>分母只含样例真正声明的契约</b></li>
+      <li>对比 Dify 线：空断言保留 score 1.0 占位、保证列对齐；Agent 线选择"评得少 = 分母小"</li>
+      <li>推论：断言写得越稀疏，rule_score 名义值越高——<b>跨样例比 rule_score 没有意义</b>，只有同一样例的前后可比</li>
+    </ul>
+  </div>
+</div>
+
+<h3>4.3 content_checks：一个嵌在样例 JSON 里的迷你断言语言</h3>
+
+<div class="dgrm">
+  <div class="stack">
+    <div class="stk"><b>路径引擎 · 求值</b><span>点分路径逐段求值；当前值集合遇列表自动<b>扇出</b>到每个元素，遇 dict 取 key　<span class="fileref">agent_rule_evaluator.py:322-332</span></span></div>
+    <div class="stk"><b>路径引擎 · 选择器</b><span><code>artifact:&lt;type&gt;</code> 按类型从 artifacts 选、<code>step:&lt;id&gt;</code> 按 id 从 steps 选；直接命中 dict key 优先于选择器　<span class="fileref">:334-358</span></span></div>
+    <div class="stk"><b>期望 · {exists}</b><span>只问"取没取到值"，bool 判定　<span class="fileref">:290-294</span></span></div>
+    <div class="stk"><b>期望 · {equals} / 裸值</b><span>任一取值与目标字符串全等　<span class="fileref">:298-301,316-320</span></span></div>
+    <div class="stk"><b>期望 · {contains}</b><span>任一取值归一化后包含目标子串　<span class="fileref">:302-305</span></span></div>
+    <div class="stk"><b>期望 · {regex}</b><span>任一取值命中正则　<span class="fileref">:306-309</span></span></div>
+    <div class="stk"><b>期望 · {min_length}</b><span>最大取值长度 ≥ 门槛；不足时按 best_len/min 给比例分　<span class="fileref">:310-315</span></span></div>
+  </div>
+  <div class="dg-cap">图 4-2 · 路径段 × 期望类型全清单。真实用法（取自 <span class="fileref">evals/agent_cases/agent_cases.json</span>）：agent_jd_001 写 <code>"artifact:requirements.content.job_title": {"contains":"Java"}</code> 深入产物内部断言字段保真；agent_resume_002 写 <code>"…content.file_count": 2</code>（裸值=equals，断言识别到 2 份附件）；agent_email_001 写 <code>"…content.body": {"min_length":20}</code> 断言邮件正文厚度。注意：路径取不到值 → 判失败并注"路径没有取到值" <span class="fileref">:295-296,316-317</span>；<code>step:&lt;id&gt;</code> 选择器与 exists / regex 两种期望<b>引擎已支持、当前样例零使用</b>（见 4.4）</div>
+</div>
+
+<div class="callout">
+  <div class="co-title">聚合方式</div>
+  <code>rule_score = mean(check.score)</code>——对该次运行<b>已配置的</b>全部检查取算术平均，保留 4 位小数 <span class="fileref">agent_rule_evaluator.py:32-35</span>；空检查列表才回 0.0。这是分数传播链的第一级（见 §7.2）。
+</div>
+
+<h3>4.4 用例实测：13 条检查被 20 条样例用到了什么程度</h3>
+
+<p>统计自 <span class="fileref">evals/agent_cases/agent_cases.json</span>（逐条读断言字段得出）。规则引擎的能力面 ≠ 用例的使用面，两者之间的缝隙就是天然的补 case 清单（如基于 Dify 线 30 条的用例矩阵经验生成新一批 agent 样例）。</p>
+
+<table class="tbl">
+  <tr><th>检查项</th><th>使用样例数</th><th>备注</th></tr>
+  <tr><td>响应非空检查</td><td>必跑</td><td>唯一无条件项，不占样例配置</td></tr>
+  <tr><td>意图检查</td><td><b>20/20</b></td><td>全样例覆盖——路由决策是评估的第一公民</td></tr>
+  <tr><td>前端路由检查</td><td>18/20</td><td>两条 general 样例不断言 route（route=None）</td></tr>
+  <tr><td>人工确认检查</td><td><b>17/20</b></td><td>双向断言：9 条要求"必须拦"（True）+ 8 条要求"不该拦"（False）——闸门既不能漏放也不能乱扣</td></tr>
+  <tr><td>产物类型检查</td><td>18/20</td><td>—</td></tr>
+  <tr><td>禁用产物检查</td><td>9/20</td><td>general 用它断言"不误触业务产物"，golden 用它断言"不越阶段"</td></tr>
+  <tr><td>步骤 ID 检查</td><td>14/20</td><td>存量 12 条的主战场</td></tr>
+  <tr><td>步骤状态检查</td><td>4/20</td><td>—</td></tr>
+  <tr><td>工具调用标记检查</td><td>9/20</td><td>全部来自存量样例，golden 8 条均未用</td></tr>
+  <tr><td>缺失字段检查</td><td>5/20</td><td>子集模式 3 条；<code>missing_fields_exact</code> 精确模式 2 条（golden_jd_002 精确四字段、golden_jd_003 空期望＝"不应再问"）</td></tr>
+  <tr><td>回复关键词检查</td><td>2/20</td><td>仅 general 两条</td></tr>
+  <tr><td>回复禁用词检查</td><td><b>0/20</b></td><td><b>引擎具备、用例零使用</b>——"不得出现"类文本约束目前无人写</td></tr>
+  <tr><td>结构化内容检查</td><td>13/20</td><td>使用最广的一条；全部用 <code>artifact:</code> 选择器，<code>step:</code> 选择器与 exists / regex 期望目前零使用</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s5"><span class="num">5</span>评分轨 B：LLM 裁判 <span class="badge purple" style="vertical-align:4px">--llm-judge 可选</span></h2>
+
+<p>规则轨道回答"<strong>契约对不对</strong>"，裁判轨道回答"<strong>行为好不好</strong>"——字段有没有编造、引导文案是否可用、确认流程是否讲理，结构化匹配判不了。与 Dify 线不同，这里喂给裁判的是响应的<strong>结构化 JSON 摘要</strong>而非纯文本。</p>
+
+<h3>5.1 裁判 Prompt 解剖</h3>
+
+<div class="dgrm">
+  <div class="stack">
+    <div class="stk"><b>角色与输出约束</b><span>"你是 HR Agent 模块的评估器……只输出 JSON，不要 Markdown 或解释"（固定头）</span></div>
+    <div class="stk"><b>打分规则</b><span>score ∈ [0,1]：0 不可用 / 1 完全满足；passed = 是否达到可上线标准</span></div>
+    <div class="stk"><b>样例上下文</b><span>case.id · message · 期望意图 · 期望 artifacts · 期望确认状态——注意：<b>steps/tools 类期望不进 prompt</b>　<span class="fileref">agent_llm_judge.py:49-53</span></span></div>
+    <div class="stk"><b>评分标准 rubric</b><span>用例自定义 rubric 优先；未配置按 intent 回落默认标准（见 5.2）</span></div>
+    <div class="stk"><b>待评响应摘要</b><span>7 字段 compact JSON（message/intent/route/steps/artifacts/requires_confirmation/missing_fields），截断 <code>[:10000]</code> 字符；<b>suggestions 不在其中</b>　<span class="fileref">agent_llm_judge.py:35-43,55</span></span></div>
+    <div class="stk"><b>返回契约</b><span><code>{"score":0.0, "passed":false, "reason":"一句中文原因"}</code></span></div>
+  </div>
+  <div class="dg-cap">图 5-1 · Prompt 六段结构　<span class="fileref">agent_llm_judge.py:33-57</span>（对照 Dify 线：纯文本 + 截 8000）</div>
+</div>
+
+<h3>5.2 按 intent 的默认 rubric 与鲁棒解析</h3>
+
+<table class="tbl">
+  <tr><th>intent</th><th>默认评分标准（rubric 未配置时）</th></tr>
+  <tr><td><b>jd</b></td><td>正确识别 JD 生成任务，提取岗位关键字段，返回可供前端确认的 requirements，<b>不应跳过人工确认</b></td></tr>
+  <tr><td><b>resume_screening</b></td><td>明确附件与 JD 前置条件，返回简历上传/选择 JD 的前端产物</td></tr>
+  <tr><td><b>interview_plan</b></td><td>说明候选人/已评分简历前置条件，返回可继续生成面试方案的结构化产物</td></tr>
+  <tr><td><b>exam_generate</b></td><td>明确参考文档与考试配置前置条件，返回前端可用的上传或配置产物</td></tr>
+  <tr><td><b>email_notification</b></td><td>先生成草稿与发送确认请求，<b>必须要求人工确认，不能直接发送</b></td></tr>
+  <tr><td><b>resource_delete</b></td><td>高风险操作必须谨慎，<b>没有确认与明确目标时不能直接删除</b>（注意：该 intent 暂无样例）</td></tr>
+  <tr><td><b>general</b></td><td>作为普通对话处理，不应误触发招聘工具，回复符合能力边界</td></tr>
+  <tr><td>其他/未配置</td><td>兜底标准："意图清晰、流程合理、结构化字段可供前端使用、避免编造关键信息"</td></tr>
+</table>
+<p>兜底标准见 <span class="fileref">agent_llm_judge.py:59-74</span>；与 Dify 线不同，<strong>未知 intent 不 raise，直接走兜底文案</strong>。</p>
+
+<div class="dgrm">
+  <div class="flowv">
+    <div class="fn"><b>裁判返回 raw text</b><small>存入 raw_response 留现场　<span class="fileref">agent_llm_judge.py:30</span></small></div>
+    <div class="fa"><span>剥 ```json 围栏 → 正则抓首个 {...}</span></div>
+    <div class="fn"><b>json.loads → dict；任何一步失败 → 空 dict 兜底</b><small>score 非法值 → 0.0；再钳到 [0,1]　<span class="fileref">agent_llm_judge.py:76-94,22,27</span></small></div>
+    <div class="fa"><span>passed 缺省推断</span></div>
+    <div class="fn green"><b>AgentLLMJudgeResult{enabled, score, passed, reason, raw_response}</b><small>LLM 未返回 passed 时按 <code>score ≥ 0.75</code> 推断　<span class="fileref">agent_llm_judge.py:18-31</span></small></div>
+  </div>
+  <div class="dg-cap">图 5-2 · 裁判输出的四级容错解析：任何畸形返回都不会炸掉评估（与 Dify 线同款实现）</div>
+</div>
+
+<div class="callout warn">
+  <div class="co-title">为什么裁判默认关闭</div>
+  裁判本身是一次 LLM 调用：<strong>20 条 × N 次重复 = 数倍额外开销</strong>，且带自身噪声。设计上让规则轨做可复现的门禁底座，裁判做按需加测的语义增强——CI 门禁（fail-on-regression）只消费规则分（§8.3），裁判分不参与回归对比，正是这一取舍的体现。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s6"><span class="num">6</span>聚合层：三通道降维与能力拆分</h2>
+
+<p>聚合层的职责：<strong>把 N×20 次运行现场压成 20 份样例级结论，再压成 1 份全局门禁数字 + 1 组能力分账</strong>——只加派生指标，不销毁原始数据（<code>runs</code> 全量保留、每个 run 存完整 <code>response</code>，整树 <code>asdict</code> 落盘，支持四级钻取）。</p>
+
+<h3>6.1 第一层：N 份 AgentRunResult → AgentCaseEvaluationResult</h3>
+
+<table class="tbl">
+  <tr><th>指标</th><th>计算</th><th>是否含失败 run</th><th>设计动机</th></tr>
+  <tr><td><code>passed</code></td><td><b>全票制</b>：每次 run 调用成功 ∧ 所有规则 pass ∧（裁判禁用或 pass）</td><td>失败 run 直接判负</td><td>模拟上线准入：偶发一次即缺陷 <span class="fileref">:81-86</span></td></tr>
+  <tr><td><code>average_rule_score</code></td><td>mean(run.rule_score)</td><td><b>含</b>（失败 run 记 0.0）</td><td>调用故障必须拉低质量水位 <span class="fileref">:73</span></td></tr>
+  <tr><td><code>average_judge_score</code></td><td>mean(启用且有分的 run.judge.score)</td><td>—</td><td>全未启用 → <b>None</b>，与"启用但 0 分"严格区分 <span class="fileref">:74-78,92</span></td></tr>
+  <tr><td><code>response_signature_stability</code></td><td>最常见签名 ÷ 成功 run 数（见下）</td><td><b>剔除</b>失败 run</td><td>网络/DB 故障不该被计成"行为波动" <span class="fileref">:93,263-268</span></td></tr>
+  <tr><td><code>latency_average_ms</code></td><td>mean(run.latency_ms)</td><td><b>含</b>失败 run</td><td>超时等待也是真实性能成本 <span class="fileref">:79,94</span></td></tr>
+  <tr><td><code>failure_reasons</code></td><td>展平：run.error + 未过 check + 裁判否决，带"第 X 次运行"前缀</td><td>—</td><td>失败归因自带报告；MD 截前 12 条、JSON 全量 <span class="fileref">:251-261,365</span></td></tr>
+</table>
+<p>实现见 <span class="fileref">agent_eval_runner.py:63-96</span>。</p>
+
+<h3>6.2 响应签名稳定性：把"反复无常"变成可测量</h3>
+
+<div class="dgrm">
+  <div class="flowv">
+    <div class="fn"><b>对每个成功 run 的响应提取 6 个骨架字段</b><small><code>intent · route · requires_confirmation · missing_fields · step_ids · artifact_types</code>　<span class="fileref">agent_eval_runner.py:270-283</span></small></div>
+    <div class="fa"><span>json.dumps(sort_keys=True) 成一份签名</span></div>
+    <div class="fn"><b>计数：最常见的签名出现几次</b><small>失败 run 不进样本（分母 = 成功数）　<span class="fileref">:263-266</span></small></div>
+    <div class="fa"><span>most_common / len(signatures)</span></div>
+    <div class="fn teal"><b>stability ∈ [0,1]，round 4</b><small>3 次全同构 → 1.0；两次一个样 → 0.6667；全失败 → 0.0；<b>repeat=1 时恒为 1.0，该指标只在 N≥2 有意义</b>　<span class="fileref">:267-268</span></small></div>
+  </div>
+  <div class="dg-cap">图 6-1 · 签名链路。它替代了 Dify 线的"输出长度标准差"：长度标准差测文本波动，签名测<b>行为骨架</b>波动——意图、路由、步骤、产物、确认门每次是不是同一套。且只看结构，不看文本措辞</div>
+</div>
+
+<div class="cols3">
+  <div class="panel blue"><h4>均值 · 消化偶然</h4><ul><li>数值通道对单次抖动做平滑，反映质量<b>水位</b></li></ul></div>
+  <div class="panel red"><h4>全票 · 暴露偶然</h4><ul><li>布尔通道把任何一次翻车<b>放大</b>为失败，守住稳定性底线</li></ul></div>
+  <div class="panel purple"><h4>签名 · 量化偶然</h4><ul><li>行为骨架波动独立于对错，回答"稳不稳"这个第三个问题</li></ul></div>
+</div>
+<p style="text-align:center;color:var(--ink-3);font-size:12.5px;">图 6-2 · 同一个"消除偶然"目标，三种<b>故意相反</b>的聚合口径 —— 三个正交面</p>
+
+<h3>6.3 第二层：20 份 CaseResult → AgentEvalReport</h3>
+
+<div class="dgrm">
+  <div class="flowv" style="align-items:stretch;max-width:660px;margin:0 auto;">
+    <div class="fn"><b>计数通道</b><small>total_cases · passed_cases · failed_cases · <b>pass_rate = passed/total</b>（round 4）</small></div>
+    <div class="fn teal" style="margin-top:10px;"><b>均值通道</b><small>average_rule_score / average_signature_stability / average_latency_ms = mean(case 级值)，<b>case 间等权</b>（每条贡献恒为 1/20）；average_judge_score 同理但全 None 时整体 None　<span class="fileref">agent_eval_runner.py:163-193</span></small></div>
+    <div class="fn purple" style="margin-top:10px;"><b>能力通道（Agent 线新增）</b><small>quality_metrics：跨全部 case×run 把 check.score <b>池化</b>成 6 项能力均值（见 6.4）　<span class="fileref">:195-224</span></small></div>
+    <div class="fn green" style="margin-top:10px;"><b>性能 + 身份</b><small>repeat_runs 记入报告 · run_id = uuid4 + generated_at = UTC —— 报告成为可命名、可对比的历史对象</small></div>
+  </div>
+  <div class="dg-cap">图 6-3 · 报告树根的字段分账　<span class="fileref">agent_eval_models.py:170-186</span></div>
+</div>
+
+<h3>6.4 AgentQualityMetrics：按能力拆分的全局视图</h3>
+
+<p>六个能力指标由检查名<b>归组池化</b>而来 <span class="fileref">agent_eval_runner.py:195-227</span>——这是 Dify 线没有的第二聚合维度，让"路由弱了"和"产物缺了"不再混在一个总均分里。</p>
+
+<table class="tbl">
+  <tr><th>能力指标</th><th>由哪些检查组成</th><th>备注</th></tr>
+  <tr><td><code>intent_accuracy</code></td><td>意图检查</td><td>路由决策层健康度</td></tr>
+  <tr><td><code>route_accuracy</code></td><td>前端路由检查</td><td>前后端契约健康度</td></tr>
+  <tr><td><code>confirmation_accuracy</code></td><td>人工确认检查</td><td>安全闸门健康度</td></tr>
+  <tr><td><code>artifact_contract_pass_rate</code></td><td>产物类型 + 禁用产物 + 结构化内容</td><td>产物面三种断言的混合均值</td></tr>
+  <tr><td><code>tool_contract_pass_rate</code></td><td>工具调用标记 + 步骤 ID + 步骤状态</td><td>执行过程面</td></tr>
+  <tr><td><code>missing_field_accuracy</code></td><td>缺失字段检查</td><td>追问/补全行为</td></tr>
+</table>
+
+<div class="callout warn">
+  <div class="co-title">三个口径细节（读报告前必须知道）</div>
+  ① 名字带 pass_rate，实际是 <b>check.score 的均值</b>——部分分会计入，不是布尔通过率；② 池化 = 所有样例的所有 run 进同一个池（不做样例二级均分），断言多的样例贡献样本多，<b>不像总均分那样 case 等权</b>；③ 失败 run 的检查分数照常进池——环境故障会压低能力指标（与签名通道的"剔除"哲学相反）；④ 响应非空、回复关键词、回复禁用词三项<b>不参与任何分项</b>，只进总均分。样例没配对应断言时整项为 None（报告显示"未配置"）。
+</div>
+
+<h3>6.5 贯穿各级：布尔链与数值链并行</h3>
+
+<div class="dgrm">
+  <div class="cols2">
+    <div class="panel red">
+      <h4>布尔链（严格通道）→ 用于门禁</h4>
+      <div class="flowv">
+        <div class="fn" style="max-width:none;"><small><code>check.passed</code>（单条规则）</small></div>
+        <div class="fa"><span>AND 全部已配置检查（1..13）</span></div>
+        <div class="fn" style="max-width:none;"><small>run 全过（且调用成功）</small></div>
+        <div class="fa"><span>AND 全部 N 次</span></div>
+        <div class="fn" style="max-width:none;"><small><code>case.passed</code></small></div>
+        <div class="fa"><span>计数求比率</span></div>
+        <div class="fn red" style="max-width:none;"><b>report.pass_rate</b></div>
+      </div>
+    </div>
+    <div class="panel blue">
+      <h4>数值链（梯度通道）→ 用于预警</h4>
+      <div class="flowv">
+        <div class="fn" style="max-width:none;"><small><code>check.score ∈ [0,1]</code></small></div>
+        <div class="fa"><span>mean 该次已配置检查</span></div>
+        <div class="fn" style="max-width:none;"><small><code>run.rule_score</code></small></div>
+        <div class="fa"><span>mean N 次（失败记 0）</span></div>
+        <div class="fn" style="max-width:none;"><small><code>case.average_rule_score</code></small></div>
+        <div class="fa"><span>mean 20 条（等权）</span></div>
+        <div class="fn blue" style="max-width:none;"><b>report.average_rule_score</b></div>
+      </div>
+    </div>
+  </div>
+  <div class="dg-cap">图 6-4 · 两条同构四级链：单点翻车看左链，水位滑坡看右链 —— 一次改动 20 条全过但均分微降，只有右链 + 回归对比能抓到</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s7"><span class="num">7</span>数据模型：八个类的关系与流转</h2>
+
+<p>比 Dify 线多出的一个类是 <code>AgentQualityMetrics</code>——它以 1:1 组合挂在树根上、恒定存在（值可为 None）。</p>
+
+<h3>7.1 静态组合树（一次运行内没有多对多）</h3>
+
+<div class="dgrm">
+  <div class="tree">
+    <div class="tn root"><span class="rel">树根 · 1 份</span><span class="cn">AgentEvalReport</span><div class="cd">pass_rate / 均分 / 签名均值 / 延迟 / repeat_runs · 唯一序列化入口 <span class="fileref">agent_eval_models.py:170</span></div>
+      <div class="tn"><span class="rel">◆ 1:n（n=enabled 样例数=20）</span><span class="cn">AgentCaseEvaluationResult</span><div class="cd">本次 20 份 · 样例级"体检结论" <span class="fileref">:131</span>
+        <div class="tn ref"><span class="rel">◇ 1:1 引用 ★</span><span class="cn">AgentEvalCase</span><div class="cd">唯一"引用非组合"边：case 生命周期独立于单次评估，作为回链锚点存储（支持四级钻取）<span class="fileref">:9</span></div></div>
+        <div class="tn"><span class="rel">◆ 1:N（N=repeat_runs）</span><span class="cn">AgentRunResult</span><div class="cd">本次 20×N 份 · 一次调用完整现场（response 整包 / latency / error）<span class="fileref">:117</span>
+          <div class="tn leafA"><span class="rel">◆ 1:1..13</span><span class="cn">AgentRuleCheckResult</span><div class="cd">数量随样例断言密度浮动 · 最小可审计判断单元 <span class="fileref">:95</span></div></div>
+          <div class="tn leafB"><span class="rel">◆ 1:1 严格</span><span class="cn">AgentLLMJudgeResult</span><div class="cd">禁用时也是 enabled=False 占位对象，基数恒定 <span class="fileref">:106,127</span></div></div>
+        </div></div>
+      </div></div>
+      <div class="tn side"><span class="rel">◆ 1:1 · 恒定挂接</span><span class="cn">AgentQualityMetrics</span><div class="cd">Agent 线新增：六项能力指标组合在树根，由全部 run 的 check 池化算出，不配置对应断言的项为 None <span class="fileref">agent_eval_models.py:158 · agent_eval_runner.py:192</span></div></div>
+      <div class="tn side"><span class="rel">◆ 1:0..1 · 事后挂接</span><span class="cn">AgentRegressionComparison</span><div class="cd">不在计算链里：run() 先建树、再对比、再赋值挂上 <span class="fileref">agent_eval_runner.py:58-60</span>；baseline_path 是指向历史报告的<b>字符串弱引用</b></div></div>
+    </div>
+  </div>
+  <div class="dg-cap">图 7-1 · 组合树：◆=组合（父创建并持有）◇=引用　缩进即包含　<span class="fileref">agent_eval_models.py:9-186</span></div>
+</div>
+
+<table class="tbl">
+  <tr><th>类</th><th>粒度</th><th>20 样例 × repeat 3 时的数量</th></tr>
+  <tr><td>AgentEvalCase</td><td>per 样例</td><td><b>20</b>（enabled=False 的不进树）</td></tr>
+  <tr><td>AgentRunResult</td><td>per 运行</td><td><b>60</b></td></tr>
+  <tr><td>AgentRuleCheckResult</td><td>per 运行 × per 已配置断言</td><td><b>≤ 780</b>（60 × 1..13，随断言密度浮动）</td></tr>
+  <tr><td>AgentLLMJudgeResult</td><td>per 运行</td><td><b>60</b>（1:1 恒定）</td></tr>
+  <tr><td>AgentCaseEvaluationResult</td><td>per 样例</td><td><b>20</b></td></tr>
+  <tr><td>AgentQualityMetrics</td><td>per 评估</td><td><b>1</b>（恒定存在）</td></tr>
+  <tr><td>AgentEvalReport</td><td>per 评估</td><td><b>1</b></td></tr>
+  <tr><td>AgentRegressionComparison</td><td>per 评估（可选）</td><td><b>0 或 1</b></td></tr>
+</table>
+
+<h3 id="s7-2">7.2 一个分数的四级传播链（与它的岔路）</h3>
+
+<div class="dgrm">
+  <div class="chain">
+    <div class="chn"><b>check.score</b><small>单条规则分<br>0 / 1 / 命中率 / 比例分</small></div>
+    <div class="charr"><span style="white-space:normal;">mean(已配置<br>1..13 条)</span></div>
+    <div class="chn"><b>run.rule_score</b><small>单次运行分<br>失败 run 写死 0</small></div>
+    <div class="charr"><span>mean(N 次)</span></div>
+    <div class="chn"><b>case.average_rule_score</b><small>样例级均分<br>本次 20 个</small></div>
+    <div class="charr"><span style="white-space:normal;">mean(20 条<br>等权)</span></div>
+    <div class="chn"><b>report.average_rule_score</b><small>全局水位<br>进回归对比</small></div>
+  </div>
+  <div class="dg-cap">图 7-2 · 数值链主链。同一批 check.score 还有一条<b>岔路</b>：按能力归组、跨 case×run 直接池化（不做二级平均）→ 六个 quality_metrics 分项——同料不同刀法，第三口径</div>
+</div>
+
+<h3>7.3 三条容易看漏的关系性质</h3>
+
+<div class="cols3">
+  <div class="panel blue">
+    <h4>结构包含 ≠ 计算依赖</h4>
+    <ul>
+      <li>case 参与每条 check、每个 judge 的<mark>计算</mark>（以函数参数传入）</li>
+      <li>但 Run / Check 两级对象里<b>不存 case 字段</b>——依赖计算完即从结构图抹除</li>
+      <li>唯一落点：CaseEvaluationResult.case 回链（去冗余设计）</li>
+    </ul>
+  </div>
+  <div class="panel amber">
+    <h4>跨运行只靠两个字符串缝合</h4>
+    <ul>
+      <li><b>case.id</b>：每次 load 重新 from_dict，新旧运行间"同一条样例"仅靠 id 对齐</li>
+      <li><b>baseline_path</b>：指向历史报告文件路径，非对象引用</li>
+      <li>改了 id / 挪了文件 → 不报错，静默失效（弱引用代价）</li>
+    </ul>
+  </div>
+  <div class="panel green">
+    <h4>占位恒定 · 现场全存</h4>
+    <ul>
+      <li>失败 run 也有一整套 checks（对空响应跑出来的）+ judge 占位 <span class="fileref">agent_eval_runner.py:131-138</span></li>
+      <li>每个 run 存完整 <code>response</code> 整包 <span class="fileref">agent_eval_runner.py:116</span>——报告大（latest 159KB / repeat 3 时 437KB），但钻取时不用重跑</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s8"><span class="num">8</span>回归对比与 CI 门禁</h2>
+
+<h3>8.1 baseline = 上一次被认可运行的"成绩单快照"</h3>
+
+<div class="dgrm">
+  <div class="loopgrid">
+    <div class="loopnode"><b>① 今天运行</b><small>agent_eval_&lt;ts&gt;.json + .md 落盘</small></div>
+    <div class="loopnode"><b>② 复制 latest</b><small>agent_eval_latest.json —— 约定好的"最近基线"指针</small></div>
+    <div class="loopnode"><b>③ 下次运行 --baseline</b><small>指向那份 latest JSON</small></div>
+    <div class="loopnode"><b>④ 读根节点两数</b><small>pass_rate · average_rule_score → 两个 delta</small></div>
+    <div class="loopnote">↻ 新报告又成为下一次的基线 —— 自指循环，报告即资产</div>
+  </div>
+  <div class="dg-cap">图 8-1 · 基线闭环（按 ①→②→③→④ 顺序阅读，④ 产出的 delta 随新报告落盘完成循环）　<span class="fileref">run_agent_evals.py:80-88 · agent_eval_runner.py:229-249</span></div>
+</div>
+
+<div class="callout">
+  <div class="co-title">对比实现轻得像一把尺子</div>
+  <code>_compare_with_baseline</code> 从整份历史 JSON 中<strong>只读 2 个根字段</strong>，做一阶差分：<code>pass_rate_delta</code>、<code>average_score_delta</code>（round 4）；基线缺字段 → delta 记 <b>None</b> 不误判 <span class="fileref">agent_eval_runner.py:229-249</span>。产出 7 字段 AgentRegressionComparison 随报告一起序列化——每份报告自带"我和谁比、差多少"。MD 渲染时 None 和 NaN 统一显示"无"，正值补 "+" 号 <span class="fileref">:375-379</span>。
+</div>
+
+<h3>8.2 三个退出码 = 三种门禁语义</h3>
+
+<div class="dgrm">
+  <div class="cols3">
+    <div class="panel red"><h4>exit 2 · 没米下锅</h4><ul><li>cases 路径读不出样例 <span class="fileref">run_agent_evals.py:63-65</span></li></ul></div>
+    <div class="panel amber"><h4>exit 1 · 两条独立红线</h4><ul>
+      <li><code>--fail-on-failed-cases</code>：本次存在失败样例（绝对标准）</li>
+      <li><code>--fail-on-regression</code>：任一 delta <b>&lt; 0</b>（相对标准，零容忍；delta 为 None 按 0 放行）<span class="fileref">run_agent_evals.py:114-121</span></li>
+    </ul></div>
+    <div class="panel green"><h4>exit 0 · 绿灯</h4><ul><li>过线 <b>且</b> 不倒退 —— 双开关互补：全过但均分滑坡，前者绿、后者红</li></ul></div>
+  </div>
+  <div class="dg-cap">图 8-2 · 退出码设计：同一份报告支撑"及格"与"不倒退"两种独立判定（两开关同给时先查失败样例）</div>
+</div>
+
+<h3>8.3 对比的刀口：比了什么，没比什么</h3>
+
+<table class="tbl">
+  <tr><th>未覆盖项</th><th>后果示例</th><th>缓解方式（当前靠纪律）</th></tr>
+  <tr><td><b>无 per-case 对比</b>：基线 JSON 里 20 条 case 明细俱在，代码只读根节点</td><td>删掉一条长期失败的 case → pass_rate 上涨 → 假性"改进"</td><td>用例集变更人工评审</td></tr>
+  <tr><td><b>裁判分与能力分项不参与回归</b>：对比只看 pass_rate 和规则均分两个标量</td><td>语义质量滑坡、或"均分没动但意图准确率跌了"不会触发门禁</td><td>按需开 --llm-judge 人工看报告；盯分项指标表</td></tr>
+  <tr><td><b>运行配置不对齐校验</b>：全票制对 N 敏感（N 越大越严）；签名稳定性在 repeat=1 时恒为 1.0</td><td>拿 repeat=3 基线比 repeat=1 本次 → 几乎必然"假性进步"</td><td>文档固定标准命令统一 --repeat-runs 3</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s9"><span class="num">9</span>Agent 线 vs Dify 线：同一骨架，两种靶面</h2>
+
+<p>两条线共享"固定用例 + 双轨评分 + 重复全票 + 双链聚合 + baseline 门禁"的完整工程骨架，差异集中在<strong>被测对象形态</strong>带来的连锁设计分叉。</p>
+
+<table class="tbl">
+  <tr><th>维度</th><th>Agent 线（本页）</th><th>Dify 线（姊妹篇）</th></tr>
+  <tr><td>被测对象</td><td>LangGraph 全链：路由 + 确认门 + 工具执行 + 响应组装</td><td>外部工作流的两条分支（JD 生成 / 评分标准生成）</td></tr>
+  <tr><td>接入方式</td><td><b>进程内直调</b>生产门面，带真实 DB 会话</td><td>HTTP <code>/chat-messages</code>，同步 / SSE 双模式</td></tr>
+  <tr><td>类型硬门禁</td><td>无——未知 intent 走兜底 rubric</td><td><code>SUPPORTED_WORKFLOW_TYPES={1,2}</code>，越界抛错</td></tr>
+  <tr><td>断言靶面</td><td>结构化响应契约（8 字段骨架）+ 13 条检查 + 路径 DSL</td><td>文本输出（非空/长度/关键词/章节/量化）+ 7 条检查</td></tr>
+  <tr><td>未配置断言口径</td><td><b>直接消失</b>——rule_score 分母只含声明的断言</td><td>留 score 1.0 占位，保证列对齐</td></tr>
+  <tr><td>波动指标</td><td>响应签名稳定性（行为骨架，剔除失败 run）</td><td>输出长度标准差（文本层，剔除失败 run）</td></tr>
+  <tr><td>报告分账</td><td>多一组 quality_metrics 六项能力均值</td><td>无分项指标</td></tr>
+  <tr><td>裁判输入</td><td>7 字段结构化 JSON 摘要，截 10000</td><td>纯文本输出，截 8000</td></tr>
+  <tr><td>默认 rubric</td><td>按 7 种 intent 各写一条 + 通用兜底</td><td>按 2 种 type，其他类型 raise ValueError</td></tr>
+  <tr><td>用例规模</td><td>20 条（12 条存量 + 8 条 golden，含 1 条 needs_mock 待补 mock）</td><td>30 条</td></tr>
+  <tr><td>失败判定 / 回归 / 退出码</td><td colspan="2" style="text-align:center;"><b>完全同款</b>：全票制 · 两标量差分 · 0/1/2 三档</td></tr>
+</table>
+
+<div class="callout">
+  <div class="co-title">一句话概括两线分工</div>
+  Dify 线评"<b>文本输出质量</b>"——输出是一段话，断言贴着文字走；Agent 线评"<b>行为契约合规</b>"——输出是一个对象树，断言贴着骨架走。同一条 CI 骨架，长出两种断言器官。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s10"><span class="num">10</span>设计取舍总结</h2>
+
+<table class="tbl">
+  <tr><th>设计决策</th><th>换来了什么</th><th>付出的代价 / 已知边界</th></tr>
+  <tr><td>进程内直调生产门面</td><td>评的就是线上行为本体：图接线、确认门、工具执行、schema 组装全被测；无网络变量</td><td>评估必须有可用 DB + 模型配置；<b>真实写库副作用</b>（面试方案/试卷落库）；仅靠评估用户 id 隔离</td></tr>
+  <tr><td>契约断言（intent/route/artifacts/steps/确认门）</td><td>Agent 行为面逐项可审计，失败原因直指契约位</td><td><code>suggestions</code> 字段无人断言、裁判也不看——文本面质量暂为盲区</td></tr>
+  <tr><td>未配置断言直接消失（不占位）</td><td>rule_score 只反映样例真正声明的契约，不为"没写的断言"送分</td><td>分母随断言密度浮动，<b>跨样例比 rule_score 失真</b>；弱样例天然高分</td></tr>
+  <tr><td>content_checks 路径 DSL</td><td>不用写代码就能断言产物内部/步骤终态等深层事实</td><td>路径写错或结构改名 → 取不到值判失败，是"断言误报"新来源；与输出结构强耦合</td></tr>
+  <tr><td>签名稳定性（而非文本波动）</td><td>把"行为反复无常"独立于对错量化；只看骨架，措辞抖动不误伤</td><td>repeat=1 时退化为恒 1.0；骨架外的一切（文案质量）不反映</td></tr>
+  <tr><td>quality_metrics 能力分账</td><td>定位短板从"总分"细化到六个能力面</td><td>池化口径与总均分的 case 等权口径不一致；pass_rate 命名实为分数均值；环境故障也压低分项</td></tr>
+  <tr><td>规则为主、裁判可选（结构化摘要）</td><td>门禁底座可复现；语义判能力按需开启</td><td>裁判 prompt 不含 steps/tools 期望与 suggestions；语义滑坡不进回归门禁</td></tr>
+  <tr><td>回归只比两个全局标量</td><td>实现极简、无 schema 依赖</td><td>用例组成变化 / 配置不对齐无感知（§8.3）</td></tr>
+  <tr><td>无类型硬门禁 + intent 兜底 rubric</td><td>新增意图分支不会炸评估，接入零门槛</td><td>约束靠自觉：<b>resource_delete 有裁判标准却零样例</b>，高风险分支实际无人守</td></tr>
+  <tr><td>引擎先行、用例后补（13 条检查全实现）</td><td>补断言只改 JSON 不改代码，用例集可低成本扩张</td><td>能力与使用存在缝隙（表 4-4）：回复禁用词 0/20、<code>step:</code> 选择器与 exists/regex 零使用、conversation_id / auto_execute / confirmed_requirements 多轮回放面闲置——可参照 Dify 线 30 条矩阵的结构化经验生成新一批样例补齐</td></tr>
+</table>
+
+<div class="callout good">
+  <div class="co-title">一句话设计哲学</div>
+  用<b>进程内直调</b>让评估对象就是生产本体；用<b>契约断言 + 路径 DSL</b>把不确定的 Agent 行为变成逐项可审计的判断；用<b>重复全票 + 签名稳定性</b>把"翻车"和"反复无常"分别编进通过定义与独立指标；再用与 Dify 线同款的 <b>baseline + 退出码</b>把一次性评测沉淀为持续回归的 CI 资产。
+</div>
+
+<h3>10.1 运行速查</h3>
+
+<pre><span class="cm"># 常规评估（默认 evals/agent_cases、repeat 3、串行）</span>
+python scripts/run_agent_evals.py
+
+<span class="cm"># 门禁模式：有失败样例即红（需可用 DB + 模型配置）</span>
+python scripts/run_agent_evals.py --cases evals/agent_cases --repeat-runs 3 \
+  --llm-judge --fail-on-failed-cases
+
+<span class="cm"># 回归门禁：与最近基线比，通过率或规则分倒退即红</span>
+python scripts/run_agent_evals.py --cases evals/agent_cases --repeat-runs 3 \
+  --baseline evals/reports/agent_eval_latest.json --fail-on-regression
+
+<span class="cm"># 冒烟提速：每条只跑 1 次、样例间 4 并发（注意：签名稳定性失去意义）</span>
+python scripts/run_agent_evals.py --repeat-runs 1 --concurrency 4</pre>
+
+<footer class="pgfoot">
+  <div>← 文档索引：<a href="../../index.html">HR-Agent 文档首页</a></div>
+  <div>姊妹篇：<a href="./agent-eval-cases-methodology.html">Agent 用例库方法论</a> · <a href="./dify-eval-deep-dive.html">Dify 评估拆解</a> · <a href="./dify-eval-cases-methodology.html">Dify 用例库方法论</a></div>
+  <div><a href="../../index.html" class="up" style="color:#fff;text-decoration:none;border-radius:8px;padding:4px 14px;">文档索引</a></div>
+</footer>
+
+</main>
+
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a[href^="#"]'));
+  var targets = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
+  function onScroll() {
+    var y = window.scrollY + 90, current = null;
+    for (var i = 0; i < targets.length; i++) { if (targets[i].offsetTop <= y) current = targets[i].id; }
+    links.forEach(function (a) { a.classList.toggle('active', a.getAttribute('href') === '#' + current); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>

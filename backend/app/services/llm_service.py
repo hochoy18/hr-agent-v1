@@ -11,25 +11,49 @@ from typing import List, Dict, Any, Optional, AsyncGenerator
 # 移除了LangChain导入以避免兼容性问题
 
 from app.core.config import settings
+from app.core.observability import trace_embedding
+from app.prompts.catalog import (
+    GLOBAL_CONTEXT_WRAP,
+    GLOBAL_SUGGESTIONS,
+    GLOBAL_SYSTEM,
+    GLOBAL_SYSTEM_TEXT,
+)
+from app.prompts.loader import load_prompt, message_text_safe, system_prompt_text
 
 logger = logging.getLogger(__name__)
+
+
+def _build_context_message(context: str, message: str) -> str:
+    """上下文包装句(宿主 ``global.context_wrap``,T9):generate/stream 两处双写
+    合并到这里,骨架指令经 registry→缓存→兜底三级解析(ADR 0002)。"""
+    return message_text_safe(
+        load_prompt(GLOBAL_CONTEXT_WRAP),
+        {"context": context, "message": message},
+        role="user",
+    )
+
+
+def _build_suggestions_prompt(query: str, context: str) -> str:
+    """追问建议指令(宿主 ``global.suggestions``,T9)。"""
+    return message_text_safe(
+        load_prompt(GLOBAL_SUGGESTIONS),
+        {"query": query, "context": context},
+        role="user",
+    )
 
 
 class LLMService:
     """LLM交互服务"""
 
     def __init__(self):
-        # 使用配置的LLM初始化OpenAI客户端
-        llm_api_key = getattr(settings, 'LLM_API_KEY', None) or settings.LLM_API_KEY
-        llm_base_url = getattr(settings, 'LLM_BASE_URL', None) or 'https://dashscope.aliyuncs.com/compatible-mode/v1'
-        self.llm_model = getattr(settings, 'LLM_MODEL', 'qwen-max')
-
-        # 传递base_url，除非是默认的OpenAI URL
-        client_kwargs = {'api_key': llm_api_key}
-        if llm_base_url != 'https://api.openai.com/v1':
-            client_kwargs['base_url'] = llm_base_url
-
-        self.client = openai.AsyncOpenAI(**client_kwargs)
+        # 使用配置的 chat endpoint 初始化OpenAI客户端（网关优先，见 settings.chat_endpoint）
+        llm_api_key, llm_base_url, self.llm_model = settings.chat_endpoint
+        self.client = openai.AsyncOpenAI(api_key=llm_api_key, base_url=llm_base_url)
+        if settings.GATEWAY_BASE_URL:
+            logger.info(
+                "LLMService chat 链路走 MLflow 网关: base_url=%s endpoint=%s",
+                llm_base_url, self.llm_model,
+            )
 
         # 对于嵌入，我们将使用自定义实现，因为我们有不同的API
         self.embedding_api_key = settings.EMBEDDING_API_KEY or settings.LLM_API_KEY
@@ -40,20 +64,14 @@ class LLMService:
         logger.debug(f"Embedding config - Base URL: {self.embedding_base_url}")
         logger.debug(f"Embedding config - Model: {self.embedding_model}")
 
-        # HR Agent 当前产品能力提示：避免普通聊天夸大成通用 HR 咨询助手
-        self.system_prompt = """你是招聘场景的 HR Agent 助手，不是通用人力资源政策/薪酬/绩效咨询助手。
+        # HR Agent 当前产品能力提示（global.system）：事实源常量在 app/prompts/catalog.py。
+        # 本属性是兜底常量镜像（ADR 0002）；请求实际生效的文本由 _resolve_system_prompt
+        # 按 registry → TTL 缓存 → 兜底常量解析，白名单未启用时与迁移前字节一致。
+        self.system_prompt = GLOBAL_SYSTEM_TEXT
 
-        你当前能帮助用户完成：
-        - 生成岗位 JD，并生成简历评分标准
-        - 上传简历后，基于指定 JD 进行简历评分/筛选
-        - 基于已评分候选人生成面试计划
-        - 基于上传文档生成笔试试卷；如果有当前面试方案，可按约 8:2 结合文档和面试方案出题
-        - 生成邮件通知草稿，但不会自动发送
-        - 通过聊天删除已生成的 JD、简历评分记录、面试方案、试卷
-
-        如果用户询问“你能做什么/有哪些能力”，只介绍以上能力。
-        不要宣称可以处理员工薪酬福利、绩效管理、劳动法合规、员工关系冲突等当前产品未接入的泛 HR 咨询能力。
-        如果用户提出超出当前工具范围的需求，礼貌说明暂不支持，并建议转为当前支持的招聘闭环任务。"""
+    def _resolve_system_prompt(self) -> str:
+        """本次请求的默认 system 文本：三级解析（ADR 0002），失联回退不抛错。"""
+        return system_prompt_text(GLOBAL_SYSTEM)
 
     async def generate_response(
         self,
@@ -69,17 +87,20 @@ class LLMService:
         model/temperature 可覆盖默认值（如路由决策用 qwen-turbo + 低温度）。
         """
         try:
-            messages = [{"role": "system", "content": self.system_prompt}]
+            messages = [{"role": "system", "content": self._resolve_system_prompt()}]
 
             # 添加对话历史
             if conversation_history:
                 for msg in conversation_history[-10:]:  # 保留最后10条消息
                     messages.append({"role": msg["role"], "content": msg["content"]})
 
-            # 如有提供，添加上下文
+            # 如有提供，添加上下文（包装句宿主 global.context_wrap，T9；无上下文
+            # 直通原句的短路留在调用方）
             if context:
-                context_message = f"相关上下文: {context}\n\n用户问题: {message}"
-                messages.append({"role": "user", "content": context_message})
+                messages.append({
+                    "role": "user",
+                    "content": _build_context_message(context, message),
+                })
             else:
                 messages.append({"role": "user", "content": message})
 
@@ -106,17 +127,20 @@ class LLMService:
         生成流式响应
         """
         try:
-            messages = [{"role": "system", "content": self.system_prompt}]
+            messages = [{"role": "system", "content": self._resolve_system_prompt()}]
 
             # 添加对话历史
             if conversation_history:
                 for msg in conversation_history[-10:]:
                     messages.append({"role": msg["role"], "content": msg["content"]})
 
-            # 如有提供，添加上下文
+            # 如有提供，添加上下文（与 generate_response 共用 global.context_wrap
+            # 宿主，T9 双写合并）
             if context:
-                context_message = f"相关上下文: {context}\n\n用户问题: {message}"
-                messages.append({"role": "user", "content": context_message})
+                messages.append({
+                    "role": "user",
+                    "content": _build_context_message(context, message),
+                })
             else:
                 messages.append({"role": "user", "content": message})
 
@@ -141,6 +165,7 @@ class LLMService:
             logger.error(f"流式传输响应时出错: {e}")
             raise
 
+    @trace_embedding
     async def generate_embedding(self, text: str) -> List[float]:
         """
         使用配置的嵌入API为文本生成嵌入
@@ -176,30 +201,6 @@ class LLMService:
             raise
 
 
-    async def summarize_text(self, text: str, max_length: int = 200) -> str:
-        """
-        使用LLM总结文本
-        """
-        try:
-            prompt = f"""请用不超过{max_length}个词提供以下文本的简洁摘要：
-
-{text}
-
-摘要:"""
-
-            response = await self.client.chat.completions.create(
-                model=self.llm_model,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.7,
-                max_tokens=max_length * 2  # 为令牌留出一些缓冲区
-            )
-
-            return response.choices[0].message.content.strip()
-
-        except Exception as e:
-            logger.error(f"总结文本时出错: {e}")
-            raise
-
     async def generate_structured(
         self,
         system_prompt: str,
@@ -233,12 +234,8 @@ class LLMService:
         根据输入生成查询建议
         """
         try:
-            prompt = f"""基于以下HR相关查询，建议5个用户可能想要询问的相关问题：
-
-查询: {query}
-上下文: {context}
-
-提供5个简短、相关的问题（每行一个）："""
+            # 指令骨架宿主 global.suggestions（T9）；按行解析仍在本调用点
+            prompt = _build_suggestions_prompt(query, context)
 
             response = await self.client.chat.completions.create(
                 model=self.llm_model,

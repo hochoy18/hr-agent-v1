@@ -15,6 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.document import Document
 from app.models.resume_evaluation import ResumeEvaluation, ResumeStatus
+from app.prompts.catalog import CHAT_ANSWER_WITH_MEMORY, EXAM_REPAIR_QUERY
+from app.prompts.fragments import build_memory_section
+from app.prompts.interview import build_candidate_resolve_prompt
+from app.prompts.loader import load_prompt, message_text_safe
+from app.prompts.skill_email import build_skill_email_draft_prompt
 from app.schemas.agent import AgentArtifact, AgentChatResponse, AgentStep
 from app.schemas.interview_plan import InterviewPlanCreate
 from app.schemas.job_description import JobDescriptionCreate, JobDescriptionUpdate
@@ -289,7 +294,7 @@ class _AgentServiceCoreMixin:
             # 读取SKILL.md工作流
             skill_markdown = phase.load_skill_instructions()
             # 构造草稿prompt
-            prompt = self._build_skill_email_draft_prompt(message, memory_context, skill_markdown)
+            prompt = build_skill_email_draft_prompt(message, memory_context, skill_markdown)
             async for delta in self.llm_service.stream_response(prompt):
                 full_text += delta
                 yield {"type": "delta", "delta": delta}
@@ -325,18 +330,6 @@ class _AgentServiceCoreMixin:
         )
         response = response.model_copy(update={"message": full_text.strip() or response.message})
         yield {"type": "final", "response": response.model_dump()}
-
-    def _build_skill_email_draft_prompt(self, message: str, memory_context: str, skill_markdown: str) -> str:
-        memory_block = f"历史上下文：\n{memory_context}\n" if memory_context else ""
-        return (
-            "你正在执行 hr-agent-email skill。请先遵循下面的 SKILL.md 工作流，再完成当前任务。\n\n"
-            f"{skill_markdown}\n\n"
-            "当前执行阶段：draft phase。\n"
-            "请根据 skill 工作流生成一封中文候选人邮件草稿。\n"
-            "要求：包含主题、称呼、正文、下一步动作、署名占位；如果关键信息缺失，用【待补充】标注，不要编造具体时间地点。\n"
-            f"{memory_block}"
-            f"用户需求：{message}"
-        )
 
     async def _handle_skill_intent(
         self,
@@ -537,12 +530,9 @@ class _AgentServiceCoreMixin:
                 sum(scores)
                 for scores in self._missing_exam_question_scores(exam, existing_content, missing_counts).values()
             ) or exam.get("total_score") or 100,
-            "special_requirements": "\n".join([
-                self._clean_optional_value(exam.get("special_requirements")) or "",
-                "这是补题请求。只生成缺失题目，不要重复已生成题目。",
-                "已生成题目如下，请避开相同题干和知识点：",
-                existing_content[:3000],
-            ]).strip(),
+            "special_requirements": self._build_exam_repair_requirements(
+                exam.get("special_requirements"), existing_content
+            ),
         }
         result = await exam_service.generate_exam(
             title=repair_exam["title"],
@@ -565,6 +555,22 @@ class _AgentServiceCoreMixin:
         if len(repair_questions) < expected_repair_count:
             logger.warning("试卷补题仍不足，期望 %s 题，实际 %s 题", expected_repair_count, len(repair_questions))
         return repair_content
+
+    def _build_exam_repair_requirements(self, raw_special: Any, existing_content: str) -> str:
+        """补题请求 special_requirements 渲染(T8,exam.repair_query)。
+
+        原卷特殊要求(清洗后)整段走 {{base_requirements}} 块值(空则空串,模板无
+        分支),已生成题目走 {{existing_content}};收尾 .strip() 复刻迁移前
+        `join(...).strip()` 的形状(与 golden `exam.repair_query.requirements*` 一致)。
+        """
+        clean = self._clean_optional_value(raw_special) or ""
+        base_section = f"{clean}\n" if clean else ""
+        rendered = message_text_safe(
+            load_prompt(EXAM_REPAIR_QUERY),
+            {"base_requirements": base_section, "existing_content": existing_content[:3000]},
+            role="user",
+        )
+        return rendered.strip()
 
     def _missing_exam_question_counts(
         self,
@@ -719,11 +725,11 @@ class _AgentServiceCoreMixin:
         parts = []
         if base_requirements:
             parts.append(base_requirements)
-        parts.append(
-            "请按 8:2 配比生成笔试试卷：约 80% 题目来自上传文档知识点，约 20% 题目来自面试方案中的能力验证点、风险点或追问方向。"
-            "文档题要依据上传文档；面试方案导向题可以设计情境题或简答题，但要尽量结合文档业务背景。"
-            "不要把面试流程、面试安排、候选人评价本身直接改写成题目。"
-        )
+        # T9 归一(Issue #10):原在此拼接的 8:2 规则句与 exam.generate_query_with_plan
+        # 宿主内已烘焙的配比段是同一指令的双句式,删除本处副本——规则唯一文案源在
+        # 宿主模板(app/prompts/exam.py),special_requirements 只承载数据
+        # (基础要求 + 方案包装行)。取舍记录见 docs/prompt-inventory.md T9 节;
+        # context_text 为空时不再注入规则句,渲染差异同样记录在案。
         if context_text:
             parts.append(f"当前面试方案《{context_title}》（仅作为出题方向和权重参考，不作为题目事实来源）：\n{context_text[:1500]}")
         return "\n\n".join(parts)
@@ -781,22 +787,26 @@ class _AgentServiceCoreMixin:
         return normalized
 
     def _format_memory_for_prompt(self, memory_context: str) -> str:
-        if not memory_context:
-            return ""
-        return (
-            "历史对话记忆（仅用于理解上下文和指代，不要逐字复述）：\n"
-            f"{memory_context}\n\n"
-        )
+        # 头句事实源在 app.prompts.fragments(ADR 0003 的 fragments.memory_header);
+        # 本函数保持既有"块 + 空行"形状,面试/编辑链渲染字节不变。
+        section = build_memory_section(memory_context)
+        return f"{section}\n\n" if section else ""
 
     def _build_memory_augmented_prompt(self, message: str, memory_context: str) -> str:
+        # 宿主骨架事实源在 catalog 的 ``chat.answer_with_memory``(单条 user 消息
+        # 骨架,ADR 0003;registry→缓存→兜底,ADR 0002):UI 预览只见
+        # {{memory_section}}/{{message}} 占位,渲染成品完整。
+        # 记忆块组合走 build_memory_section(片段头同样可版本化);记忆为空的短路
+        # 行为留在调用方——无记忆时本模板不参与渲染,与迁移前一致。
         if not memory_context:
             return message
-        return (
-            "请结合以下历史对话记忆回答当前用户消息。"
-            "如果用户使用“继续、这个、刚才、上一个”等指代，请从历史中解析；"
-            "如果历史无关，不要强行引用。\n\n"
-            f"{self._format_memory_for_prompt(memory_context)}"
-            f"当前用户消息：{message}"
+        return message_text_safe(
+            load_prompt(CHAT_ANSWER_WITH_MEMORY),
+            {
+                "memory_section": build_memory_section(memory_context),
+                "message": message,
+            },
+            role="user",
         )
 
     async def _resolve_interview_candidate(
@@ -814,27 +824,9 @@ class _AgentServiceCoreMixin:
             )
             for item in candidates
         ) or "无已评分候选人"
-        prompt = (
-            "你是 HR Agent 的候选人解析器。请判断用户是否指定了要生成面试计划的候选人，"
-            "并在已评分候选人列表中匹配。只返回 JSON，不要解释。\n\n"
-            "规则：\n"
-            "1. 如果用户没有明确候选人姓名/文件名/“他、这位、刚才那位”等指代，返回 status=no_specific。\n"
-            "2. 如果用户指定了候选人，并且候选人列表里唯一匹配，返回 status=matched 和 candidate_id。\n"
-            "3. 如果用户指定了候选人，但候选人列表没有匹配，返回 status=no_match，并在 reply 中说明未找到该候选人，提醒上传他的简历并先评分。\n"
-            "4. 如果匹配多个候选人，返回 status=ambiguous，并给出 candidates。\n"
-            "5. reply 要自然、简洁，不能假装已找到不存在的候选人。\n\n"
-            "返回 JSON 字段：\n"
-            "{\n"
-            "  \"status\": \"no_specific/matched/no_match/ambiguous\",\n"
-            "  \"requested_name\": \"用户指定的人名或null\",\n"
-            "  \"candidate_id\": \"匹配到的id或null\",\n"
-            "  \"candidate_name\": \"匹配到的姓名或null\",\n"
-            "  \"candidates\": [],\n"
-            "  \"reply\": \"给用户的自然回复或null\"\n"
-            "}\n\n"
-            f"{self._format_memory_for_prompt(memory_context)}"
-            f"当前用户消息：{message}\n\n"
-            f"已评分候选人列表：\n{candidate_text}"
+        # T7:interview.candidate_resolve 进 registry,候选人列表整段走 {{candidate_list}}
+        prompt = build_candidate_resolve_prompt(
+            self._format_memory_for_prompt(memory_context), message, candidate_text
         )
         try:
             if self.llm_service is None:

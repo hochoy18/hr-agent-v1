@@ -26,12 +26,14 @@ from datetime import datetime
 
 from app.models.document import Document
 from app.models.knowledge_base import KnowledgeBase
+from app.prompts.kb_docs import build_docs_semantic_split_messages
 from app.services.llm_service import LLMService
 from app.services.embedding_service import get_embedding_service
 from app.schemas.document import DocumentCreate, DocumentUpdate
 from app.core.config import settings
 from app.utils.text_utils import extract_text_content
 from app.services.lightweight_document_service import BaseDocumentService
+from app.core.observability import set_span_outputs, traced_span
 
 logger = logging.getLogger(__name__)
 
@@ -80,27 +82,13 @@ class EnhancedDocumentService(BaseDocumentService):
     async def get_semantic_split_points(self, content: str) -> List[str]:
         try:
             # 通过聊天模型生成分割点，仅返回以 `~~` 分隔的分割点字符串
-            system_prompt = (
-                "你是一个文档结构分析助手。只输出用于 split 的分割点字符串，"
-                "用`~~`分隔，不要输出任何其他文字。确保每个分割点在原文中唯一，"
-                "如果遇到重复标题或目录项，需要在分割点后追加少量后续字符形成唯一片段。"
-            )
-            user_prompt = (
-                "# 任务\n请分析文档，识别适合作为分割点的文本片段。\n\n"
-                "# 规则\n"
-                "1) 分割点应位于章节、各级标题、句子或段落的开头；\n"
-                "2) 分割后每段尽量保持在500至1000字，严禁>1500字；\n"
-                "3) 若存在重复片段（例如目录与正文相同标题），需在分割点后追加少量后续内容以确保唯一；\n"
-                "4) 仅输出分割点字符串，使用`~~`分隔，不要解释或添加其他文本。\n\n"
-                f"# 文档（截断）\n{content[:10000]}"
-            )
+            # system/user 骨架宿主 docs.semantic_split(T9,app/prompts/kb_docs.py);
+            # 10000 字截断是数据序列化,留在本调用点填 {{content}} 槽
+            messages = build_docs_semantic_split_messages(content[:10000])
 
             response = await self.llm_service.client.chat.completions.create(
                 model=self.llm_service.llm_model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
+                messages=messages,
                 temperature=0.2,
                 max_tokens=1000,
             )
@@ -508,11 +496,37 @@ class EnhancedDocumentService(BaseDocumentService):
             if category:
                 filter_conditions["category"] = category
 
-            results = vector_store.similarity_search_with_score(
-                query=query,
-                k=limit,
-                filter=filter_conditions if filter_conditions else None
-            )
+            with traced_span(
+                "document.semantic_search",
+                "RETRIEVER",
+                inputs={
+                    "query": query,
+                    "k": limit,
+                    "collection": collection_name,
+                    "filter": filter_conditions or None,
+                    "similarity_threshold": similarity_threshold,
+                },
+            ) as span:
+                results = vector_store.similarity_search_with_score(
+                    query=query,
+                    k=limit,
+                    filter=filter_conditions if filter_conditions else None
+                )
+                set_span_outputs(
+                    span,
+                    {
+                        "count": len(results),
+                        "results": [
+                            {
+                                "document_id": d.metadata.get("document_id"),
+                                "chunk_index": d.metadata.get("chunk_index"),
+                                "distance": round(float(s), 4),
+                                "preview": d.page_content[:120],
+                            }
+                            for d, s in results[:10]
+                        ],
+                    },
+                )
             
             # 格式化结果
             search_results = []

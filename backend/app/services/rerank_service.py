@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from langchain_core.documents import Document as LangChainDocument
 
 from app.core.config import settings
+from app.core.observability import set_span_outputs, traced_span
 
 logger = logging.getLogger(__name__)
 
@@ -132,13 +133,31 @@ class RerankService:
             doc_texts = [doc.page_content for doc in candidate_docs]
 
             # 在线程池中计算重排分数以避免阻塞
+            # DashScope TextReRank 是同步 SDK 调用，autolog 抓不到，在线程外补 RERANKER span
             loop = asyncio.get_event_loop()
-            rerank_scores = await loop.run_in_executor(
-                self.executor,
-                self._compute_rerank_scores,
-                query,
-                doc_texts
-            )
+            with traced_span(
+                "rag.rerank",
+                "RERANKER",
+                inputs={
+                    "query": query,
+                    "candidates": max_candidates,
+                    "top_k": top_k,
+                    "model": settings.QWEN_MODEL,
+                },
+            ) as span:
+                rerank_scores = await loop.run_in_executor(
+                    self.executor,
+                    self._compute_rerank_scores,
+                    query,
+                    doc_texts
+                )
+                set_span_outputs(
+                    span,
+                    {
+                        "count": len(rerank_scores),
+                        "scores": [round(float(s), 4) for s in rerank_scores],
+                    },
+                )
 
             # 将文档与其重排分数结合
             doc_score_pairs = []

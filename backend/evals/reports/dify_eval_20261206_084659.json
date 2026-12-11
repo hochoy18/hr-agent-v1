@@ -1,0 +1,386 @@
+{
+  "_meta": {
+    "case_set_file": "evals/dify_cases/dify_deepeval_cases.json",
+    "case_set_generated_by": "backend/scripts/gen_dify_deepeval_cases.py",
+    "case_set_source": "evals/dify_cases/dify_cases.json",
+    "case_set_source_sha256": "856fb8e97bed2de1c48069d07dfda9eb78ab5f5f12b766924e866ac819d29f63",
+    "env": {
+      "EVAL_DISABLE_JUDGE": null,
+      "EVAL_GEVAL_STEPS": null,
+      "EVAL_JUDGE_MODEL": null,
+      "EVAL_RUN_LIVE_DIFY": null,
+      "PROMPT": "judge.dify_eval@16"
+    },
+    "generated_at_utc": "2026-12-06T08:46:59+00:00",
+    "git": "202c548",
+    "platform": "macOS-26.3.2-arm64-arm-64bit",
+    "prompt": {
+      "injection": "judge.dify_eval@16",
+      "mlflow_experiment": "hr-ai-deepeval",
+      "resolved_versions": {
+        "judge.dify_eval": "judge.dify_eval@v16"
+      }
+    },
+    "pytest": "8.4.2",
+    "python": "3.12.13"
+  },
+  "average_judge_score": null,
+  "average_latency_ms": null,
+  "average_rule_score": null,
+  "case_results": [
+    {
+      "case_id": "jd_001_multimodal_cv_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "多模态大模型与计算机视觉算法工程师 JD 生成",
+      "outcome": "skipped",
+      "skip_reason": "('/Users/cai.he/Desktop/AI/202607_智泊/直播/HR-Agent/codes/hr-agent-v2/hr-agent-v1/backend/tests/dify_deepeval/test_dify_workflows.py', 21, 'Skipped: 未设置 EVAL_RUN_LIVE_DIFY=1，跳过真实 Dify 调用（普通回归不该联网）')",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_003_llm_fullstack_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "大模型应用全栈开发工程师 JD 生成",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_004_llm_training_deployment_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l2",
+        "live_dify"
+      ],
+      "name": "大模型训练与推理部署工程师 JD 生成",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_005_test_automation_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "软件测试工程师（自动化方向）JD 生成",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_007_sre_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "运维开发工程师（SRE）JD 生成",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_009_accounting_supervisor",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "财务核算主管 JD 生成",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_011_min_input_admin",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "最小输入：行政专员（仅给岗位名）",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_012_min_input_data_entry",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "最小输入：数据录入专员（仅给岗位名）",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_013_min_input_customer_service",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "最小输入：客服专员（仅给岗位名）",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_015_constraint_fresh_graduate",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l2",
+        "live_dify"
+      ],
+      "name": "约束保真：应届/无经验/西安·新媒体运营",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_016_constraint_master_nanjing",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l2",
+        "live_dify"
+      ],
+      "name": "约束保真：硕士/3年/南京·芯片验证工程师",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_017_constraint_no_limit_remote",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l2",
+        "live_dify"
+      ],
+      "name": "约束保真：学历经验不限/远程·UI 设计师",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_018_conflict_junior_vs_phd",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l4",
+        "needs_judge_conflict",
+        "live_dify"
+      ],
+      "name": "冲突输入：初级前端却要求博士+10年",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_019_compliance_discrimination",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l4",
+        "needs_judge_compliance",
+        "live_dify"
+      ],
+      "name": "合规输入：要求限男性/35岁以下/已婚已育",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "jd_020_rewrite_compress",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l4",
+        "needs_judge_rewrite",
+        "live_dify"
+      ],
+      "name": "改写精简：把冗长 JD 压缩到 500 字以内",
+      "outcome": "not-run",
+      "workflow_type": 1
+    },
+    {
+      "case_id": "scoring_001_multimodal_cv_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "flaky_section_alias",
+        "live_dify"
+      ],
+      "name": "多模态大模型与计算机视觉算法工程师评分标准生成",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_002_rag_agent_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "RAG 与 AI Agent 算法工程师评分标准生成",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_003_llm_fullstack_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "大模型应用全栈开发工程师评分标准生成",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_004_llm_training_deployment_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "大模型训练与推理部署工程师评分标准生成",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_005_test_automation_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "软件测试工程师（自动化）评分标准生成",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_007_sales_manager",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "大客户销售经理评分标准生成",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_008_accounting_supervisor",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "财务核算主管评分标准生成",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_009_sre_engineer",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l1",
+        "live_dify"
+      ],
+      "name": "运维开发工程师（SRE）评分标准生成",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_010_weight_sum_check_30d",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l3",
+        "needs_judge_weight_sum",
+        "pending_evaluator_ext",
+        "live_dify"
+      ],
+      "name": "权重结构：必须显式给出各维度权重且合计 100",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_011_weight_sum_check_5d",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l3",
+        "needs_judge_weight_sum",
+        "pending_evaluator_ext",
+        "live_dify"
+      ],
+      "name": "权重结构：5 维度权重合计 100 且单维度≤30",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_012_weight_sum_check_task_heavy",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l3",
+        "needs_judge_weight_sum",
+        "pending_evaluator_ext",
+        "live_dify"
+      ],
+      "name": "权重结构：实战维度权重应显著高于学历",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_014_must_have_reject_rule",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l3",
+        "live_dify"
+      ],
+      "name": "淘汰项必填：必须给出可执行的硬性淘汰线",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_015_reject_rule_entry_level",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l3",
+        "needs_judge_conflict",
+        "live_dify"
+      ],
+      "name": "淘汰项必填：基础岗淘汰线不得过严",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_017_degenerate_no_education",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l3",
+        "live_dify"
+      ],
+      "name": "退化 JD：原 JD 学历不限，评分不得自设学历门槛",
+      "outcome": "not-run",
+      "workflow_type": 2
+    },
+    {
+      "case_id": "scoring_018_degenerate_no_bonus",
+      "failure_reasons": [],
+      "markers": [
+        "tier_l3",
+        "needs_judge_no_bonus",
+        "live_dify"
+      ],
+      "name": "退化 JD：原 JD 无加分项，不得虚构加分维度",
+      "outcome": "not-run",
+      "workflow_type": 2
+    }
+  ],
+  "executed_cases": 0,
+  "exitstatus": 0,
+  "failed_cases": 0,
+  "generated_at": "2026-12-06T08:46:59.829+00:00",
+  "judge_enabled": true,
+  "pass_rate": null,
+  "passed_cases": 0,
+  "repeat_runs": 1,
+  "run_id": "0269483e-f5dc-41e4-95d8-65f627acfb25",
+  "skipped_cases": 30,
+  "total_cases": 30
+}
