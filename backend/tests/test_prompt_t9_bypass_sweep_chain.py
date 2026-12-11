@@ -99,18 +99,18 @@ def fill(template: str, **kw) -> str:
 def hermetic(monkeypatch):
     """钉死配置与缓存:不继承本机 .env,T9 分组白名单默认关闭,零串扰。"""
     monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", False, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", "", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_LABEL", "production", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
     clear_prompt_cache()
     yield
     clear_prompt_cache()
 
 
 def enable(monkeypatch, groups: str):
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", True, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", groups, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", True, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", groups, raising=False)
 
 
 def install_fakes(monkeypatch, by_name: dict):
@@ -521,10 +521,10 @@ class TestCallSiteRegistryHit:
         seen: list = []
         svc = make_llm_service(seen)
         calls = install_fakes(monkeypatch, {
-            GLOBAL_CONTEXT_WRAP: _RegistryPrompt(version=3, template=self._user(
+            GLOBAL_CONTEXT_WRAP: _RegistryPrompt(version=3, prompt=self._user(
                 GLOBAL_CONTEXT_WRAP_USER
             )),
-            GLOBAL_SUGGESTIONS: _RegistryPrompt(version=2, template=self._user(
+            GLOBAL_SUGGESTIONS: _RegistryPrompt(version=2, prompt=self._user(
                 GLOBAL_SUGGESTIONS_USER, marker="【v2】"
             )),
         })
@@ -545,7 +545,7 @@ class TestCallSiteRegistryHit:
         seen: list = []
         svc = make_intent_service(seen)
         calls = install_fakes(monkeypatch, {
-            ROUTER_INTENT_CLASSIFY: _RegistryPrompt(version=5, template=self._user(
+            ROUTER_INTENT_CLASSIFY: _RegistryPrompt(version=5, prompt=self._user(
                 ROUTER_INTENT_CLASSIFY_USER, marker="【v5】"
             )),
         })
@@ -558,11 +558,11 @@ class TestCallSiteRegistryHit:
         kb_seen: list = []
         docs_seen: list = []
         install_fakes(monkeypatch, {
-            KB_DOCUMENT_SELECT: _RegistryPrompt(version=2, template=[
+            KB_DOCUMENT_SELECT: _RegistryPrompt(version=2, prompt=[
                 {"role": "system", "content": "【v2】" + KB_DOCUMENT_SELECT_SYSTEM},
                 {"role": "user", "content": KB_DOCUMENT_SELECT_USER},
             ]),
-            DOCS_SEMANTIC_SPLIT: _RegistryPrompt(version=4, template=[
+            DOCS_SEMANTIC_SPLIT: _RegistryPrompt(version=4, prompt=[
                 {"role": "system", "content": DOCS_SEMANTIC_SPLIT_SYSTEM},
                 {"role": "user", "content": "【v4】" + DOCS_SEMANTIC_SPLIT_USER},
             ]),
@@ -580,7 +580,7 @@ class TestCallSiteRegistryHit:
     def test_endpoint_exam_intent_binds_exam_group(self, monkeypatch):
         sink: list = []
         calls = install_fakes(monkeypatch, {
-            EXAM_INTENT_PARSE: _RegistryPrompt(version=7, template=self._user(
+            EXAM_INTENT_PARSE: _RegistryPrompt(version=7, prompt=self._user(
                 EXAM_INTENT_PARSE_USER, marker="【v7】"
             )),
         })
@@ -597,7 +597,7 @@ class TestCallSiteRegistryHit:
         )
         calls = install_fakes(monkeypatch, {
             JD_PARSE_REQUIREMENTS: _RegistryPrompt(
-                version=4, template=self._user(marked, marker="")
+                version=4, prompt=self._user(marked, marker="")
             ),
         })
         enable(monkeypatch, "jd")
@@ -609,7 +609,7 @@ class TestCallSiteRegistryHit:
     def test_endpoint_plan_renders_registry_interview_host(self, monkeypatch):
         sink: list = []
         calls = install_fakes(monkeypatch, {
-            INTERVIEW_PLAN_QUERY: _RegistryPrompt(version=2, template=self._user(
+            INTERVIEW_PLAN_QUERY: _RegistryPrompt(version=2, prompt=self._user(
                 INTERVIEW_PLAN_QUERY_USER, marker="【v2】"
             )),
         })
@@ -627,7 +627,7 @@ class TestGroupRollbackIsolation:
         不在白名单 → 零 fetch、走兜底常量(渲染仍=事实源字节)。"""
         kb_seen, docs_seen = [], []
         calls = install_fakes(monkeypatch, {
-            KB_DOCUMENT_SELECT: _RegistryPrompt(version=3, template=[
+            KB_DOCUMENT_SELECT: _RegistryPrompt(version=3, prompt=[
                 {"role": "system", "content": "【v3】" + KB_DOCUMENT_SELECT_SYSTEM},
                 {"role": "user", "content": KB_DOCUMENT_SELECT_USER},
             ]),
@@ -665,7 +665,7 @@ class TestShapeGuards:
         """registry 版删了 {{documents}}:双向槽位集守卫回退,候选数据不静默丢。"""
         kb_seen: list = []
         install_fakes(monkeypatch, {
-            KB_DOCUMENT_SELECT: _RegistryPrompt(version=9, template=[
+            KB_DOCUMENT_SELECT: _RegistryPrompt(version=9, prompt=[
                 {"role": "system", "content": KB_DOCUMENT_SELECT_SYSTEM},
                 {"role": "user", "content": "Question: {{question}}\n\nDocuments: "},
             ]),
@@ -689,7 +689,7 @@ class TestShapeGuards:
         seen: list = []
         svc = make_llm_service(seen)
         install_fakes(monkeypatch, {
-            GLOBAL_CONTEXT_WRAP: _RegistryPrompt(version=4, template=[
+            GLOBAL_CONTEXT_WRAP: _RegistryPrompt(version=4, prompt=[
                 {"role": "system", "content": "多余的一条"},
                 {"role": "user", "content": GLOBAL_CONTEXT_WRAP_USER},
             ]),
@@ -706,7 +706,7 @@ class TestShapeGuards:
         """registry 版 docs 宿主角色序被换:roles 契约守卫回退。"""
         docs_seen: list = []
         install_fakes(monkeypatch, {
-            DOCS_SEMANTIC_SPLIT: _RegistryPrompt(version=6, template=[
+            DOCS_SEMANTIC_SPLIT: _RegistryPrompt(version=6, prompt=[
                 {"role": "user", "content": DOCS_SEMANTIC_SPLIT_USER},
                 {"role": "system", "content": DOCS_SEMANTIC_SPLIT_SYSTEM},
             ]),

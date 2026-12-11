@@ -54,10 +54,10 @@ def hermetic(monkeypatch):
     monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)  # T6:裸 env 漏进 shell 不翻转本套件
     import app.agent.routing_agent as ra
 
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", False, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", "", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_LABEL", "production", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
     monkeypatch.setattr(ra, "_router_agent", None)
     clear_prompt_cache()
     yield
@@ -65,8 +65,8 @@ def hermetic(monkeypatch):
 
 
 def enable(monkeypatch, groups: str):
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", True, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", groups, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", True, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", groups, raising=False)
 
 
 def install_fakes(monkeypatch, by_name: dict):
@@ -217,7 +217,7 @@ class TestRouterCallSite:
         calls = install_fakes(monkeypatch, {
             ROUTER_REACT_DECISION: _RegistryPrompt(
                 version=9,
-                template=[{"role": "system", "content": marked},
+                prompt=[{"role": "system", "content": marked},
                           {"role": "user", "content": ROUTER_REACT_DECISION_USER}],
             ),
         })
@@ -234,7 +234,7 @@ class TestRouterCallSite:
         calls = install_fakes(monkeypatch, {
             ROUTER_REACT_DECISION: _RegistryPrompt(
                 version=9,
-                template=[{"role": "system", "content": "缺槽了 {{tools}}"},
+                prompt=[{"role": "system", "content": "缺槽了 {{tools}}"},
                           {"role": "user", "content": ROUTER_REACT_DECISION_USER}],
             ),
         })
@@ -347,8 +347,8 @@ class TestChatHost:
         host = CHAT_ANSWER_WITH_MEMORY_TEXT.replace("请结合以下历史对话记忆", "【chat v2】请结合历史记忆")
         header = "【片段 v4】历史对话记忆（仅用于理解上下文和指代）"
         calls = install_fakes(monkeypatch, {
-            CHAT_ANSWER_WITH_MEMORY: _RegistryPrompt(version=2, template=[{"role": "user", "content": host}]),
-            FRAGMENTS_MEMORY_HEADER: _RegistryPrompt(version=4, template=header),
+            CHAT_ANSWER_WITH_MEMORY: _RegistryPrompt(version=2, prompt=[{"role": "user", "content": host}]),
+            FRAGMENTS_MEMORY_HEADER: _RegistryPrompt(version=4, prompt=header),
         })
         enable(monkeypatch, "chat,fragments")
         out = self._core()._build_memory_augmented_prompt(MSG, MEM)
@@ -361,7 +361,7 @@ class TestChatHost:
         """chat 开、fragments 关:宿主走 registry,片段头仍取兜底常量(分组是启用最小单位)。"""
         host = CHAT_ANSWER_WITH_MEMORY_TEXT.replace("请结合以下历史对话记忆", "【host】")
         calls = install_fakes(monkeypatch, {
-            CHAT_ANSWER_WITH_MEMORY: _RegistryPrompt(version=2, template=[{"role": "user", "content": host}]),
+            CHAT_ANSWER_WITH_MEMORY: _RegistryPrompt(version=2, prompt=[{"role": "user", "content": host}]),
         })
         enable(monkeypatch, "chat")
         out = self._core()._build_memory_augmented_prompt(MSG, MEM)
@@ -372,7 +372,7 @@ class TestChatHost:
     def test_registry_bad_fragment_header_falls_back(self, monkeypatch, caplog):
         """片段被 UI 改出槽位 → 各宿主组合形状不破:WARNING + 兜底头。"""
         install_fakes(monkeypatch, {
-            FRAGMENTS_MEMORY_HEADER: _RegistryPrompt(version=5, template="带槽 {{oops}} 的头"),
+            FRAGMENTS_MEMORY_HEADER: _RegistryPrompt(version=5, prompt="带槽 {{oops}} 的头"),
         })
         enable(monkeypatch, "fragments")
         from app.prompts.fragments import build_memory_section
@@ -389,7 +389,7 @@ class TestFragmentHostsConsistency:
     def test_all_hosts_pick_registry_header(self, monkeypatch):
         header = "【片段】统一头句"
         install_fakes(monkeypatch, {
-            FRAGMENTS_MEMORY_HEADER: _RegistryPrompt(version=4, template=header),
+            FRAGMENTS_MEMORY_HEADER: _RegistryPrompt(version=4, prompt=header),
         })
         enable(monkeypatch, "fragments")
         from app.agent.chains.core import _AgentServiceCoreMixin

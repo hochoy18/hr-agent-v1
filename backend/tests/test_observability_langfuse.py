@@ -877,6 +877,250 @@ def test_record_prompt_source_prefers_active_span(monkeypatch, enabled):
     assert not [c for c in root_span.set_calls if c[0] in _PROMPT_KEYS]
 
 
+def _null_cm():
+    class _CM:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    return _CM()
+
+
+class TestLinkPromptToTrace:
+    """原生链接(Issue #19)双轨:即时轨 propagate 即开即关 + 接力轨给下一 generation。
+
+    业务链常态是"load_prompt 在 traced_generation 之外先解析"——SDK 后端只给
+    generation 类 observation 建链接,故接力轨(consume-once)才是生产成链路径。
+    """
+
+    @pytest.fixture(autouse=True)
+    def _reset_relay(self):
+        yield
+        obs._PENDING_PROMPT_LINK.set(None)  # 接力位不跨测试残留
+
+    def test_disabled_is_noop(self, monkeypatch):
+        import langfuse
+
+        monkeypatch.setattr(obs, "_enabled", False)
+
+        def _boom(**kw):  # pragma: no cover
+            raise AssertionError("未启用不得触碰 SDK")
+
+        monkeypatch.setattr(langfuse, "propagate_attributes", _boom)
+        obs.link_prompt_to_trace("global.system", 7)  # 不抛
+        assert obs._PENDING_PROMPT_LINK.get() is None  # 未启用也不装填接力位
+
+    def test_calls_sdk_with_prompt_mapping(self, monkeypatch, enabled):
+        import langfuse
+
+        seen: list = []
+
+        class _CM:
+            def __enter__(self):
+                seen.append("enter")
+                return self
+
+            def __exit__(self, *exc):
+                seen.append("exit")
+                return False
+
+        def fake_cm(**kw):
+            seen.append(kw)
+            return _CM()
+
+        monkeypatch.setattr(langfuse, "propagate_attributes", fake_cm)
+        obs.link_prompt_to_trace("jd.parse", 2)
+        assert seen == [{"prompt": {"name": "jd.parse", "version": 2}}, "enter", "exit"]
+        assert obs._PENDING_PROMPT_LINK.get() == {"name": "jd.parse", "version": 2}
+
+    def test_sdk_failure_swallowed(self, monkeypatch, enabled):
+        """链接是附加信息:SDK 任何异常静默,绝不影响解析结果(与 hack 版同纪律)。
+
+        即时轨炸了也不影响接力轨——SDK import 期异常不外溢,relay 仍可用。
+        """
+        import langfuse
+
+        def _boom(**kw):
+            raise RuntimeError("sdk internals exploded")
+
+        monkeypatch.setattr(langfuse, "propagate_attributes", _boom)
+        obs.link_prompt_to_trace("jd.parse", 2)  # 不抛
+        assert obs._PENDING_PROMPT_LINK.get() == {"name": "jd.parse", "version": 2}
+
+    def test_relay_consumed_by_next_traced_generation(self, monkeypatch, enabled):
+        """生产形状:先解析(link)后开 traced_generation → prompt= 落进创建参数。
+
+        SDK 5.3.0 的 start_as_current_observation 有一等公民 prompt 参数;
+        后端据此在 generation observation 上建原生链接(版本分组 UI)。
+        """
+        import langfuse
+
+        monkeypatch.setattr(langfuse, "propagate_attributes", lambda **kw: _null_cm())
+        obs.link_prompt_to_trace("global.system", 7)
+        with obs.traced_generation("llm.generate_response"):
+            pass
+        link = enabled.calls[-1]["prompt"]
+        # 创建轨载荷必须是被转换过的对象而非裸 dict(live 门 4:SDK 纯 getattr 读
+        # .is_fallback,dict 直接 AttributeError)——形状全检见 TestPromptCreatePayloadSdkCompat
+        assert not isinstance(link, dict)
+        assert (link.name, link.version, link.is_fallback) == ("global.system", 7, False)
+        assert obs._PENDING_PROMPT_LINK.get() is None
+
+    def test_relay_consume_once(self, monkeypatch, enabled):
+        """一次解析只链一个 generation:第二个不得再带旧 prompt(consume-once)。"""
+        import langfuse
+
+        monkeypatch.setattr(langfuse, "propagate_attributes", lambda **kw: _null_cm())
+        obs.link_prompt_to_trace("global.system", 7)
+        with obs.traced_generation("llm.a"):
+            pass
+        with obs.traced_generation("llm.b"):
+            pass
+        assert enabled.calls[-1]["prompt"] is None
+
+    def test_explicit_prompt_beats_relay(self, monkeypatch, enabled):
+        """显式 prompt= 最优先(SDK docstring:explicit takes precedence);接力位照常被清。"""
+        import langfuse
+
+        monkeypatch.setattr(langfuse, "propagate_attributes", lambda **kw: _null_cm())
+        obs.link_prompt_to_trace("global.system", 7)
+        with obs.traced_generation("llm.a", prompt={"name": "chat.answer", "version": 1}):
+            pass
+        link = enabled.calls[-1]["prompt"]
+        assert (link.name, link.version) == ("chat.answer", 1)
+        assert obs._PENDING_PROMPT_LINK.get() is None
+
+
+class TestPromptCreatePayloadSdkCompat:
+    """创建轨载荷 × **真实 SDK** 兼容哨兵(live 门 4 AttributeError 固化,2026-12-11)。
+
+    FakeClient 只记 kwargs、不校验 prompt= 类型——载荷形状写错离线一路绿,真 SDK
+    `attributes.create_generation_attributes` 里 `prompt.is_fallback` 才炸。本类把
+    traced_generation **实际递给 SDK 的那个对象**喂给同一纯函数(不联网、不建连),
+    钉死崩溃点本身;并用 propagation 官方归一函数做对照,固化"即时轨吃 Mapping、
+    创建轨只吃对象"这一 SDK 事实——两轨判据不同,正是 live 门 2/3 绿、门 4 红的根因。
+    """
+
+    @pytest.fixture(autouse=True)
+    def _reset_relay(self):
+        yield
+        obs._PENDING_PROMPT_LINK.set(None)
+
+    def _payload_passed_to_sdk(self, monkeypatch, enabled, load):
+        """开一段接力(或直接装填 contextvar),返回 traced_generation 实发的 prompt= 值。"""
+        import langfuse
+
+        monkeypatch.setattr(langfuse, "propagate_attributes", lambda **kw: _null_cm())
+        load()
+        with obs.traced_generation("llm.x"):
+            pass
+        return enabled.calls[-1]["prompt"]
+
+    def test_relay_payload_survives_real_attribute_builder(self, monkeypatch, enabled):
+        from langfuse._client.attributes import create_generation_attributes
+
+        payload = self._payload_passed_to_sdk(
+            monkeypatch, enabled, lambda: obs.link_prompt_to_trace("global.system", 7)
+        )
+        attrs = create_generation_attributes(name="llm.x", prompt=payload)
+        assert attrs["langfuse.observation.prompt.name"] == "global.system"
+        assert attrs["langfuse.observation.prompt.version"] == 7
+
+    def test_bare_dict_not_sdk_compatible_tombstone(self):
+        """反例墓碑:裸 dict 在真实 SDK 上就是 AttributeError(live 报错同型)。
+        若哪天 SDK 放宽到吃 Mapping,这里红——提醒复核 _prompt_for_create 可否简化。"""
+        from langfuse._client.attributes import create_generation_attributes
+
+        with pytest.raises(AttributeError):
+            create_generation_attributes(name="llm.x", prompt={"name": "n", "version": 1})
+
+    def test_immediate_track_mapping_officially_accepted(self):
+        """即时轨对照钉:官方归一函数确实吃 dict(门 2/3 绿的 SDK 依据)。"""
+        from langfuse._client.propagation import _extract_propagated_prompt
+
+        assert _extract_propagated_prompt({"name": "jd.parse", "version": 2}) == ("jd.parse", 2)
+
+    def test_invalid_payload_dropped_not_forwarded(self, monkeypatch, enabled):
+        """非数字 version / 空名 → 边界丢弃为 None:宁可少链,不炸 generation 创建。"""
+        payload = self._payload_passed_to_sdk(
+            monkeypatch, enabled,
+            lambda: obs._PENDING_PROMPT_LINK.set({"name": "x", "version": "v1"}),
+        )
+        assert payload is None
+
+    def test_digit_string_version_coerced(self, monkeypatch, enabled):
+        """数字串 version 与 SDK 同款归一为 int,过真函数出链。"""
+        from langfuse._client.attributes import create_generation_attributes
+
+        payload = self._payload_passed_to_sdk(
+            monkeypatch, enabled,
+            lambda: obs._PENDING_PROMPT_LINK.set({"name": "x", "version": "7"}),
+        )
+        attrs = create_generation_attributes(name="llm.x", prompt=payload)
+        assert attrs["langfuse.observation.prompt.version"] == 7
+
+
+class TestObservabilityOpenDegrade:
+    """观测自身开/关失败不得炸业务(live 门 4 教训,2026-12-11)。
+
+    SDK 的 start_as_current_observation 是惰性生成器 CM:调用永不抛,全部落地
+    工作在 __enter__——旧的"创建期 try/except"对 SDK 内部失效,而
+    traced_generation/traced_span 是全链节点包装层,一个载荷错/内部炸就穿到
+    业务。现在开/关进 ExitStack 降级域:enter 失败 → yield _NOOP_SPAN 业务照走;
+    exit 异常吞掉(ExitStack 语义:某层 __exit__ 抛,其余层仍逆序 detach);
+    业务异常照旧传播并留 ERROR 行——降级只降观测,不降账。
+    """
+
+    class _BoomEnter:
+        def start_as_current_observation(self, **kw):
+            class _CM:
+                def __enter__(self):
+                    raise RuntimeError("SDK exploded at enter")
+
+                def __exit__(self, *exc):
+                    return False
+
+            return _CM()
+
+    class _BoomExit:
+        def start_as_current_observation(self, **kw):
+            class _CM:
+                def __enter__(self):
+                    return FakeObservation()
+
+                def __exit__(self, *exc):
+                    raise RuntimeError("SDK exploded at exit")
+
+            return _CM()
+
+    def _install(self, monkeypatch, client):
+        monkeypatch.setattr(obs, "_enabled", True)
+        monkeypatch.setattr(obs, "_client", client)
+
+    def test_generation_enter_failure_degrades_to_noop(self, monkeypatch):
+        self._install(monkeypatch, self._BoomEnter())
+        with obs.traced_generation("llm.x") as span:
+            assert span is obs._NOOP_SPAN
+
+    def test_span_enter_failure_degrades_to_noop(self, monkeypatch):
+        self._install(monkeypatch, self._BoomEnter())
+        with obs.traced_span("node.x", "CHAIN") as span:
+            assert span is obs._NOOP_SPAN
+
+    def test_generation_exit_failure_swallowed(self, monkeypatch):
+        self._install(monkeypatch, self._BoomExit())
+        with obs.traced_generation("llm.x"):
+            pass  # CM.__exit__ 抛出不得透出 with
+
+    def test_business_exception_still_propagates_and_marked(self, monkeypatch, enabled):
+        with pytest.raises(ValueError):
+            with obs.traced_generation("llm.x"):
+                raise ValueError("business boom")
+        assert any(u.get("level") == "ERROR" for u in enabled.obs[-1].updates)
+
+
 # ---------------------------------------------------------------------------
 # 6. Dify 装饰器(签名与旁路解析语义不变)
 # ---------------------------------------------------------------------------

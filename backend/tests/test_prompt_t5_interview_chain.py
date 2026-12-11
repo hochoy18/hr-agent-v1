@@ -111,18 +111,18 @@ def load_judge_module():
 def hermetic(monkeypatch):
     """钉死配置与缓存:不继承本机 .env,interview/judge 白名单默认关闭,零串扰。"""
     monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)  # T6:裸 env 漏进 shell 不翻转本套件
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", False, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", "", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_LABEL", "production", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
     clear_prompt_cache()
     yield
     clear_prompt_cache()
 
 
 def enable(monkeypatch, groups: str):
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", True, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", groups, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", True, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", groups, raising=False)
 
 
 def install_fakes(monkeypatch, by_name: dict):
@@ -276,7 +276,7 @@ class TestCallSiteRegistryHit:
         """registry 版宿主文案变了(v7),档位口径仍来自当前规则文件——随宿主走、不单立。"""
         marked = QA_JUDGE_SYSTEM.replace("你是面试问答的判定员", "【v7】你是面试问答的判定员")
         calls = install_fakes(monkeypatch, {
-            INTERVIEW_QA_JUDGE: _RegistryPrompt(version=7, template=[
+            INTERVIEW_QA_JUDGE: _RegistryPrompt(version=7, prompt=[
                 {"role": "system", "content": marked},
                 {"role": "user", "content": QA_JUDGE_USER},
             ]),
@@ -290,7 +290,7 @@ class TestCallSiteRegistryHit:
     def test_analysis_version_tag_from_registry(self, monkeypatch):
         marked = ANALYSIS_SYSTEM.replace("你是资深面试评估专家", "【v9】你是资深面试评估专家")
         calls = install_fakes(monkeypatch, {
-            INTERVIEW_ANALYSIS: _RegistryPrompt(version=9, template=[
+            INTERVIEW_ANALYSIS: _RegistryPrompt(version=9, prompt=[
                 {"role": "system", "content": marked},
                 {"role": "user", "content": ANALYSIS_USER},
             ]),
@@ -304,7 +304,7 @@ class TestCallSiteRegistryHit:
     def test_judge_resolves_by_name(self, monkeypatch):
         dej = load_judge_module()
         calls = install_fakes(monkeypatch, {
-            JUDGE_DIFY_EVAL: _RegistryPrompt(version=2, template=[
+            JUDGE_DIFY_EVAL: _RegistryPrompt(version=2, prompt=[
                 {"role": "system", "content": "【judge v2】你是严格的评估裁判，只输出 JSON，不输出解释。"},
             ]),
         })
@@ -331,7 +331,7 @@ class TestShapeGuards:
         """UI 直改删掉 {{groups}} → 判定组数据会静默丢 → 双向相等守卫回退兜底。"""
         bad_user = QA_JUDGE_USER.replace("{{groups}}", "(此处应有问答组)")
         install_fakes(monkeypatch, {
-            INTERVIEW_QA_JUDGE: _RegistryPrompt(version=8, template=[
+            INTERVIEW_QA_JUDGE: _RegistryPrompt(version=8, prompt=[
                 PROMPTS[INTERVIEW_QA_JUDGE].template[0],
                 {"role": "user", "content": bad_user},
             ]),
@@ -349,7 +349,7 @@ class TestShapeGuards:
             "{{scoring_rules}}", "总分权重：问答一致性 35% + 事实信息量 35% + 逻辑条理性 15% + 表达组织能力 15%"
         )
         install_fakes(monkeypatch, {
-            INTERVIEW_ANALYSIS: _RegistryPrompt(version=4, template=[
+            INTERVIEW_ANALYSIS: _RegistryPrompt(version=4, prompt=[
                 {"role": "system", "content": bad},
                 PROMPTS[INTERVIEW_ANALYSIS].template[1],
             ]),
@@ -370,8 +370,8 @@ class TestGroupRollbackIsolation:
         """judge 开、interview 关:interview 三宿主零网络回兜底,judge 走 registry。"""
         marked = "【judge 开】" + JUDGE_DIFY_EVAL_SYSTEM
         calls = install_fakes(monkeypatch, {
-            JUDGE_DIFY_EVAL: _RegistryPrompt(version=1, template=[{"role": "system", "content": marked}]),
-            INTERVIEW_QA_JUDGE: _RegistryPrompt(version=1, template=PROMPTS[INTERVIEW_QA_JUDGE].template),
+            JUDGE_DIFY_EVAL: _RegistryPrompt(version=1, prompt=[{"role": "system", "content": marked}]),
+            INTERVIEW_QA_JUDGE: _RegistryPrompt(version=1, prompt=PROMPTS[INTERVIEW_QA_JUDGE].template),
         })
         enable(monkeypatch, "judge")
         dej = load_judge_module()
@@ -386,7 +386,7 @@ class TestGroupRollbackIsolation:
         calls = install_fakes(monkeypatch, {
             INTERVIEW_SPEAKER_ROLE: _RegistryPrompt(
                 version=3,
-                template=[
+                prompt=[
                     {"role": "system", "content": "【不应被解析】" + SPEAKER_ROLE_SYSTEM},
                     PROMPTS[INTERVIEW_SPEAKER_ROLE].template[1],
                 ],
@@ -468,7 +468,7 @@ class TestChainIntegration:
         install_fakes(monkeypatch, {
             INTERVIEW_ANALYSIS: _RegistryPrompt(
                 version=11,
-                template=[
+                prompt=[
                     {"role": "system", "content": "【线上 v11】你是资深面试评估专家。剩下的骨架保持不变。{{scoring_rules}}"},
                     PROMPTS[INTERVIEW_ANALYSIS].template[1],
                 ],

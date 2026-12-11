@@ -83,18 +83,18 @@ def fill(template: str, **kw) -> str:
 def hermetic(monkeypatch):
     """钉死配置与缓存:不继承本机 .env,T8 分组白名单默认关闭,零串扰。"""
     monkeypatch.delenv(loader.PROMPT_PIN_ENV, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", False, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", "", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ALIAS", "production", raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", False, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", "", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_LABEL", "production", raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_CACHE_TTL_SECONDS", 60, raising=False)
     clear_prompt_cache()
     yield
     clear_prompt_cache()
 
 
 def enable(monkeypatch, groups: str):
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_ENABLED", True, raising=False)
-    monkeypatch.setattr(settings, "MLFLOW_PROMPTS_GROUPS", groups, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_ENABLED", True, raising=False)
+    monkeypatch.setattr(settings, "LANGFUSE_PROMPTS_GROUPS", groups, raising=False)
 
 
 def install_fakes(monkeypatch, by_name: dict):
@@ -543,7 +543,7 @@ class TestCallSiteRegistryHit:
         svc = make_exam_service(monkeypatch, queries)
         marked = EXAM_GENERATE_QUERY_USER.replace("请基于以下文档内容生成一份", "【v3】请基于以下文档内容生成一份")
         calls = install_fakes(monkeypatch, {
-            EXAM_GENERATE_QUERY: _RegistryPrompt(version=3, template=self._single_user(marked)),
+            EXAM_GENERATE_QUERY: _RegistryPrompt(version=3, prompt=self._single_user(marked)),
         })
         enable(monkeypatch, "exam")
         asyncio.run(svc.generate_exam(
@@ -558,7 +558,7 @@ class TestCallSiteRegistryHit:
         svc = make_exam_service(monkeypatch, queries)
         marked = EXAM_GENERATE_QUERY_WITH_PLAN_USER.replace("请基于下方【参考文档】", "【v8】请基于下方【参考文档】")
         calls = install_fakes(monkeypatch, {
-            EXAM_GENERATE_QUERY_WITH_PLAN: _RegistryPrompt(version=8, template=self._single_user(marked)),
+            EXAM_GENERATE_QUERY_WITH_PLAN: _RegistryPrompt(version=8, prompt=self._single_user(marked)),
         })
         enable(monkeypatch, "exam")
         asyncio.run(svc.generate_exam(
@@ -572,8 +572,8 @@ class TestCallSiteRegistryHit:
         queries: list = []
         marked = EXAM_GRADE_ANSWER_USER.replace("请对以下试题进行评分", "【v4】请对以下试题进行评分")
         calls = install_fakes(monkeypatch, {
-            EXAM_GRADE_ANSWER: _RegistryPrompt(version=4, template=self._single_user(marked)),
-            EXAM_REPAIR_QUERY: _RegistryPrompt(version=2, template=self._single_user(
+            EXAM_GRADE_ANSWER: _RegistryPrompt(version=4, prompt=self._single_user(marked)),
+            EXAM_REPAIR_QUERY: _RegistryPrompt(version=2, prompt=self._single_user(
                 EXAM_REPAIR_QUERY_USER.replace("这是补题请求", "【v2】这是补题请求")
             )),
         })
@@ -588,7 +588,7 @@ class TestCallSiteRegistryHit:
     def test_email_builder_uses_registry_version(self, monkeypatch):
         marked = EMAIL_SKILL_DRAFT_USER.replace("你是专业 HR", "【v2】你是专业 HR")
         calls = install_fakes(monkeypatch, {
-            EMAIL_SKILL_DRAFT: _RegistryPrompt(version=2, template=self._single_user(marked)),
+            EMAIL_SKILL_DRAFT: _RegistryPrompt(version=2, prompt=self._single_user(marked)),
         })
         enable(monkeypatch, "email")
         prompt = build_skill_email_draft_prompt(MSG, MEM, SKILL_MD)
@@ -600,8 +600,8 @@ class TestCallSiteRegistryHit:
         seen: dict = {}
         marked = RESUME_JD_AUTO_MATCH_USER.replace("你是一个职位匹配助手。", "【v5】你是一个职位匹配助手。")
         calls = install_fakes(monkeypatch, {
-            RESUME_JD_AUTO_MATCH: _RegistryPrompt(version=5, template=self._single_user(marked)),
-            RESUME_EVALUATE_MODEL: _RegistryPrompt(version=1, template=self._single_user(
+            RESUME_JD_AUTO_MATCH: _RegistryPrompt(version=5, prompt=self._single_user(marked)),
+            RESUME_EVALUATE_MODEL: _RegistryPrompt(version=1, prompt=self._single_user(
                 RESUME_EVALUATE_MODEL_USER.replace("请提取简历中的以下信息", "【v1】请提取简历中的以下信息")
             )),
         })
@@ -677,7 +677,7 @@ class TestShapeGuards:
         svc = make_exam_service(monkeypatch, queries)
         truncated = EXAM_GENERATE_QUERY_USER.replace("{{requirements}}", "")
         install_fakes(monkeypatch, {
-            EXAM_GENERATE_QUERY: _RegistryPrompt(version=9, template=self._user(truncated)),
+            EXAM_GENERATE_QUERY: _RegistryPrompt(version=9, prompt=self._user(truncated)),
         })
         enable(monkeypatch, "exam")
         with caplog.at_level(logging.WARNING, logger="app.prompts.loader"):
@@ -692,7 +692,7 @@ class TestShapeGuards:
     def test_extra_message_shape_falls_back(self, monkeypatch, caplog):
         """registry 版邮件宿主多出 system 消息:单条 user 形状守卫回退。"""
         install_fakes(monkeypatch, {
-            EMAIL_SKILL_DRAFT: _RegistryPrompt(version=4, template=[
+            EMAIL_SKILL_DRAFT: _RegistryPrompt(version=4, prompt=[
                 {"role": "system", "content": "多余的一条"},
                 {"role": "user", "content": EMAIL_SKILL_DRAFT_USER},
             ]),

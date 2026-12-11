@@ -1,15 +1,29 @@
-"""同步引擎(ADR 0001):把 Git 事实源幂等注册进 MLflow Prompt Registry。
+"""同步引擎(ADR 0001):把 Git 事实源幂等注册进 Langfuse Prompt Registry。
 
-- 幂等判据 = 模板内容 hash(``content_sha``):与 registry 最新版一致则跳过,不产生新版本;
-- 新版本自动带 git 归属 tag(sha/author/message)+ content_sha + source_path,
-  供 UI 回溯每次文案改动的来源;
-- 单向:Git → registry。不做晋升——@production 由人工在评估确认后移动(ADR 0001);
+- 幂等判据 = **与"最新版"比模板内容 hash**(Issue #19 AC4 / ADR 0004 坑 4):
+  Langfuse 版本号由平台自增、``create_prompt`` 不可指定,旧 MLflow 版本号与
+  Langfuse 自增号不互通——registry 最新版内容 hash == 事实源即跳过,不产生新版本;
+  内容有变/首次 → 注册新版本;
+- 新版本自动带 ``synced-from-git`` label(源标记,逐版本),逐版本溯源看
+  ``commit_message``(本次 git sha + subject);tags 是 **prompt 级**账本
+  (SDK 5.3.0 ``create_prompt`` 文档原话:tags applied to all versions,跨
+  sync 累积、回填既有版本):分组名 + git 归属 sha/author/message +
+  content_sha + source_path 串,供 UI 按分组筛选与盘全部来源指纹;
+- 单向:Git → registry。sync 不晋升:晋升/回滚 = ``run_promote``(CLI ``--promote``)
+  把 label 移到目标版本——Langfuse label 跨版本唯一,移标即换版(回滚就是把
+  production 移回旧版本号),人工评估确认的纪律不变(ADR 0001);
 - 失联/异常**抛错**:sync 是手动发布动作,失败必须显性(与运行时加载器的
   "回退不阻断"纪律相反,勿混淆)。
 
-分层:``template_sha256``/``check_drift``/``plan_sync`` 是纯函数(接缝 ① 单测对象,
-不碰 mlflow);``run_sync``/``run_check`` 才绑真实 registry 与 git,分别由
-scripts/sync_prompts.py 的默认模式与 ``--check`` 调用。
+分层:``template_sha256``/``check_drift``/``plan_sync``/``sync_tags`` 是纯函数
+(接缝 ① 单测对象,不碰平台);``run_sync``/``run_check``/``run_promote`` 经
+``app.prompts.platform`` 触碰真实 registry(client 构造、``cache_ttl_seconds=0``
+旁路姿势、读回形状归一都在那一条边界上),测试以 fake client 替换 ``_get_client``
+接缝,平台调用姿势(含 label=latest/version)即被真实代码路径覆盖。
+
+名字形状闸门(ADR 0004):``_select_targets`` 对每个待同步名字跑
+``platform.validate_prompt_name``(禁 ``|``、HTML 样式、首尾 ``/``、保留名),
+新条目形状不合在触网前即拒。
 
 漂移校验只有一套实现(T6,AC3):``check_drift`` 用 ``template_sha256`` 对比
 事实源 ↔ registry 最新版,``plan_sync`` 是它在 sync 侧的视图(register/skip),
@@ -39,6 +53,12 @@ STATUS_IN_SYNC = "in_sync"  # registry 最新版内容 == 事实源
 STATUS_DRIFTED = "drifted"  # 两边内容不等(事实源改了没 sync,或 UI 手改 registry)
 STATUS_MISSING = "missing"  # registry 尚无此名
 
+# Langfuse label 源标记(Issue #19 AC4):create_prompt 打上新版本即带,
+# 与人工晋升的 production 区分——带此标 = 机器同步产物。
+SOURCE_MARKER_LABEL = "synced-from-git"
+# run_promote 缺省目标 label(= settings.LANGFUSE_PROMPTS_LABEL 的默认值)
+DEFAULT_PROMOTION_LABEL = "production"
+
 
 @dataclass(frozen=True)
 class RegistryLatest:
@@ -53,6 +73,19 @@ class SyncAction:
     name: str
     action: str  # ACTION_REGISTER / ACTION_SKIP
     version: Optional[int] = None  # register: 新版本号;skip: 当前版本
+    reason: str = ""
+
+
+@dataclass
+class PromoteAction:
+    """一次 label 转移的结果(晋升/回滚;dry_run 时为计划)。"""
+
+    name: str
+    version: int
+    label: str
+    changed: bool  # 本次是否移动了 label(已在目标版本 = False)
+    labels_before: List[str] = field(default_factory=list)
+    labels_after: List[str] = field(default_factory=list)
     reason: str = ""
 
 
@@ -143,7 +176,8 @@ def template_sha256(template: Any) -> str:
 
 
 def build_tags(spec: Any, git_info: GitInfo) -> Dict[str, str]:
-    """版本 tag:内容 hash + git 归属 + 事实源文件路径。"""
+    """git 归属 + 内容 hash 的规范映射(Langfuse 没有结构化 tag dict,
+    平台侧形态见 ``sync_tags``;键集在此单测钉死)。"""
     return {
         "content_sha": template_sha256(spec.template),
         "git_sha": git_info.sha,
@@ -153,11 +187,29 @@ def build_tags(spec: Any, git_info: GitInfo) -> Dict[str, str]:
     }
 
 
+def sync_tags(name: str, tags: Mapping[str, str]) -> List[str]:
+    """平台 tags:List[str] 形态(Langfuse 不支持 dict tag)。
+
+    tag 挂 prompt 级而非版本级(SDK 5.3.0:create_prompt 的 tags applied to
+    all versions)——多次 sync 的取值累积入账,不能用来区分版本;按版本溯源
+    走 ``commit_message`` 与 labels。
+
+    首项是分组名(ADR 0004:分组分析靠 tags,prompt_group 首段即分组);其余
+    ``key=value`` 串按 key 排序保证幂等可比。value 截断 120 字符防 commit subject
+    异常长撑爆 tag。
+    """
+    from app.prompts.catalog import prompt_group
+
+    out = [prompt_group(name)]
+    out += [f"{k}={str(v)[:120]}" for k, v in sorted(tags.items())]
+    return out
+
+
 def git_info_for(source_path: str) -> GitInfo:
     """最后一次改动该事实源文件的 commit(sha/author/message)。
 
     文件未提交(新文件)时退回仓库 HEAD,并在 message 中注明——tag 里宁可标
-    注"uncommitted"也不要静默 unknown。任何 git 环境异常只降为 unknown。
+    注"尚未提交"也不要静默 unknown。任何 git 环境异常只降为 unknown。
     """
     try:
         out = subprocess.run(
@@ -180,87 +232,99 @@ def git_info_for(source_path: str) -> GitInfo:
         return GitInfo()
 
 
-_NOT_FOUND_CODES = ("RESOURCE_DOES_NOT_EXIST", "RESOURCE_DOES_NOT_FOUND")
-
-
 def _is_not_found(exc: Exception) -> bool:
-    """mlflow 对"prompt 名不存在"的结构化判定(实测 3.18 用 DOES_NOT_EXIST);
-    不识别的异常宁可上抛(失联要炸)。"""
-    return getattr(exc, "error_code", None) in _NOT_FOUND_CODES
+    """Langfuse 对"prompt 名/版本/label 不存在"的结构化判定(单点在 platform,
+    按 status_code=404 鸭子识别)。不识别的异常宁可上抛(失联要炸)。"""
+    from app.prompts import platform
+
+    return platform.is_prompt_not_found(exc)
 
 
 def _select_targets(names: Optional[Iterable[str]]) -> Dict[str, Any]:
-    """sync/check 共用的名字筛选:None=全量 catalog;未知名字直接拒。"""
+    """sync/check/promote 共用的名字筛选:None=全量 catalog;未知名字直接拒;
+    入选名字逐个过 ADR 0004 形状闸门(触网前拦住畸形名)。"""
+    from app.prompts import platform
     from app.prompts.catalog import PROMPTS
 
     if names is None:
-        return dict(PROMPTS)
-    wanted = list(names)
-    unknown = [n for n in wanted if n not in PROMPTS]
-    if unknown:
-        raise KeyError(f"名字未在 catalog 登记: {unknown}")
-    return {n: PROMPTS[n] for n in wanted}
+        targets = dict(PROMPTS)
+    else:
+        wanted = list(names)
+        unknown = [n for n in wanted if n not in PROMPTS]
+        if unknown:
+            raise KeyError(f"名字未在 catalog 登记: {unknown}")
+        targets = {n: PROMPTS[n] for n in wanted}
+    for name in targets:
+        platform.validate_prompt_name(name)
+    return targets
+
+
+def _get_client() -> Any:
+    """registry client 接缝(fake 注入点;构造/解耦语义见 app.prompts.platform)。"""
+    from app.prompts import platform
+
+    return platform.get_client()
 
 
 def _load_latest(targets: Mapping[str, Any]) -> Dict[str, Optional[RegistryLatest]]:
     """读 registry 最新版(run_sync 与 run_check 共用同一条加载路径)。
 
-    名字未注册记 None;"未注册"之外的异常原样上抛(失联要炸)。
+    Langfuse 语义:``get_prompt`` 不带 version/label 时落 **production** label
+    (不是最新!),因此"最新版"必须显式 ``label="latest"``(SDK 5.3.0 文档实测;
+    链脚本 live 复核)。名字未注册(404)记 None;其余异常原样上抛(失联要炸)。
+    读回载荷过 ``normalize_prompt_payload`` 归一,与 loader 缓存/hashes 同形状。
     """
-    import mlflow.genai
+    from app.prompts import platform
 
+    client = _get_client()
     latest: Dict[str, Optional[RegistryLatest]] = {}
     for name in sorted(targets):
         try:
-            pv = mlflow.genai.load_prompt(name)  # 不带版本 → 最新版
-            latest[name] = None if pv is None else RegistryLatest(version=int(pv.version), template=pv.template)
+            fetched = platform.get_prompt_raw(client, name, label="latest")
         except Exception as exc:
             if not _is_not_found(exc):
                 raise
             latest[name] = None
+            continue
+        latest[name] = RegistryLatest(
+            version=int(fetched.version),
+            template=platform.normalize_prompt_payload(fetched.prompt),
+        )
     return latest
 
 
 def run_check(
     names: Optional[Iterable[str]] = None,
-    tracking_uri: Optional[str] = None,
 ) -> List[DriftFinding]:
     """对真实 registry 的只读漂移体检(CLI ``--check`` 与一致性测试共用入口)。
 
     与 run_sync 同一条加载路径 + 同一个 ``check_drift``,只判定不写。
     registry 不可达抛错:体检失联不能装作一致。
     """
-    import mlflow
-    from app.core.config import settings
-
     targets = _select_targets(names)
-    mlflow.set_tracking_uri(tracking_uri or settings.MLFLOW_TRACKING_URI)
     return check_drift(targets, _load_latest(targets))
 
 
 def run_sync(
     names: Optional[Iterable[str]] = None,
     dry_run: bool = False,
-    tracking_uri: Optional[str] = None,
 ) -> List[SyncAction]:
     """对真实 registry 执行同步,返回动作清单(供 CLI 打印/审计)。
 
+    平台版本自增不可指定:新内容 ``create_prompt`` 即产新版本,labels 带
+    ``synced-from-git`` 源标记(逐版本)、``commit_message`` 带本次 git sha +
+    subject(逐版本溯源),tags 带 git 归属(字符串形态,见 sync_tags:
+    prompt 级账本,跨版本累积)。
     sync 是手动发布动作:registry 不可达直接抛错,让操作者知道发布没发生。
     """
-    import mlflow
-    from app.core.config import settings
+    from app.prompts import platform
 
     targets = _select_targets(names)
-
-    mlflow.set_tracking_uri(tracking_uri or settings.MLFLOW_TRACKING_URI)
-    # register_prompt 会把名字追加进 tag `_mlflow_experiment_ids`(UI 的实验×prompt 关联视图);
-    # 不显式 set_experiment 会落进 Default(0),污染默认实验。关联到业务主实验。
-    mlflow.set_experiment(settings.MLFLOW_EXPERIMENT_NAME)
-
     actions = plan_sync(targets, _load_latest(targets))
     if dry_run:
         return actions
 
+    client = _get_client()
     for action in actions:
         if action.action != ACTION_REGISTER:
             continue
@@ -268,10 +332,92 @@ def run_sync(
         git_info = git_info_for(spec.source_path)
         tags = build_tags(spec, git_info)
         commit_message = f"sync from git {git_info.sha[:8]}: {git_info.message}"[:500]
-        pv = mlflow.genai.register_prompt(
-            name=action.name, template=spec.template,
-            commit_message=commit_message, tags=tags,
+        created = client.create_prompt(
+            name=action.name,
+            prompt=spec.template,
+            labels=[SOURCE_MARKER_LABEL],
+            tags=sync_tags(action.name, tags),
+            type=platform.prompt_wire_type(spec.template),
+            commit_message=commit_message,
         )
-        action.version = int(pv.version)
+        action.version = int(created.version)
         logger.info("已注册 %s v%s (git_sha=%s)", action.name, action.version, git_info.sha[:8])
     return actions
+
+
+def run_promote(
+    names: Optional[Iterable[str]] = None,
+    label: str = DEFAULT_PROMOTION_LABEL,
+    version: Optional[int] = None,
+    dry_run: bool = False,
+) -> List[PromoteAction]:
+    """label 转移 = 晋升/回滚(Issue #19 AC4,ADR 0001 人工确认后的机器执行面)。
+
+    Langfuse label 跨版本唯一:``update_prompt(new_labels=…)`` 把 label 挂到目标
+    版本即从旧版本摘走——自动失效 SDK 本地缓存。new_labels 是**全量替换**,故
+    先读目标版本现有 labels 再并集,绝不顺手删掉 synced-from-git 等标。
+
+    - ``version`` 指定 → 移到该版本(回滚姿势);未注册/版本不存在 → 抛错显性;
+    - 不指定 → 移到最新版(晋升;latest 读取姿势与 _load_latest 同源);
+    - label 已在目标版本 → changed=False(no-op,不发 update);
+    - sync 纪律:失联抛错,体检式静默禁止。
+
+    平台权限注记:2025-04 起 production 属 protected label(Team/Enterprise 与
+    自托管可配),API 写标需 key scope 授权——首次 live 晋升若得 403,是权限
+    不是代码,复核见 Issue #19 AC5 live 门。
+    """
+    from app.prompts import platform
+
+    if not label or label == "latest":
+        raise ValueError("`latest` 是平台寻址伪 label,不可作为晋升目标")
+    targets = _select_targets(names)
+    client = _get_client()
+
+    results: List[PromoteAction] = []
+    for name in sorted(targets):
+        try:
+            if version is not None:
+                target = platform.get_prompt_raw(client, name, version=version)
+            else:
+                target = platform.get_prompt_raw(client, name, label="latest")
+        except Exception as exc:
+            if _is_not_found(exc):
+                ref = f"v{version}" if version is not None else "最新版"
+                raise LookupError(f"{name}: registry 无此名字或{ref}不可达") from exc
+            raise
+        # 读回的 labels 要滤掉伪 label `latest`:live 首轮晋升实测(2026-12-11),
+        # 按 label=latest 读回时服务端把 `latest` 一并回显,而 newLabels 拒收
+        # 保留字(400 "Label 'latest' is always assigned to the latest prompt
+        # version")——并集前必须剔除,否则晋升永远写不进去。
+        current = sorted(l for l in (getattr(target, "labels", None) or []) if l != "latest")
+        moved = label in current
+        after = sorted(set(current) | {label})
+        if not dry_run and not moved:
+            client.update_prompt(name=name, version=int(target.version), new_labels=after)
+        results.append(PromoteAction(
+            name=name, version=int(target.version), label=label,
+            changed=not moved, labels_before=current, labels_after=after,
+            reason=("已带该 label,no-op" if moved
+                    else f"dry-run: {label} → v{target.version}" if dry_run
+                    else f"{label} → v{target.version}"),
+        ))
+    return results
+
+
+def registry_roster(client: Any) -> Dict[str, Any]:
+    """project 内 prompt 名册(列表 API 分页拉全,name → PromptMeta)。
+
+    取代 ``mlflow.genai.search_prompts``(Issue #19 AC4 "列表 API"):活体盘账
+    (t10 门)与链路脚本用它核对"registry 户头 == catalog 名册"及 label 在场性。
+    返回的 meta 携带 name/versions/labels/tags(Langfuse REST PromptMeta)。
+    """
+    roster: Dict[str, Any] = {}
+    page = 1
+    while True:
+        resp = client.api.prompts.list(page=page, limit=100, tag=None)
+        rows = list(resp.data)
+        for meta in rows:
+            roster[meta.name] = meta
+        if len(rows) < 100:  # 不满一页 = 到底(不依赖 meta.total 的聚合口径)
+            return roster
+        page += 1

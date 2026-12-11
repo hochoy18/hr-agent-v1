@@ -40,7 +40,8 @@ import functools
 import json
 import logging
 import re
-from contextlib import contextmanager
+import sys
+from contextlib import contextmanager, ExitStack
 from typing import Any, Dict, Iterator, List, Optional, Union
 
 from app.core.config import settings
@@ -161,6 +162,13 @@ _root_handler_var: "contextvars.ContextVar[Optional[tuple]]" = contextvars.Conte
     "hr_agent_langfuse_root_handler", default=None
 )
 
+# prompt 原生链接的接力位(#19):loader 在 generation 之外解析时先落这里,
+# 下一个 traced_generation 创建 generation 时 consume-once(SDK 后端只给
+# generation 类 observation 建 prompt 链接,即时落属性对普通 span 无效)。
+_PENDING_PROMPT_LINK: "contextvars.ContextVar[Optional[Dict[str, Any]]]" = contextvars.ContextVar(
+    "hr_agent_langfuse_pending_prompt_link", default=None
+)
+
 
 def _register_root_handler(
     handler: Any, session_id: Optional[str], user: Optional[str]
@@ -189,6 +197,11 @@ def _root_recording_span() -> Optional[Any]:
         if entry is None:
             return None
         handler = entry[0]
+        # [SDK 5.3.0 私有耦合] 本函数与 _stamp_root_trace_attrs 读三处非公开契约:
+        # handler._runs、observation._otel_span、otel_span._attributes。全部只在
+        # 公开通道(marker span/propagate)够不着时兜底触私,任一路径失败都
+        # fail-open 回公开面(test_observability_langfuse 覆盖),不会炸业务;
+        # **升级 Langfuse SDK 必须复核这三处形状**。
         runs = getattr(handler, "_runs", None)
         if not runs:
             return None
@@ -220,6 +233,7 @@ def _stamp_root_trace_attrs(
         from langfuse._client.attributes import LangfuseOtelSpanAttributes
 
         if tags:
+            # _attributes = [私有耦合③],升级须复核(见 _root_recording_span 注记)
             raw = getattr(otel_span, "_attributes", {}).get(
                 LangfuseOtelSpanAttributes.TRACE_TAGS
             ) or []
@@ -568,6 +582,91 @@ def record_prompt_source(*, name: str, version: Any, source: str) -> None:
         logger.debug("Langfuse record_prompt_source 失败(忽略): %s", exc)
 
 
+def _consume_pending_prompt_link() -> Optional[Dict[str, Any]]:
+    """取走并清空待接力的 prompt 链接(一次性,消费方=traced_generation)。"""
+    pending = _PENDING_PROMPT_LINK.get()
+    if pending is not None:
+        _PENDING_PROMPT_LINK.set(None)
+    return pending
+
+
+class _PromptLink:
+    """创建轨的 PromptClient 鸭型(SDK 5.3.0 实测,live 门 4 教训 2026-12-11)。
+
+    ``start_as_current_observation(prompt=…)`` 的类型标注是 ``Optional[PromptClient]``,
+    建属性时纯 getattr 读 ``.name/.version/.is_fallback``(attributes.py:139,无
+    isinstance 闸)——**裸 dict 直接 AttributeError**。即时轨
+    (``propagate_attributes``)官方吃 Mapping 所以 dict 无恙,两轨判据不同。
+    """
+
+    __slots__ = ("name", "version", "is_fallback")
+
+    def __init__(self, name: str, version: int) -> None:
+        self.name = name
+        self.version = version
+        self.is_fallback = False
+
+
+def _prompt_for_create(link: Any) -> Any:
+    """内部 dict 载荷 → 创建轨可吃的对象;已是真 PromptClient 则原样透传。
+
+    坏值按 SDK propagation ``_extract_propagated_prompt`` 同款口径丢弃:数字串
+    version 先转 int;name 非空 str 不满足、version 非 int(bool 也不算)→ 返回
+    None 弃链。宁可少一条链接(三件套 metadata 仍在),也不让观测性代码炸掉
+    generation 创建——与"链接是附加信息"纪律一致。
+    """
+    if link is None:
+        return None
+    if hasattr(link, "is_fallback"):  # 真 PromptClient(含 is_fallback=True 场景,SDK 自行跳链)
+        return link
+    if not isinstance(link, dict):
+        logger.debug("prompt 链接载荷类型不支持(弃链): %r", link)
+        return None
+    name = link.get("name")
+    version = link.get("version")
+    if isinstance(version, str) and version.isdigit():
+        version = int(version)
+    if not isinstance(name, str) or not name or not isinstance(version, int) or isinstance(version, bool):
+        logger.debug("prompt 链接字段非法(弃链): %r", link)
+        return None
+    return _PromptLink(name, version)
+
+
+def link_prompt_to_trace(name: str, version: Any) -> None:
+    """原生 prompt↔trace 链接(Issue #19,取代 MLflow linkedPrompts 内部 API hack)。
+
+    SDK 事实(5.3.0,``propagate_attributes`` docstring 原文):后端**只对
+    generation 类 observation 建链接**;"先解析、后开 generation"是业务链的
+    常态形状(load_prompt 在 ``traced_generation`` 之外被调),单靠即时落属性
+    链接永远落空。故双轨:
+
+    - **接力轨(生产主路径)**:把 ``{"name","version"}`` 存入 contextvar,
+      由下一个 ``traced_generation`` 创建 generation 时经 SDK 一等公民
+      ``prompt=`` 参数消费(consume-once,后写覆盖先写——每个 observation 平台
+      只挂一个 prompt 链接,完整账本看 metadata 三件套);dict 是内部形态,
+      递给 SDK 前经 ``_prompt_for_create`` 转对象(创建轨不吃 dict,live 实测);
+    - **即时轨**:``propagate_attributes(prompt=…)`` enter 即把官方属性写到
+      当前活跃 span、exit 立即 detach(不波及后续 span)——解析已处在 generation
+      上下文内(链脚本、嵌套解析)时当场成链。autolog 自动埋点产的 generation
+      不经 ``traced_generation``,接力够不着,这类链的可见性由 metadata 三件套
+      兜住(#18 双轨保留的原因)。
+
+    只应由 registry/cache 命中调用:兜底态没有平台版本号可链(version=None),
+    loader 在该路径也不调本函数——建链与否完全由调用方控制。尽力而为:未启用/
+    无活跃 span/SDK 异常一律静默——链接是附加信息,绝不影响解析结果。
+    """
+    if not _enabled:
+        return
+    _PENDING_PROMPT_LINK.set({"name": name, "version": version})  # 接力轨先落,不依赖 SDK 成功
+    try:
+        from langfuse import propagate_attributes
+
+        with propagate_attributes(prompt={"name": name, "version": version}):
+            pass
+    except Exception as exc:
+        logger.debug("Langfuse link_prompt_to_trace 失败(忽略): %s", exc)
+
+
 # ---------------------------------------------------------------------------
 # 手工 span(裸 httpx / SQLAlchemy / DashScope / openai 直连出口)
 # ---------------------------------------------------------------------------
@@ -693,6 +792,24 @@ class _SpanAdapter:
         self._obs.update(level="ERROR", status_message=message[:500])
 
 
+def _close_stack_quietly(stack: ExitStack) -> None:
+    """打开失败后清栈:已 enter 的层要 detach,清理本身再炸也只能吞。"""
+    try:
+        stack.close()
+    except Exception:
+        pass
+
+
+def _exit_stack_quietly(stack: ExitStack) -> None:
+    """按当前正在传播的异常关栈,逐字复刻 with 语句的 __exit__(exc_type, exc, tb)
+    语义(lazy CM 手工 enter/exit 时最容易丢的就是这组参数)。"""
+    try:
+        exc_type, exc_val, exc_tb = sys.exc_info()
+        stack.__exit__(exc_type, exc_val, exc_tb)
+    except Exception as exc:
+        logger.debug("Langfuse observation 退出清理失败(忽略): %s", exc)
+
+
 @contextmanager
 def traced_span(
     name: str,
@@ -734,46 +851,57 @@ def traced_span(
         yield _NOOP_SPAN
         return
     tag_list = _tags_to_list(tags)
-    with _binding_propagate_cm(binding):
-        # observation 在 binding propagate 上下文内创建:session.id/user.id
-        # 经 span_processor.on_start 公开通道落进行属性。
-        with cm as obs:
-            _stamp_obs_binding(obs, binding)  # 兜底:公开通道被屏蔽时直写
-            if session_id or user or tag_list:
-                try:
-                    from langfuse import propagate_attributes
+    # 打开降级域(live 门 4 教训 2026-12-11):SDK 是惰性生成器 CM,调用
+    # start_as_current_observation 本身永不抛——全部工作在 __enter__ 执行,旧的
+    # "创建期 try/except"对 SDK 内部失效,一个载荷错就炸穿业务整链。
+    # observation 必须在 binding propagate 上下文内创建:session.id/user.id
+    # 经 span_processor.on_start 公开通道落进行属性。
+    stack = ExitStack()
+    try:
+        stack.enter_context(_binding_propagate_cm(binding))
+        obs = stack.enter_context(cm)
+        _stamp_obs_binding(obs, binding)  # 兜底:公开通道被屏蔽时直写
+    except Exception as exc:
+        logger.debug("Langfuse traced_span 打开 observation 失败(降级忽略): %s", exc)
+        _close_stack_quietly(stack)
+        yield _NOOP_SPAN
+        return
+    if session_id or user or tag_list:
+        try:
+            from langfuse import propagate_attributes
 
-                    pc = propagate_attributes(
-                        session_id=str(session_id) if session_id else None,
-                        user_id=str(user) if user else None,
-                        tags=tag_list or None,
-                    )
-                except Exception:
-                    pc = None
-            else:
-                pc = None
+            pc = propagate_attributes(
+                session_id=str(session_id) if session_id else None,
+                user_id=str(user) if user else None,
+                tags=tag_list or None,
+            )
+        except Exception:
+            pc = None
+    else:
+        pc = None
 
-            span = _SpanAdapter(obs)
-            if pc is not None:
-                try:
-                    pc.__enter__()
-                except Exception:
-                    pc = None
+    span = _SpanAdapter(obs)
+    if pc is not None:
+        try:
+            pc.__enter__()
+        except Exception:
+            pc = None
+    try:
+        yield span
+    except BaseException as exc:
+        if not _is_disconnect(exc):
             try:
-                yield span
-            except BaseException as exc:
-                if not _is_disconnect(exc):
-                    try:
-                        span.set_error(f"{type(exc).__name__}: {exc}")
-                    except Exception:
-                        pass
-                raise
-            finally:
-                if pc is not None:
-                    try:
-                        pc.__exit__(None, None, None)
-                    except Exception:
-                        pass
+                span.set_error(f"{type(exc).__name__}: {exc}")
+            except Exception:
+                pass
+        raise
+    finally:
+        if pc is not None:
+            try:
+                pc.__exit__(None, None, None)
+            except Exception:
+                pass
+        _exit_stack_quietly(stack)
 
 
 def set_span_outputs(span: Any, outputs: Any) -> None:
@@ -800,6 +928,7 @@ def traced_generation(
     *,
     model: Optional[str] = None,
     inputs: Optional[Any] = None,
+    prompt: Optional[Dict[str, Any]] = None,
 ) -> Iterator[Any]:
     """LLM 出口手工 generation(裸 openai SDK,Langfuse 无 autolog 可用)。
 
@@ -810,13 +939,21 @@ def traced_generation(
             span.set_outputs(resp.choices[0].message.content)
             span.set_usage(_usage_from_openai(resp.usage))
 
-    未启用时 yield _NoopSpan;异常记 ERROR 并传播。
+    prompt 链接(#19):显式 ``prompt={"name","version"}`` 最优先;未传时消费
+    ``link_prompt_to_trace`` 留下的接力位——生产链"load_prompt 在本 generation
+    之前被调"的形状由此原生成链(consume-once,不会波及不相干的后续 generation)。
+
+    未启用时 yield _NoopSpan;业务异常记 ERROR 并传播;观测自身开/关失败一律
+    降级 _NoopSpan/静默清理——观测性不得炸业务(live 门 4 教训,见打开降级域)。
     """
     client = _client if _enabled else None
     if client is None:
+        _consume_pending_prompt_link()  # 未启用也要清接力位,防跨请求残留
         yield _NOOP_SPAN
         return
     binding = _ambient_trace_binding()
+    relay = _consume_pending_prompt_link()  # 无条件消费:显式 prompt 在场也要清接力位
+    link = prompt if prompt is not None else relay
     try:
         cm = client.start_as_current_observation(
             name=name,
@@ -824,25 +961,37 @@ def traced_generation(
             model=model,
             input=_clip(inputs) if inputs is not None else None,
             trace_context=_binding_trace_context(binding),
+            prompt=_prompt_for_create(link),  # SDK 5.3.0 一等公民:generation 创建处直挂原生 prompt 链接
+            # (创建轨不吃裸 dict——live 门 4 实测,转换与非法值丢弃见 _prompt_for_create)
         )
     except Exception as exc:
         logger.debug("Langfuse traced_generation 创建失败(降级忽略): %s", exc)
         yield _NOOP_SPAN
         return
-    with _binding_propagate_cm(binding):
-        # generation 在 binding propagate 上下文内创建,session/user 走公开通道
-        with cm as obs:
-            _stamp_obs_binding(obs, binding)  # 兜底:公开通道被屏蔽时直写
-            span = _SpanAdapter(obs)
+    # 打开降级域:同 traced_span,惰性 CM 的故障在 enter 不在创建;
+    # generation 在 binding propagate 上下文内创建,session/user 走公开通道。
+    stack = ExitStack()
+    try:
+        stack.enter_context(_binding_propagate_cm(binding))
+        obs = stack.enter_context(cm)
+        _stamp_obs_binding(obs, binding)  # 兜底:公开通道被屏蔽时直写
+        span = _SpanAdapter(obs)
+    except Exception as exc:
+        logger.debug("Langfuse traced_generation 打开 generation 失败(降级忽略): %s", exc)
+        _close_stack_quietly(stack)
+        yield _NOOP_SPAN
+        return
+    try:
+        yield span
+    except BaseException as exc:
+        if not _is_disconnect(exc):
             try:
-                yield span
-            except BaseException as exc:
-                if not _is_disconnect(exc):
-                    try:
-                        span.set_error(f"{type(exc).__name__}: {exc}")
-                    except Exception:
-                        pass
-                raise
+                span.set_error(f"{type(exc).__name__}: {exc}")
+            except Exception:
+                pass
+        raise
+    finally:
+        _exit_stack_quietly(stack)
 
 
 def _usage_from_openai(usage: Any) -> Dict[str, int]:
