@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>面试卡片 · HR Agent 的 Langfuse 可观测层:十模块考点大纲</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #fff; --text: #1e2433; --muted: #5a6478;
+    --border: #e5e8f0; --accent: #5b5bd6; --ok: #1a7f37; --warn: #d1242f;
+    --code-bg: #0f1420; --code-text: #dbe4ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.7;
+  }
+  /* ---------- 布局:左侧目录 + 右侧正文 ---------- */
+  .layout { display: flex; align-items: flex-start; max-width: 1560px; margin: 0 auto; min-height: 100vh; }
+  #toc {
+    position: sticky; top: 0; flex: none; width: var(--tocw, 240px);
+    max-height: 100vh; overflow: auto;
+    padding: 26px 12px 26px 22px;
+    background: #fbfcfe; border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+  }
+  #toc .toc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  #toc .toc-title { font-size: 12.5px; font-weight: 700; letter-spacing: 3px; color: var(--muted); white-space: nowrap; }
+  #toc-toggle {
+    border: 1px solid var(--border); background: #fff; border-radius: 6px;
+    width: 26px; height: 26px; cursor: pointer; font-size: 14px; line-height: 1; color: var(--muted);
+    flex: none;
+  }
+  #toc-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  #toc nav a {
+    display: block; padding: 5px 9px; margin: 1px 0; border-radius: 7px;
+    font-size: 13px; color: var(--text); text-decoration: none; line-height: 1.45;
+  }
+  #toc nav a.sub { padding-left: 24px; font-size: 12.5px; color: var(--muted); }
+  #toc nav a:hover { background: #eceef8; }
+  #toc nav a.active { background: #e4e4f8; color: var(--accent); font-weight: 600; }
+  #toc.collapsed { width: 46px; padding: 26px 8px; align-items: center; }
+  #toc.collapsed nav, #toc.collapsed .toc-title { display: none; }
+  #toc.collapsed + .resizer { display: none; }
+  .resizer { width: 6px; flex: none; align-self: stretch; cursor: col-resize; }
+  .resizer:hover, body.resizing .resizer { background: rgba(91, 91, 214, .35); }
+  body.resizing { user-select: none; cursor: col-resize; }
+  main { flex: 1; min-width: 0; padding: 32px 56px 80px; }
+  /* ---------- 正文基础 ---------- */
+  h1 { font-size: 26px; margin-bottom: 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+  p, li { font-size: 14.5px; }
+  ul { padding-left: 22px; margin: 8px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px;
+          background: var(--card); border-radius: 10px; overflow: hidden; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #eef0fa; font-weight: 600; }
+  code { background: #eceef6; border-radius: 4px; padding: 1px 6px;
+         font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--code-bg); color: var(--code-text); border-radius: 10px;
+        padding: 14px 16px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; margin: 10px 0; }
+  pre code { background: none; color: inherit; padding: 0; }
+  .cmt { color: #7f8db8; }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 600; }
+  .pill.ok { background: #dafbe1; color: var(--ok); }
+  .pill.no { background: #ffebe9; color: var(--warn); }
+  .pill.mid { background: #fff8c5; color: #9a6700; }
+  .pill.acc { background: #e4e4f8; color: var(--accent); }
+  .qa { border-left: 3px solid var(--accent); background: #f2f2fb; border-radius: 0 10px 10px 0;
+        padding: 10px 16px; margin: 10px 0; font-size: 14px; }
+  .qa b { color: var(--accent); }
+  /* ---------- 模块卡片 ---------- */
+  section.m { scroll-margin-top: 20px; margin: 26px 0; }
+  .mcard { background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+           padding: 20px 24px 18px; box-shadow: 0 1px 3px rgba(30,36,51,.04); }
+  .mhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .mnum { font-size: 12px; font-weight: 800; color: #fff; background: var(--accent);
+          border-radius: 8px; padding: 2px 10px; letter-spacing: 1px; }
+  .mtitle { font-size: 18.5px; font-weight: 700; }
+  .mtag { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
+  .mtag.core { background: #ffebe9; color: var(--warn); }      /* 深挖主线 */
+  .mtag.arch { background: #e4e4f8; color: var(--accent); }    /* 架构主线 */
+  .mtag.sec  { background: #dafbe1; color: var(--ok); }        /* 安全合规 */
+  .mtag.qa   { background: #fff8c5; color: #9a6700; }          /* 质量工程 */
+  .mtag.sup  { background: #eef0f6; color: var(--muted); }     /* 细节储备 */
+  .mhook { border-left: 4px solid var(--accent); background: #f7f7fd; border-radius: 0 10px 10px 0;
+           padding: 10px 14px; margin: 10px 0 12px; font-size: 14.5px; }
+  .mhook b { color: var(--accent); }
+  .klist { padding-left: 20px; margin: 6px 0; }
+  .klist li { margin: 5px 0; }
+  .klist li::marker { color: var(--accent); font-weight: 700; }
+  .arow { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 2px; }
+  .anchor { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px;
+            background: #eef0f6; color: #45506b; border: 1px solid var(--border);
+            border-radius: 6px; padding: 1px 8px; }
+  .fq { margin-top: 12px; }
+  .fq .tag { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: 1px; }
+  /* ---------- 打印与窄屏 ---------- */
+  @media (max-width: 900px) {
+    .layout { display: block; }
+    #toc { position: static; width: auto !important; max-height: none; border-right: none; border-bottom: 1px solid var(--border); }
+    #toc.collapsed { width: auto; }
+    #toc.collapsed nav { display: block; }
+    #toc-toggle, .resizer { display: none; }
+    main { padding: 24px 20px 60px; }
+  }
+  @media print { #toc, .resizer { display: none; } main { padding: 0; } .mcard { box-shadow: none; } }
+</style>
+</head>
+<body>
+
+<div class="layout" id="layout">
+
+  <!-- ==================== 左侧目录 ==================== -->
+  <aside id="toc">
+    <div class="toc-head">
+      <span class="toc-title">目录</span>
+      <button id="toc-toggle" title="收起 / 展开目录">«</button>
+    </div>
+    <nav>
+      <a href="#m0">0 · 用法:场景 → 模块导航</a>
+      <a href="#m1">1 · 技术选型与架构决策</a>
+      <a href="#m2">2 · 门面设计:观测 API 接缝</a>
+      <a href="#m3">3 · 无 autolog:接线 + 静态门禁</a>
+      <a href="#m4">4 · 异步上下文传播(最深水)</a>
+      <a href="#m5">5 · 脱敏:安全合规专项</a>
+      <a href="#m6">6 · 观测语义:类型/用量/成本</a>
+      <a href="#m7">7 · SSE 流式旁路聚合</a>
+      <a href="#m8">8 · 测试工程:fake + live 读回</a>
+      <a href="#m9">9 · 配置与部署细节</a>
+      <a href="#m10">10 · 软素质 + 电梯陈述</a>
+    </nav>
+  </aside>
+  <div class="resizer" id="toc-resizer" title="拖拽调整目录宽度"></div>
+
+  <!-- ==================== 正文 ==================== -->
+  <main>
+
+<h1>HR Agent 的 Langfuse 可观测层:十模块面试考点大纲</h1>
+<div class="sub">
+  代码位置:<code>backend/app/core/observability.py</code> 及 11 个业务接线点 ·
+  依赖:langfuse SDK 5.3.0 + Cloud v4 · 单测 <code>tests/test_observability_langfuse.py</code> ·
+  配套深钻:<a href="langfuse-data-masking.html">脱敏专稿</a>
+</div>
+
+<div class="mcard" style="border-left:4px solid var(--accent)">
+  <p><b>本页定位</b>:面试前速览的卡片地图——每个模块给「一句话讲法 + 核心考点 + 代码锚点 + 追问预案」。
+  叙事口径为<b>纯 Langfuse 版</b>(从 0 建可观测层,不讲换轨史)。★ = 差异化程度,优先深挖 ★3 的卡片。</p>
+</div>
+
+<!-- ================ 0 导航 ================ -->
+<section class="m" id="m0">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">0</span><span class="mtitle">用法:面试场景 → 主推模块</span>
+    </div>
+    <table>
+      <tr><th>面试场景</th><th>主推卡片</th><th>为什么</th></tr>
+      <tr><td>系统设计 / 架构面</td><td>1 → 2 → 3</td><td>选型论证、facade 接缝、门禁断言,展示工程品味</td></tr>
+      <tr><td>后端深挖 / 八股延伸</td><td>4</td><td>contextvars、OTel 上下文传播、异步拷贝语义——最容易和候选人拉开差距</td></tr>
+      <tr><td>安全 / 合规方向</td><td>5 + 9(retention)</td><td>PII 三层级选型 + fail-open 故障语义,有专稿支撑</td></tr>
+      <tr><td>LLM 应用工程方向</td><td>3 + 6 + 7</td><td>Agent 图埋点、token 成本、SSE 旁路聚合,是 AI Infra 岗的真痛点</td></tr>
+      <tr><td>质量意识 / 测试面</td><td>8 + 10</td><td>离线 fake vs live 读回的双层体系,"未验证不冒充绿灯"</td></tr>
+    </table>
+    <p class="sub" style="margin-top:8px">优先级:4(★3 深水区)、3(★3 辨识度)＞ 8(★2)、5(★2,已有专稿)、1(★2)＞ 2、6、7(★1~2 细节)＞ 9、10(储备)。</p>
+  </div>
+</section>
+
+<!-- ================ 1 选型 ================ -->
+<section class="m" id="m1">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">1</span><span class="mtitle">技术选型与架构决策</span>
+      <span class="mtag arch">架构主线 ★★</span>
+    </div>
+    <div class="mhook">开场讲法:"给多链路 LLM Agent 应用(聊天 / RAG / JD 生成 / Dify 工作流)选可观测层,
+    我的需求清单是 <b>trace 树、会话聚合、用户归因、token→成本、prompt 版本关联、PII 合规、评估闭环</b>——
+    Langfuse 对这些是平台原生能力,所以选它,并把所有接缝收进一个门面。"</div>
+    <ul class="klist">
+      <li><b>需求 → 能力对照</b>:session 视图、prompt↔trace 链接、tags/metadata 过滤、usage 自动成本核算——逐项对得上,选型不靠感觉</li>
+      <li><b>Cloud vs 自托管</b>:自托管 compose 要 7 个服务(web / worker / AI Gateway / ClickHouse / MinIO / Redis / Postgres)、最低 4C/16G/100G;中小项目选 Cloud + 两条补偿:<b>脱敏前置 + retention 90 天</b>;日后回退自托管是纯部署变更、不触代码——"决策留了后悔药"</li>
+      <li><b>两条设计原则</b>:①观测是尽力而为的旁路,任何情况不阻断业务;②供应商实现细节只允许存在于一处(门面)——换实现/回滚的半径被压到一个文件</li>
+      <li><b>部署形态</b>:单 project + <code>environment</code> 字段做环境隔离(development/staging/…),而不是多 project 爆炸</li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:为什么不用平台更多的高级功能(如 online evals)?<br>
+      A:边界意识——评估门禁的真源是本地报告 JSON,平台侧只做镜像/展示;"未验证绝不冒充绿灯",门禁判定不能依赖外部可用性。</div>
+      <div class="qa">Q:Cloud 上数据合规怎么过?<br>
+      A:三件套:客户端脱敏钩子(卡片 5)+ project retention 90 天 + "真实简历数据接入以脱敏上线为前置门禁"的交付顺序。</div>
+    </div>
+    <div class="arow"><span class="anchor">docs/adr/0004</span><span class="anchor">backend/app/core/config.py:194</span></div>
+  </div>
+</section>
+
+<!-- ================ 2 门面 ================ -->
+<section class="m" id="m2">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">2</span><span class="mtitle">门面(Facade)设计:观测 API 的统一接缝</span>
+      <span class="mtag arch">架构主线 ★★</span>
+    </div>
+    <div class="mhook">讲法:"业务代码只认识 11 个门面函数,不认识 Langfuse——SDK 的 OTel、私有属性、
+    缓存语义全被关在 <code>observability.py</code> 这一个文件里。"</div>
+    <ul class="klist">
+      <li><b>API 全集</b>:<code>is_enabled / init_observability / get_client / set_trace_context / traced_span / traced_generation / tracing_config / set_span_outputs / set_span_attributes / record_prompt_source / trace_embedding / trace_dify_sync / trace_dify_stream</code></li>
+      <li><b>适配器语义坑</b>:Langfuse observation 的 <code>update(metadata=…)</code> 是<b>整字典替换</b>,不是逐个合并——<code>_SpanAdapter</code> 本地累积 <code>self._metadata</code> 再整体重发,对外保持"set_attribute 幂等追加"的稳定语义(<code>observability.py:651</code>)</li>
+      <li><b>三级降级边界</b>:开关关闭 / 构造抛异常 / <code>auth_check</code> 失败 → 一律 no-op;<code>_NoopSpan</code> 占位对象方法签名对齐,业务路径零开销、零异常(<code>observability.py:65-109, 603</code>)</li>
+      <li><b>形态归一</b>:业务侧 tags 是 dict(<code>{"route.intent":"chat"}</code>)或可迭代 → 统一压成扁平 <code>["route.intent=chat"]</code>,None 值键跳过(<code>observability.py:138</code>)</li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:门面模式在这里的具体收益?<br>
+      A:①供应商细节单点收敛,升级 SDK 只改一个文件;②no-op 降级逻辑写一次,处处生效;③测试只需 mock 一个门面,1079 行单测全离线;④回退=revert 单 PR。</div>
+      <div class="qa">Q:update(metadata=) 的"整字典替换"你是怎么发现的?<br>
+      A:读 SDK 语义 + 用 fake observation 记录 update 调用序列,单测断言"多次 set 后最后一次 update 携带全量合并结果"——把它钉成契约(<code>test_span_adapter_semantics</code>)。</div>
+    </div>
+    <div class="arow"><span class="anchor">observability.py:65</span><span class="anchor">observability.py:603</span><span class="anchor">observability.py:651</span><span class="anchor">tests/…:753</span></div>
+  </div>
+</section>
+
+<!-- ================ 3 autolog 门禁 ================ -->
+<section class="m" id="m3">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">3</span><span class="mtitle">无 autolog:显式接线 + 静态扫描门禁</span>
+      <span class="mtag core">深挖主线 ★★★</span>
+    </div>
+    <div class="mhook">讲法:"Langfuse 对 LangChain/LangGraph <b>没有进程级 autolog</b>,埋点是显式
+    <code>config={"callbacks":[handler]}</code>——<b>漏传一个 invoke 点就断链,而且不报任何错</b>。
+    我用两层机制把它变成'不可能悄悄漏':统一出口 + CI 静态扫描。"</div>
+    <ul class="klist">
+      <li><b>统一出口</b>:<code>tracing_config(session_id, user, tags, trace_name)</code> 产出 callbacks+metadata 字典,业务点只做 <code>{**config, **tracing_config(…)}</code>;CallbackHandler 识别的 metadata 键(<code>langfuse_session_id / langfuse_user_id / langfuse_tags / langfuse_trace_name</code>)只在这一处拼装(<code>observability.py:470</code>)</li>
+      <li><b>门禁级静态断言</b>:测试用正则扫 <code>app/</code> 下全部 <code>.invoke/.ainvoke/.stream/.astream</code>、<code>chat.completions.create</code>、<code>embeddings.create</code> 调用点,对着<b>文件→调用点数</b>注册表逐文件核数;新增调用点没接埋点、或数量漂移 → 测试红;还要求注册文件源码必须含 <code>tracing_config(/traced_generation(/trace_dify_</code> 关键字(<code>tests/test_observability_langfuse.py:1021-1079</code>)</li>
+      <li><b>handler 实例复用</b>:同会话嵌套调用复用入口登记的同一个 handler → 单 trace;被独立 <code>ainvoke</code> 的子链在 SDK 眼里 <code>parent_run_id=None</code> 必开新 trace——同一请求的多条 trace 靠相同 session/user/tags 在 session 视图聚合(<code>observability.py:490</code> 注释)</li>
+      <li><b>LangGraph 特有坑</b>:子图不带 checkpointer,业务代码会剔除 <code>thread_id/checkpoint_ns</code> 重建 config——<b>连父图传播下来的 callbacks/metadata 也一起丢了</b>;<code>_inner_config</code> 里必须重挂 handler(<code>chat_agent.py:60</code>)</li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:正则扫源码会不会太脆?<br>
+      A:故意选"笨但显式"的方案:调用点数量漂移必须显式改注册表,等于强迫作者在 code review 里看见"这里加了个 LLM 出口,埋点接了吗"。AST 解析可以做,但脆的不是正则,是没人守的门禁。</div>
+      <div class="qa">Q:比 LangSmith/OpenTelemetry 自动埋点差在哪,为什么接受?<br>
+      A:换来的是数据主权在平台侧原生可用(session 聚合/成本/评估闭环),且"显式接线"配合静态门禁后漏接率反而可控——自动埋点的问题是"接错了也不知道"。</div>
+    </div>
+    <div class="arow"><span class="anchor">observability.py:470</span><span class="anchor">tests/…:1041</span><span class="anchor">bridge.py:83,106,165</span><span class="anchor">rag_service.py:148</span></div>
+  </div>
+</section>
+
+<!-- ================ 4 上下文传播 ================ -->
+<section class="m" id="m4">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">4</span><span class="mtitle">异步上下文传播:trace 属性绑定的三通道设计</span>
+      <span class="mtag core">深挖主线 ★★★</span>
+    </div>
+    <div class="mhook">讲法:"最硬的坑——<b>LangGraph 异步节点里,回调跑在被拷贝的 context 里</b>,
+    标准的 <code>propagate_attributes</code> attach 触达不了回调后续创建的 observation;
+    我又要求'路由决策中途产生的 tags/session 也能绑上 trace'。解法是自建一套
+    <b>根 handler 登记 + 标记 span 主通道 + 私有直写兜底</b>的三层结构。"</div>
+    <ul class="klist">
+      <li><b>根 handler 登记</b>:<code>_root_handler_var</code> contextvar 存本请求的根 CallbackHandler + session + user;contextvar 的 task 拷贝语义天然按请求隔离;嵌套复用、按 session 判重防覆盖(<code>observability.py:160-178</code>)——用 handler 的公开属性 <code>last_trace_id</code> 拿到本请求 trace id</li>
+      <li><b>通道 1(主,公开 API)· 标记 span</b>:在 <code>propagate_attributes(session/user/tags/metadata)</code> 上下文里开一个 <code>trace.context</code> 短 span 挂进本请求 trace;原理:<b>v4 的 trace 级 tags/metadata 按 observations 聚合</b>,on_start 会把 propagated context 合并进新 span → 等价于给 trace 补属性,全程零私有接口(<code>observability.py:368</code>)</li>
+      <li><b>通道 2(备)· 根 span 直写</b>:标记 span 失败时,趁链根 observation 仍 recording,直写 <code>langfuse.trace.tags / session.id / user.id</code> OTel 属性(<code>observability.py:204</code>);单测钉住"主通道成功时不得发生私有直写"</li>
+      <li><b>通道 3(补)</b>:<code>propagate_attributes</code> enter 后不 detach,让同 context 的后续子 span 继续继承</li>
+      <li><b>SDK 源码级坑(带行号讲,杀伤力大)</b>:
+        <ul>
+          <li><code>trace_context</code> 不显式传 <code>parent_span_id</code>,SDK 会<b>合成随机 span_id 当父</b>(<code>client.py:1855</code>),导出的 <code>parentObservationId</code> 永远悬空 → 必须取链根 observation id 显式传</li>
+          <li>tags 双通路:OTel context 路存 list、baggage 路存 JSON 字符串(<code>propagation.py:547</code>),对字符串做 <code>list()</code> 会拆成单字符污染标签 → 先 <code>json.loads</code> 再合并</li>
+          <li><b>v4 按 observation 行上的 session.id 聚合 session 视图</b>:手工 observation 只挂 trace_id 不进 session 页;所以创建必须发生在 binding 的 propagate 上下文<b>内部</b>(enter → create → exit 的时序还有单测断言);tags-only 的中途补绑也要回填登记的 session/user,否则门禁按 session 维度读不回这行</li>
+        </ul>
+      </li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:为什么不直接用私有直写,省事?<br>
+      A:私有属性(_runs / _otel_span / LangfuseOtelSpanAttributes)跟 SDK 版本死,3→5 已经证明过破坏式重写会发生;公开通道做主、私有直写降为兜底,失效面被哨兵测试圈住。</div>
+      <div class="qa">Q:contextvar 在 async 下的语义讲一下?<br>
+      A:每个 asyncio Task 创建时拷贝当前 context;ContextVar.set 只影响本 task 及其后代——天然适合"请求级"绑定,不需要全局字典加锁;我们另外用 session 判重解决"同 task 串跑多请求"的覆盖问题。</div>
+      <div class="qa">Q:这套怎么测的?<br>
+      A:fake handler(带 _runs/_otel_span/last_trace_id)+ monkeypatch propagate_attributes,断言:标记 span 参数(trace_context 显式含链根 id)、主/兜底互斥、JSON 字符串 tags 合并、惰性 CM 时序 enter→create→exit(<code>client.py:1463</code>,span 在 __enter__ 才建,外层 propagate 罩得住)。</div>
+    </div>
+    <div class="arow"><span class="anchor">observability.py:160</span><span class="anchor">observability.py:204</span><span class="anchor">observability.py:368</span><span class="anchor">observability.py:420</span><span class="anchor">tests/…:327-653</span></div>
+  </div>
+</section>
+
+<!-- ================ 5 脱敏 ================ -->
+<section class="m" id="m5">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">5</span><span class="mtitle">脱敏:PII 三层级选型与 fail-open</span>
+      <span class="mtag sec">安全合规 ★★(有专稿)</span>
+    </div>
+    <div class="mhook">讲法:"HR 产品的 trace 里全是简历、JD、候选人联系方式——明文必须在<b>离开业务进程之前</b>被清洗。
+    挂在 SDK exporter 的 <code>mask_otel_spans</code> 钩子上;核心考点不是正则,是 fail-open 语义。"
+    完整版见 <a href="langfuse-data-masking.html">《Langfuse 数据脱敏》专稿</a>,面试时一张嘴即可。</div>
+    <ul class="klist">
+      <li><b>三层级</b>:客户端 SDK(明文不出本机,采用)/ OTel Collector 集中(多语言统一治理)/ 服务端写入(明文已出信任边界,安全语义最弱);判据 = 合规 × 基建现状 × 故障半径</li>
+      <li><b>fail-open(最大考点)</b>:钩子抛异常或返回非法结构 = SDK <b>静默丢弃整批导出</b>,"丢 trace 的表现和没接上一样";所以钩子吞掉一切异常返回 <code>None</code>(放行)——观测宁可有故障窗口的明文,不能瘫痪(<code>observability.py:921</code>)</li>
+      <li><b>规则顺序敏感</b>:身份证规则必须排在手机号前——18 位号内嵌出生年段会被手机规则误伤切碎,有专门回归单测钉住</li>
+      <li><b>JSON 往返</b>:v5 里 input/output/metadata 属性值是 JSON 编码字符串,loads → 递归打码 → 有变化才 dumps;<b>数字标量不动</b>(token 用量防误伤)</li>
+      <li><b>概念辨析(常考)</b>:截断 ≠ 脱敏——<code>_MAX_TEXT=2000</code> 只管体积,截了的文本照样含 PII;术语表有独立词条</li>
+      <li><b>三层证据</b>:哨兵单测(垃圾输入永不抛、真实样本打码形状)/ p0 冒烟从平台读回占位符 / live 审计脚本全字段 PII 正则命中 = 0</li>
+    </ul>
+    <div class="arow"><span class="anchor">observability.py:871-945</span><span class="anchor">tests/…:85-151</span><span class="anchor">docs/interview/langfuse-data-masking.html</span></div>
+  </div>
+</section>
+
+<!-- ================ 6 类型/用量/成本 ================ -->
+<section class="m" id="m6">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">6</span><span class="mtitle">观测语义:span 类型映射、token 用量与成本</span>
+      <span class="mtag sup">细节储备 ★★</span>
+    </div>
+    <div class="mhook">讲法:"LLM 应用可观测的三件套——<b>类型要过滤得动、token 要拿得全、成本要平台算得出</b>。"</div>
+    <ul class="klist">
+      <li><b>类型映射与"没有的类型"</b>:业务语义 → <code>as_type</code>:retriever / embedding / generation / span;<b>SDK 没有独立 reranker 类型</b>(锚点:核实过 as_type 取值集合)→ 归 retriever + <code>metadata observation.kind=reranker</code>,UI 按 metadata 过滤;<b>过滤键固定英文</b>,不随中文文案漂移(<code>observability.py:581</code>)</li>
+      <li><b>token 三条路</b>:
+        <ul>
+          <li>openai 直连非流:<code>usage_from_openai</code> → <code>usage_details={input,output,total}</code> → 平台自动计成本(顺带白拿成本核算)</li>
+          <li><b>DashScope 兼容模式流式:usage 只在末尾 choices 为空的终止块里</b>——边透传边捕获,<code>getattr(chunk, "usage", None)</code>(<code>llm_service.py:154-183</code>)</li>
+          <li>Dify:<code>metadata.usage</code> / <code>workflow_finished.total_tokens</code> → 标准 usage_details</li>
+        </ul>
+      </li>
+      <li><b>载荷纪律</b>:递归 <code>_clip</code> 截断 2000 并留 <code>[truncated N chars]</code> 标记;embedding 向量本体不进 trace,只记维度 + 前 8 维预览;异常记 <code>level=ERROR + status_message</code> 后<b>继续向上抛,埋点永不吞业务异常</b></li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:为什么不用 langfuse.openai 的 drop-in 包装?<br>
+      A:项目走 DashScope 兼容端点且要保住既有 client 生命周期;<code>traced_generation</code> 手工包只多 6 行,换来完全可控(usage 终止块、seed、结构化输出等特殊参数都在自己手里)。</div>
+    </div>
+    <div class="arow"><span class="anchor">observability.py:576-593</span><span class="anchor">observability.py:638</span><span class="anchor">llm_service.py:109</span><span class="anchor">compatible_embeddings.py:38</span></div>
+  </div>
+</section>
+
+<!-- ================ 7 SSE 装饰器 ================ -->
+<section class="m" id="m7">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">7</span><span class="mtitle">SSE 流式旁路聚合:装饰器埋点不碰透传</span>
+      <span class="mtag sup">细节储备 ★★</span>
+    </div>
+    <div class="mhook">讲法:"Dify 工作流的观测是装饰器:<b>chunk 原样透传,旁路只做解析聚合</b>——
+    埋点函数没有改写业务的权利。"</div>
+    <ul class="klist">
+      <li><b>旁路解析四类事件</b>:<code>message</code> 累计 answer 增量 / <code>message_end</code> 取 usage·conversation_id·message_id / <code>workflow_finished</code> 取终态与 total_tokens(非 succeeded 记 error)/ <code>error</code> 记错误信息;收尾一次性写 outputs(含 sse_events 计数)(<code>observability.py:1055</code>)</li>
+      <li><b>断连语义(异步流式经典坑)</b>:客户端断连是 <code>GeneratorExit</code>、任务取消是 <code>CancelledError</code>——<b>不是业务错误,不记 ERROR</b>;<code>_is_disconnect</code> 用类型名匹配(跨 asyncio 版本安全),其余异常才落 <code>level=ERROR</code> 并传播(<code>observability.py:628, 764</code>)</li>
+      <li><b>图形外入口的 session 锚点</b>:调 Dify 时可能还没有 conversation_id → 从响应回填;<b>新会话不传 conversation_id(传了反而 404)</b>,读回锚点全靠装饰器回填的会话 ID 把散调用聚进 session 视图(<code>observability.py:1048</code>,p1 冒烟注释)</li>
+      <li><b>blocking 同款</b>:从响应体提取 answer/metadata.usage/message_id,统一写 usage_details(<code>trace_dify_sync</code>)</li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:async generator 里包 contextmanager 有什么讲究?<br>
+      A:span 的生命周期 = 整个 async for 的迭代周期;消费者提前 break 时 GeneratorExit 沿生成器抛出,with 语句保证 span 正常 end;这条路径专门有单测(dify_stream 聚合 + 断连过滤)。</div>
+    </div>
+    <div class="arow"><span class="anchor">observability.py:996-1137</span><span class="anchor">tests/…:884-948</span></div>
+  </div>
+</section>
+
+<!-- ================ 8 测试工程 ================ -->
+<section class="m" id="m8">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">8</span><span class="mtitle">测试工程:离线 fake + live 平台读回的双层体系</span>
+      <span class="mtag qa">质量工程 ★★</span>
+    </div>
+    <div class="mhook">讲法:"可观测性的测试有个天然陷阱:查本地内存对象只能证明'SDK 没报错',证明不了
+    '数据到了平台'。我的铁律是 <b>live 冒烟一律走平台 REST 读回</b>。"</div>
+    <ul class="klist">
+      <li><b>离线单测(毫秒级,不触网)</b>:FakeClient/FakeObservation + monkeypatch 钉 SDK 位点;断言形状与语义——metadata 合并整发、类型映射表、enter→create→exit 时序、主/兜底通道互斥、非法载荷不抛、换 session 覆盖登记、显式传参构造(<code>tests/test_observability_langfuse.py</code> 共 40+ 例)</li>
+      <li><b>live 冒烟 p0/p1</b>:真实打 DashScope/Dify/RAG 链,断言 GENERATION+usage、EMBEDDING 维度、session 聚合、trace_name、route 标签、脱敏占位符——<b>读回即证据</b></li>
+      <li><b>平台适配的坑(公共断言层 <code>langfuse_readback.py</code>)</b>:
+        <ul>
+          <li>v1 <code>GET /traces</code> 已退役(HTTP 410)→ trace 级字段从 <code>v2/metrics</code>(view=observations)+ <code>observations.get_many(trace_id|session_id|user_id)</code> 读</li>
+          <li>根 span 最后落库 → <code>wait_for_rows</code> 用"根行出现"作谓词,不能按行数放行;达标后再 settle 几秒收子 span</li>
+          <li>metrics API 配额实测 100 次/周期、超限 retry-after 可达小时级 → 进程内 60s TTL 缓存 + 仅 retry-after≤20s 才短退避,长窗口抛错逼调用方处理</li>
+        </ul>
+      </li>
+      <li><b>best-practices 自审脚本</b>(<code>langfuse_trace_audit.py &lt;session_id&gt;</code>):trace 条数、<b>孤儿 observation=0</b>、命名规范(无 Chain/RunnableSequence 默认名残留)、GENERATION 全带 usage、prompt 三件套 metadata 在、<b>PII 正则扫全量 io+metadata=0</b>;退出码当门禁</li>
+      <li><b>prompt 归因</b>:<code>record_prompt_source</code> 把 <code>prompt.name/version/source</code> 写进当前活跃 observation,ambient 无 span 时回退链根——trace 里任何一行都能回答"这条回复用的哪版 prompt"(卡片 4 的 contextvar 登记在这里也复用)</li>
+    </ul>
+    <div class="fq"><span class="tag">追问预案</span>
+      <div class="qa">Q:live 冒烟为什么不进 pytest 主链?<br>
+      A:要真密钥、真网关、真库,且吃平台配额——定位为"手动/CI 门禁单独跑";离线 fake 层管日常回归,live 层管发布验收,两层职责不混。</div>
+      <div class="qa">Q:孤儿 observation 怎么产生、怎么消?<br>
+      A:典型来源就是卡片 4 说的随机合成父(SDK 缺省 trace_context 时 parentObservationId 悬空);显式传链根 id 后审计脚本归零——"坑 → 修复 → 审计指标"能闭环讲完。</div>
+    </div>
+    <div class="arow"><span class="anchor">tests/test_observability_langfuse.py</span><span class="anchor">scripts/langfuse_readback.py</span><span class="anchor">scripts/test_langfuse_p0.py</span><span class="anchor">scripts/test_langfuse_p1.py</span><span class="anchor">scripts/langfuse_trace_audit.py</span><span class="anchor">scripts/test_langfuse_live_chains.py</span></div>
+  </div>
+</section>
+
+<!-- ================ 9 配置细节 ================ -->
+<section class="m" id="m9">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">9</span><span class="mtitle">配置与部署细节(追问储备)</span>
+      <span class="mtag sup">储备 ★</span>
+    </div>
+    <ul class="klist">
+      <li><b>配置键</b>:<code>LANGFUSE_ENABLED / BASE_URL / PUBLIC_KEY / SECRET_KEY / ENVIRONMENT</code>(默认 development);密钥只进 <code>.env</code> 不入库,project retention 设 90 天</li>
+      <li><b>为什么 SDK"自读环境变量"走不通</b>:项目配置层是 pydantic-settings,<b>它不回写 os.environ</b>,SDK 的 env 兜底读不到 → 门面显式传三键 + environment + mask 钩子;有单测钉住构造参数(<code>test_init_passes_explicit_args_from_settings</code>)(<code>config.py:194</code>)</li>
+      <li><b>生命周期</b>:<code>init_observability()</code> 幂等、挂在 FastAPI lifespan;短进程脚本结束前必须 <code>client.flush()</code>,否则 BatchSpanProcessor 还没导出进程就退了</li>
+      <li><b>依赖钉版</b>:requirements 钉 <code>langfuse==5.3.0</code>,pyproject 范围 <code>&gt;=5.3,&lt;6</code>;SDK 3→5 是 OTel 化破坏式重写 → 工作纪律:<b>动码当天以当期官方文档复核,勿凭 changelog 旧例实现</b>;首日用 get_client 打版本 + 冒烟一条 trace 定锚</li>
+    </ul>
+    <div class="arow"><span class="anchor">config.py:194</span><span class="anchor">main.py:16</span><span class="anchor">requirements.txt:69</span></div>
+  </div>
+</section>
+
+<!-- ================ 10 软素质 ================ -->
+<section class="m" id="m10">
+  <div class="mcard">
+    <div class="mhead">
+      <span class="mnum">10</span><span class="mtitle">软素质素材 + 一分钟电梯陈述</span>
+      <span class="mtag qa">行为面 ★★</span>
+    </div>
+    <ul class="klist">
+      <li><b>门禁哲学贯穿全篇</b>:"未验证绝不冒充绿灯"——mask 有哨兵测试、断链有静态扫描、冒烟读平台 REST 不查本地、审计脚本退出码当门禁;每个"坑"都对应一个"钉住它的测试"</li>
+      <li><b>源码定锚的工程习惯</b>:每个关键结论带 SDK 文件+行号(client.py:1855、propagation.py:547、span_exporter.py);先冒烟定锚版本,再写业务代码;ADR 里明写执行纪律"勿从 changelog 旧例实现"</li>
+      <li><b>决策留痕</b>:被否选项和理由进 ADR(自托管过重、双写对账白付、评估真源不下沉);Consequences 全部有对应交付物(retention/脱敏/门禁/术语)</li>
+      <li><b>术语纪律</b>:"脱敏"与"截断"分立词条——概念先划清,实现不混淆(CONTEXT.md:117)</li>
+    </ul>
+    <div class="mhook" style="margin-top:14px">
+      <b>电梯陈述(背熟)</b>:"我给一个多链路 LLM Agent 应用建了 Langfuse 可观测层。三个难点:
+      一,Langfuse 没有 autolog,漏传 callbacks 就静默断链——我做了 tracing_config 统一出口,
+      再加一个扫全仓 LLM 调用点的静态门禁,新增调用点不接埋点 CI 直接红。
+      二,LangGraph 异步图的回调跑在被拷贝的 context 里,标准上下文传播触达不了——
+      我用 contextvar 登记请求根 handler,设计'标记 span 公开通道为主、根 span 直写为兜底'的三层结构,
+      把 session/user/tags 绑上 trace,还顺带踩清了 SDK 随机合成父 span 导致孤儿 observation 的坑。
+      三,合规:简历类 PII 必须在出进程前清洗,mask 钩子做成 fail-open——因为 SDK 的故障模式是
+      '钩子抛异常就静默丢整批 trace',观测系统宁可有故障窗口也不能瞎。
+      验证分三层:离线哨兵单测、live 冒烟从平台 REST 读回、best-practices 审计脚本 PII/孤儿/usage 全零红项。"
+    </div>
+  </div>
+</section>
+
+<footer style="margin-top:40px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--border);padding-top:14px">
+  HR Agent v1 · docs/interview · 2026-12-11 · 叙事口径:纯 Langfuse 版(不含迁移对比史);源码真相以 backend/app/core/observability.py 与 langfuse SDK 5.3.0 为准 · 配套:<a href="langfuse-data-masking.html">脱敏专稿</a>
+</footer>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  var layout  = document.getElementById('layout');
+  var toc     = document.getElementById('toc');
+  var toggle  = document.getElementById('toc-toggle');
+  var resizer = document.getElementById('toc-resizer');
+  var KEY_W = 'lfint-toc-w', KEY_C = 'lfint-toc-collapsed';
+
+  function syncToggle() { toggle.textContent = toc.classList.contains('collapsed') ? '»' : '«'; }
+  if (localStorage.getItem(KEY_C) === '1') toc.classList.add('collapsed');
+  syncToggle();
+  toggle.addEventListener('click', function () {
+    toc.classList.toggle('collapsed');
+    localStorage.setItem(KEY_C, toc.classList.contains('collapsed') ? '1' : '0');
+    syncToggle();
+  });
+
+  function setW(px) {
+    px = Math.min(Math.max(px, 180), 420);
+    layout.style.setProperty('--tocw', px + 'px');
+    localStorage.setItem(KEY_W, px);
+  }
+  setW(parseInt(localStorage.getItem(KEY_W) || '240', 10));
+  var dragging = false;
+  resizer.addEventListener('mousedown', function (e) {
+    dragging = true; e.preventDefault();
+    document.body.classList.add('resizing');
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (!dragging) return;
+    setW(e.clientX - layout.getBoundingClientRect().left);
+  });
+  window.addEventListener('mouseup', function () {
+    if (!dragging) return;
+    dragging = false;
+    document.body.classList.remove('resizing');
+  });
+
+  var links   = Array.prototype.slice.call(toc.querySelectorAll('nav a'));
+  var targets = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  function onScroll() {
+    var line = window.scrollY + 96, idx = -1;
+    targets.forEach(function (t, i) {
+      if (!t) return;
+      if (t.getBoundingClientRect().top + window.scrollY <= line) idx = i;
+    });
+    links.forEach(function (l, i) { l.classList.toggle('active', i === idx); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>

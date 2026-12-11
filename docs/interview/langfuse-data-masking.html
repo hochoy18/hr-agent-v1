@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>面试笔记 · Langfuse 脱敏:三层级选型与 HR Agent 的客户端 SDK 实践</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #fff; --text: #1e2433; --muted: #5a6478;
+    --border: #e5e8f0; --accent: #5b5bd6; --ok: #1a7f37; --warn: #d1242f;
+    --code-bg: #0f1420; --code-text: #dbe4ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.7;
+  }
+  /* ---------- 布局:左侧目录 + 右侧正文 ---------- */
+  .layout { display: flex; align-items: flex-start; max-width: 1560px; margin: 0 auto; min-height: 100vh; }
+  #toc {
+    position: sticky; top: 0; flex: none; width: var(--tocw, 240px);
+    max-height: 100vh; overflow: auto;
+    padding: 26px 12px 26px 22px;
+    background: #fbfcfe; border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+  }
+  #toc .toc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  #toc .toc-title { font-size: 12.5px; font-weight: 700; letter-spacing: 3px; color: var(--muted); white-space: nowrap; }
+  #toc-toggle {
+    border: 1px solid var(--border); background: #fff; border-radius: 6px;
+    width: 26px; height: 26px; cursor: pointer; font-size: 14px; line-height: 1; color: var(--muted);
+    flex: none;
+  }
+  #toc-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  #toc nav a {
+    display: block; padding: 5px 9px; margin: 1px 0; border-radius: 7px;
+    font-size: 13px; color: var(--text); text-decoration: none; line-height: 1.45;
+  }
+  #toc nav a.sub { padding-left: 24px; font-size: 12.5px; color: var(--muted); }
+  #toc nav a:hover { background: #eceef8; }
+  #toc nav a.active { background: #e4e4f8; color: var(--accent); font-weight: 600; }
+  /* 收起态:只留一条窄栏 + 展开按钮 */
+  #toc.collapsed { width: 46px; padding: 26px 8px; align-items: center; }
+  #toc.collapsed nav, #toc.collapsed .toc-title { display: none; }
+  #toc.collapsed + .resizer { display: none; }
+  .resizer { width: 6px; flex: none; align-self: stretch; cursor: col-resize; }
+  .resizer:hover, body.resizing .resizer { background: rgba(91, 91, 214, .35); }
+  body.resizing { user-select: none; cursor: col-resize; }
+  main { flex: 1; min-width: 0; padding: 32px 56px 80px; }
+  /* ---------- 正文 ---------- */
+  h1 { font-size: 26px; margin-bottom: 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+  h2 { font-size: 19px; margin: 36px 0 12px; padding-left: 10px; border-left: 4px solid var(--accent); scroll-margin-top: 24px; }
+  h3 { font-size: 15.5px; margin: 20px 0 8px; scroll-margin-top: 24px; }
+  p, li { font-size: 14.5px; }
+  ul { padding-left: 22px; margin: 8px 0; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+          padding: 18px 20px; margin: 14px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px;
+          background: var(--card); border-radius: 10px; overflow: hidden; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #eef0fa; font-weight: 600; }
+  code { background: #eceef6; border-radius: 4px; padding: 1px 6px;
+         font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--code-bg); color: var(--code-text); border-radius: 10px;
+        padding: 14px 16px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; margin: 10px 0; }
+  pre code { background: none; color: inherit; padding: 0; }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 600; }
+  .pill.ok { background: #dafbe1; color: var(--ok); }
+  .pill.no { background: #ffebe9; color: var(--warn); }
+  .pill.mid { background: #fff8c5; color: #9a6700; }
+  .qa { border-left: 3px solid var(--accent); background: #f2f2fb; border-radius: 0 10px 10px 0;
+        padding: 10px 16px; margin: 12px 0; font-size: 14px; }
+  .qa b { color: var(--accent); }
+  .cmt { color: #7f8db8; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--border); padding-top: 14px; }
+  /* ---------- 窄屏与打印 ---------- */
+  @media (max-width: 900px) {
+    .layout { display: block; }
+    #toc { position: static; width: auto !important; max-height: none; border-right: none; border-bottom: 1px solid var(--border); }
+    #toc.collapsed { width: auto; }
+    #toc.collapsed nav { display: block; }
+    #toc-toggle, .resizer { display: none; }
+    main { padding: 24px 20px 60px; }
+  }
+  @media print { #toc, .resizer { display: none; } main { padding: 0; } }
+</style>
+</head>
+<body>
+
+<div class="layout" id="layout">
+
+  <!-- ==================== 左侧目录 ==================== -->
+  <aside id="toc">
+    <div class="toc-head">
+      <span class="toc-title">目录</span>
+      <button id="toc-toggle" title="收起 / 展开目录">«</button>
+    </div>
+    <nav>
+      <a href="#s0">0 · 一句话结论(开场白)</a>
+      <a href="#s1">1 · 三层级与选型依据</a>
+      <a href="#s2">2 · 挂点在 SDK 管线的哪一步</a>
+      <a href="#s3">3 · 项目实现:四个设计决策</a>
+      <a class="sub" href="#s31">3.1 规则:三类形态+顺序敏感</a>
+      <a class="sub" href="#s32">3.2 JSON 往返</a>
+      <a class="sub" href="#s33">3.3 稀疏补丁</a>
+      <a class="sub" href="#s34">3.4 fail-open(最大考点)</a>
+      <a href="#s4">4 · 验证:三层证据</a>
+      <a href="#s5">5 · 边界与追问预案</a>
+      <a href="#s6">6 · 一分钟电梯陈述</a>
+    </nav>
+  </aside>
+  <div class="resizer" id="toc-resizer" title="拖拽调整目录宽度"></div>
+
+  <!-- ==================== 正文 ==================== -->
+  <main>
+
+<h1>Langfuse 数据脱敏:三层级选型与 HR Agent 的客户端 SDK 实践</h1>
+<div class="sub">Issue #18 · Langfuse 迁移 02(trace 面)| 代码位置:<code>backend/app/core/observability.py</code> · 依赖:langfuse SDK 5.3.0 + Cloud v4</div>
+
+<h2 id="s0">0. 一句话结论(面试开场白)</h2>
+<div class="card">
+  <p>Langfuse 脱敏有三个层级——<b>客户端 SDK、OTel Collector 集中、服务端写入</b>。本项目选客户端
+  <code>mask_otel_spans</code> 钩子:<b>明文在离开业务进程前就被清洗</b>,不引入额外基础设施,不依赖平台付费/配置权限。
+  实现上的核心考点不是正则,而是 <b>fail-open 语义</b>:SDK 对"钩子抛异常"的处理是<b>静默丢弃整批 trace</b>,
+  所以我们的钩子必须自己吞掉一切异常、返回 <code>None</code>(= 放行),宁可接受故障窗口明文,不可让观测链路瘫痪。</p>
+</div>
+
+<h2 id="s1">1. 三层级与选型依据</h2>
+<table>
+  <tr><th>层级</th><th>挂点</th><th>明文是否出过本机</th><th>适用场景</th><th>本项目取舍</th></tr>
+  <tr>
+    <td><b>客户端 SDK</b></td>
+    <td>SDK exporter 的 mask 钩子,序列化上传前</td>
+    <td><span class="pill ok">否</span>最彻底</td>
+    <td>常规场景首选;自持代码,规则随业务演进</td>
+    <td><span class="pill ok">采用</span>Python 门面统一收口,一处挂全局生效</td>
+  </tr>
+  <tr>
+    <td>OTel Collector 集中</td>
+    <td>应用 → Collector → Langfuse 中间的 transform processor</td>
+    <td><span class="pill mid">出了应用,未到平台</span></td>
+    <td>多语言/多服务统一治理;已有 Collector 基建</td>
+    <td><span class="pill no">不用</span>单体 Python 后端 + 直连 Cloud,加 Collector 是纯运维负担</td>
+  </tr>
+  <tr>
+    <td>服务端写入</td>
+    <td>平台侧 ingestion 规则(或反向代理改写)</td>
+    <td><span class="pill no">明文已上网络</span></td>
+    <td>存量已上报数据兜底、平台原生能力(如 Langfuse UI 配置)</td>
+    <td><span class="pill no">不用</span>明文已离开信任边界才清洗,安全语义最弱;云版可控性也差</td>
+  </tr>
+</table>
+<p class="sub">判据:①合规(简历/联系方式是 HR 产品的天然 PII)②基建现状 ③故障半径。客户端方案三者全占。</p>
+
+<h2 id="s2">2. 挂点在 SDK 管线的哪一步(源码级)</h2>
+<p>接线只有一行——初始化时把钩子交给 client(<code>observability.py · init_observability</code>):</p>
+<pre><code>client = Langfuse(
+    public_key=..., secret_key=..., host=...,
+    environment=...,
+    mask_otel_spans=_mask_otel_spans,   <span class="cmt"># 脱敏唯一入口</span>
+)</code></pre>
+<p>执行顺序(<code>langfuse/_client/span_exporter.py · export()</code>,读 SDK 源码核实):</p>
+<pre><code>业务代码 → OTel span 内存收集(明文)
+   └→ BatchSpanProcessor 定时/定量 flush            <span class="cmt"># 本机</span>
+        └→ SpanExporter.export()                    <span class="cmt"># 本机</span>
+             ├─ _process_media_attributes()
+             ├─ _apply_mask_otel_spans()   ← 我们的钩子,返回补丁
+             ├─ _clone_span(masked attrs)
+             └─ self._exporter.export()    ← 此刻才 HTTPS 上传(已无明文)</code></pre>
+
+<h2 id="s3">3. 项目实现:四个设计决策</h2>
+
+<h3 id="s31">3.1 规则:三类形态 + 顺序敏感</h3>
+<pre><code>_MASK_RULES = (
+    (_RE_ID_CARD, "[已脱敏:身份证]"),   <span class="cmt"># 18 位含出生日期段校验</span>
+    (_RE_PHONE,   "[已脱敏:手机号]"),   <span class="cmt"># 1[3-9] 开头,前后不粘数字</span>
+    (_RE_EMAIL,   "[已脱敏:邮箱]"),
+)</code></pre>
+<p><b>身份证必须排在手机号前</b>:18 位号码里的出生年段(如 <code>19…</code>)会被手机规则误伤拆坏;
+这条顺序有专门回归单测钉住(<code>test_mask_hook_idcard_not_broken_by_phone_rule</code>)。</p>
+
+<h3 id="s32">3.2 JSON 往返:OTel 属性是字符串化的</h3>
+<p>v5 SDK 里 input/output/metadata 属性值是 <b>JSON 编码字符串</b>,不能直接正则糊上去——
+先 <code>json.loads</code> → 递归打码嵌套 dict/list 里的字符串 → 有变化才 <code>dumps</code> 回填:</p>
+<pre><code>def _mask_attr_value(raw):
+    try:    decoded = json.loads(raw)
+    except: return _mask_text(raw)          <span class="cmt"># 纯文本属性直接打码</span>
+    if isinstance(decoded, (dict, list, str)):
+        masked = _mask_json_value(decoded)  <span class="cmt"># 递归,只碰字符串叶子</span>
+        return json.dumps(masked, ensure_ascii=False) if masked != decoded else raw
+    return raw                              <span class="cmt"># 数字标量不动:token 用量防误伤</span></code></pre>
+
+<h3 id="s33">3.3 稀疏补丁:只回传被改动的属性</h3>
+<p>钩子返回 <code>MaskOtelSpansResult(span_patches={span标识: {属性名: 新值}})</code>,未命中的 span
+不打补丁(返回 <code>None</code> 整批原样走)。全批干净 = 返回 None,零开销路径占绝大多数。</p>
+
+<h3 id="s34">3.4 fail-open:本项目的最大考点</h3>
+<p>读 SDK 源码发现 <b>None 的两种来源,命运完全相反</b>(span_exporter.py):</p>
+<table>
+  <tr><th>钩子行为</th><th>SDK 处理</th><th>后果</th></tr>
+  <tr><td>抛异常 / 返回非法结构 / 补丁含未知 span id</td>
+      <td><b>丢弃整批导出</b>,但上报 SUCCESS</td>
+      <td><span class="pill no">trace 无声消失</span>表现得像"观测没接上",排障反而瘫痪</td></tr>
+  <tr><td>返回 <code>None</code></td>
+      <td>整批<b>原样放行</b>(不脱敏)</td>
+      <td><span class="pill mid">明文风险窗口</span>但观测链路存活</td></tr>
+</table>
+<pre><code>def _mask_otel_spans(*, params):
+    try:
+        ...                                    <span class="cmt"># 打补丁逻辑</span>
+    except Exception as exc:
+        logger.debug("fail-open 放行本批: %s", exc)
+        return None                            <span class="cmt"># 绝不 raise:raise = 丢批</span></code></pre>
+<p>取舍写进票面:<b>观测系统的第一职责是"不阻断业务、不丢数据"</b>。故障窗口宁可放明文(内网
+SDK→TLS 上传,风险有限),不能让整批 trace 静默蒸发。哨兵单测 <code>test_mask_hook_never_raises_on_garbage</code>
+用垃圾输入保证这条底线。</p>
+
+<h2 id="s4">4. 验证:三层证据(能报出数字)</h2>
+<table>
+  <tr><th>层</th><th>手段</th><th>断言</th></tr>
+  <tr><td>单元</td><td>4 例(形态/顺序/垃圾/干净 passthrough)</td><td>规则正确 + 钩子永不抛</td></tr>
+  <tr><td>集成</td><td><code>scripts/test_langfuse_p0.py</code> 构造含手机/邮箱的问题跑真链,<b>从平台读回</b></td><td><code>联系我 [已脱敏:手机号] 或 [已脱敏:邮箱]</code> ✓</td></tr>
+  <tr><td>审计</td><td><code>scripts/langfuse_trace_audit.py</code> 对 chat/jd 全量 io+metadata 过 PII 正则</td><td>live 会话 <b>PII 命中 = 0</b></td></tr>
+</table>
+
+<h2 id="s5">5. 边界与追问预案(诚实账)</h2>
+<div class="qa">Q:明文在内存里活到 flush 前,这算泄漏吗?<br>
+A:所有客户端脱敏的共性;SDK 内存队列不落盘,且截断(<code>_MAX_TEXT=2000</code>)本身也压缩了驻留面。要更进一步是 Collector 层之前的应用内加密,收益不匹配复杂度。</div>
+<div class="qa">Q:有没有没被脱敏覆盖的路?<br>
+A:有,两条,都在计划内:①迁移期 MLflow autolog 双写不过这道钩子——但 tracking server 是本机 127.0.0.1,PII 不出网,PR-3 拆除;②fail-open 放行窗口(见 3.4)。</div>
+<div class="qa">Q:为什么不用 Langfuse 服务端/UI 配置的脱敏?<br>
+A:明文已经离开信任边界才清洗;且规则在平台侧,演进要走配置发布,不如代码库里有单测、有 review、可 revert。</div>
+<div class="qa">Q:流量大了方案要变吗?<br>
+A:脱敏本身 O(文本长度),瓶颈不在 CPU 在配额(metrics API 实测 100 次/周期,已做 60s 缓存)。真到多服务异构语言,才值得上 Collector 集中层,规则从门面平移即可——钩子接口是纯函数,迁移成本低。</div>
+
+<h2 id="s6">6. 一分钟电梯陈述</h2>
+<div class="card">
+<p>"HR Agent 的 trace 里全是简历、JD、候选人联系方式,脱敏必须做在数据出进程之前。我们用 Langfuse SDK 的
+<code>mask_otel_spans</code> 钩子:业务 → 内存 span → <b>exporter 内打码(JSON 往返、稀疏补丁)</b>→ HTTPS 上传,
+三层规则里身份证顺序必须压过手机号。最关键的坑是 SDK 语义:钩子抛异常会<b>静默丢整批 trace</b>,
+所以实现成吞掉一切、返回 None 放行——观测宁可有明文故障窗口,不能瞎。验证做到三层:单测钉规则和永不抛,
+p0 冒烟从平台读回打码占位符,live 审计全字段 PII 正则命中为零。"</p>
+</div>
+
+<footer>HR Agent v1 · docs/interview · 2026-12-11 更新 · 对应提交:Issue #18(feature/prompt-jd-parse-optimize);源码真相以 backend/app/core/observability.py 与 langfuse/_client/span_exporter.py 为准</footer>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  var layout  = document.getElementById('layout');
+  var toc     = document.getElementById('toc');
+  var toggle  = document.getElementById('toc-toggle');
+  var resizer = document.getElementById('toc-resizer');
+  var KEY_W = 'lfint-toc-w', KEY_C = 'lfint-toc-collapsed';
+
+  /* ---- 折叠/展开 ---- */
+  function syncToggle() { toggle.textContent = toc.classList.contains('collapsed') ? '»' : '«'; }
+  if (localStorage.getItem(KEY_C) === '1') toc.classList.add('collapsed');
+  syncToggle();
+  toggle.addEventListener('click', function () {
+    toc.classList.toggle('collapsed');
+    localStorage.setItem(KEY_C, toc.classList.contains('collapsed') ? '1' : '0');
+    syncToggle();
+  });
+
+  /* ---- 拖拽调宽(180–420px,记忆) ---- */
+  function setW(px) {
+    px = Math.min(Math.max(px, 180), 420);
+    layout.style.setProperty('--tocw', px + 'px');
+    localStorage.setItem(KEY_W, px);
+  }
+  setW(parseInt(localStorage.getItem(KEY_W) || '240', 10));
+  var dragging = false;
+  resizer.addEventListener('mousedown', function (e) {
+    dragging = true; e.preventDefault();
+    document.body.classList.add('resizing');
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (!dragging) return;
+    setW(e.clientX - layout.getBoundingClientRect().left);
+  });
+  window.addEventListener('mouseup', function () {
+    if (!dragging) return;
+    dragging = false;
+    document.body.classList.remove('resizing');
+  });
+
+  /* ---- 滚动定位高亮 ---- */
+  var links   = Array.prototype.slice.call(toc.querySelectorAll('nav a'));
+  var targets = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  function onScroll() {
+    var line = window.scrollY + 96, idx = -1;
+    targets.forEach(function (t, i) {
+      if (!t) return;
+      if (t.getBoundingClientRect().top + window.scrollY <= line) idx = i;
+    });
+    links.forEach(function (l, i) { l.classList.toggle('active', i === idx); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>
