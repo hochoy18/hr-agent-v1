@@ -10,9 +10,11 @@
    （xdist 的 controller 收不到 items，身份字段按 `test[case_id]` 反解 + 用例集索引补齐），
    session 结束写 `evals/reports/dify_eval_<UTC>.json` + `dify_eval_latest.json`（字段名沿用旧套件，
    给 Phase 2 的 `--baseline` 回归留兼容）。
-4. Prompt A/B（Issue #7）——`PROMPT=name@ref` 注入在 `pytest_configure` 预检并挂进
-   评估专用实验（`{MLFLOW_EXPERIMENT_NAME}-deepeval`），trace/报告双留版本证据；
-   注入坏了整场会话 UsageError 红，绝不静默兜底冒充钉过的版本。
+4. Prompt A/B（Issue #7）+ 评估镜像（Issue #20）——`PROMPT=name@ref` 注入在
+   `pytest_configure` 预检；镜像载体换 Langfuse（`environment="evaluation"`，
+   dataset=`dify-deepeval`），trace/报告双留版本证据。预检坏了整场会话 UsageError
+   红（绝不静默兜底冒充钉过的版本）；镜像平台故障只进报告 `_meta.mirror_error`
+   与 stderr 告警——门禁真源是本地报告，未验证绝不冒充绿灯。
 
 不在此处做门禁判定：阈值聚合在 `scripts/eval_dify_gate.py`，pytest 只负责跑与记。
 """
@@ -44,6 +46,7 @@ from dify_eval_cases import (  # noqa: E402
     source_sha256,
 )
 from dify_eval_env import (  # noqa: E402
+    DATASET_DIFY_DEEPEVAL,
     ENV_CASES_FILE,
     ENV_CASES_SOURCE,
     ENV_DISABLE_JUDGE,
@@ -56,10 +59,16 @@ from dify_eval_env import (  # noqa: E402
     PROBE_OK,
     PROBE_UNREACHABLE,
     classify_status,
-    flag,
+    eval_langfuse_active,
+    eval_mirror_state,
+    eval_trace_flag,
     flush_eval_traces,
-    init_eval_mlflow,
+    init_eval_langfuse,
+    is_executed_row,
+    mirror_error,
+    mirror_eval_traces,
     preflight_prompt_pins,
+    print_mirror_summary,
     prompt_meta_section,
     truthy,
 )
@@ -134,29 +143,74 @@ def pytest_configure(config: pytest.Config) -> None:
         plugin = config.pluginmanager.get_plugin("deepeval")
         if plugin is not None:
             config.pluginmanager.unregister(plugin)
-    setup_prompt_ab()
+    setup_prompt_ab(config)
 
 
-def setup_prompt_ab() -> None:
-    """T6 评估注入装配：`PROMPT=…`（钉版本）或 `EVAL_MLFLOW_TRACE=1`（只开 trace）时
-    预检注入并把进程挂到评估专用实验。
+def _mirror_items() -> List[Dict[str, Any]]:
+    """dataset items = 本地用例集的 golden 镜像(AC2):input=query+inputs,
+    expected_output=规则断言四件套,metadata=身份/tags/markers。读盘失败退空集
+    (init 会以 "dataset items 初建全部失败/无条目" 软暴露,不拦评测)。"""
+    try:
+        cases = _cases_for_collection()
+    except Exception:
+        return []
+    return [
+        {
+            "id": case.id,
+            "input": {"query": case.query, "inputs": case.inputs},
+            "expected_output": {
+                "expected_keywords": case.expected_keywords,
+                "required_sections": case.required_sections,
+                "forbidden_keywords": case.forbidden_keywords,
+                "min_length": case.min_length,
+            },
+            "metadata": {
+                "name": case.name,
+                "workflow_type": case.workflow_type,
+                "tags": case.tags,
+                "markers": case.markers,
+            },
+        }
+        for case in cases
+    ]
 
-    配置问题必须红（与 `dify_live_ready` 的鉴权错误同纪律）：注入畸形、名字未登记、
-    钉的版本不可达、mlflow 指不上——一律 pytest.UsageError，整场会话不假装能跑。
-    预检会真实解析一次 registry（版本证据进报告 _meta.prompt.resolved_versions）。
-    顺序固定先 init 后 preflight：预检的取数命中要关联进 -deepeval 实验而不是
-    业务主实验（init 预置 loader._tracking_uri_set，见其 docstring 与 runbook
-    "实验关联纪律"）。
+
+def setup_prompt_ab(config: pytest.Config) -> None:
+    """T6 注入预检 + #20 评估镜像装配:活体跑(`EVAL_RUN_LIVE_DIFY=1`)、`PROMPT=…`
+    (钉版本)或 `EVAL_LANGFUSE_TRACE=1`(旧名 `EVAL_MLFLOW_TRACE` 仍兼容)任一在场,
+    即预检注入并挂上 Langfuse 镜像会话——"每次 run 都镜像"(AC1),与 jd 两套同口径。
+
+    红线一分为二(#20 换轨纪律):
+    - 预检**仍然硬红**:注入畸形、名字未登记、钉的版本不可达——pytest.UsageError
+      整场红,绝不静默兜底冒充钉过的版本(预检真实解析一次 registry,版本证据进
+      报告 _meta.prompt.resolved_versions);
+    - 镜像 init **软**:平台失联/鉴权失败只 stderr 告警并进 mirror_error——评测与
+      门禁不拦(本地报告是真源,AC4)。旧顺序"先 init 后 preflight"是为 mlflow
+      实验关联服务的,Langfuse 预检独立,已改为先 preflight。
+    xdist:dataset items 只由 controller 写;worker 走 attach_only 会话挂名,让本
+    进程能起 live 用例 span。注意降级事实:worker span 的 eval_run 标签是各进程
+    自定 run 名(平台无对应 run),mirror 侧 live_trace_id 只在单进程跑法下完整,
+    并行模式下跨引缺位——对账一律以 controller 的 run 为准,不粉饰。
     """
-    if not (os.getenv(ENV_PROMPT) or "").strip() and not flag(ENV_EVAL_TRACE):
+    if (
+        not (os.getenv(ENV_PROMPT) or "").strip()
+        and not eval_trace_flag()
+        and not truthy(os.getenv(ENV_LIVE) or "")
+    ):
         return
     try:
-        init_eval_mlflow()
         preflight_prompt_pins()
     except Exception as exc:
         raise pytest.UsageError(
-            f"评估 A/B 装配失败（{ENV_PROMPT}/{ENV_EVAL_TRACE}）：{type(exc).__name__}: {exc}"
+            f"评估 A/B 预检失败（{ENV_PROMPT}/{ENV_EVAL_TRACE}）：{type(exc).__name__}: {exc}"
         ) from exc
+    err = init_eval_langfuse(
+        dataset=DATASET_DIFY_DEEPEVAL,
+        items=[] if hasattr(config, "workerinput") else _mirror_items(),
+        attach_only=hasattr(config, "workerinput"),
+    )
+    if err:
+        print(f"[warn] 评估镜像未激活(不影响评测与门禁):{err}", file=sys.stderr)
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
@@ -344,18 +398,30 @@ def _skip_reason(report: pytest.TestReport) -> str:
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    # 每个进程各自起了 trace，退出前各自 flush（worker 不 flush 会丢证据；失败不改判用例）
-    err = flush_eval_traces()
-    if err:
-        print(f"[warn] 评估 trace flush 失败（MLflow UI 可能缺条）：{err}", file=sys.stderr)
     if hasattr(session.config, "workerinput"):
-        return  # xdist：只有 controller 写报告
+        # xdist worker：不写报告不镜像（镜像 controller 单点），但要 flush 自己的 live span
+        err = flush_eval_traces()
+        if err:
+            print(f"[warn] 评估 trace flush 失败（Langfuse UI 可能缺条）：{err}", file=sys.stderr)
+        return
     if not _store:
         return
     for row in _store.values():
         row.pop("nodeid", None)
     document = build_report_document(dict(_store), exitstatus=int(exitstatus))
     executed = document["executed_cases"]
+    # 镜像顺序：先 mirror 后 flush，报告里的 mirror_error 才是到 session 末的完整现场
+    #（未验证绝不冒充绿灯）。只镜像执行过的行——skip/not-run 不制造空 trace 噪音。
+    mirrored_rows = [r for r in document["case_results"] if is_executed_row(r)]
+    mirror = mirror_eval_traces(mirrored_rows, document) if mirrored_rows else None
+    if mirror:
+        print(f"[warn] 评估镜像不完整(门禁不受影响,本地报告为真源):{mirror}", file=sys.stderr)
+    err = flush_eval_traces()
+    if err:
+        print(f"[warn] 评估 trace flush 失败（Langfuse UI 可能缺条）：{err}", file=sys.stderr)
+    if eval_langfuse_active() or mirror_error():
+        document["_meta"]["langfuse_mirror"] = eval_mirror_state()
+        document["_meta"]["mirror_error"] = mirror_error()
     force = truthy(os.getenv("DIFY_EVAL_FORCE_REPORT"))
     paths: List[Path] = []
     if executed or force:
@@ -370,7 +436,7 @@ def build_report_document(
     rows: Dict[str, Dict[str, Any]], *, exitstatus: int = 0
 ) -> Dict[str, Any]:
     results = sorted(rows.values(), key=lambda r: str(r.get("case_id")))
-    executed = [r for r in results if r.get("outcome") not in ("skipped", "not-run", None)]
+    executed = [r for r in results if is_executed_row(r)]
     passed = [r for r in executed if r.get("outcome") == "passed"]
     failed = [r for r in executed if r.get("outcome") != "passed"]
     rule_scores = [
@@ -513,3 +579,6 @@ def _print_summary(document: Dict[str, Any], paths: List[Path], *, wrote: bool =
         print("报告：" + "、".join(str(p.relative_to(BACKEND_ROOT)) for p in paths))
     else:
         print("无执行用例（全部 skip），未写报告文件；需要强制落盘设 DIFY_EVAL_FORCE_REPORT=1")
+    print_mirror_summary(
+        eval_mirror_state() if eval_langfuse_active() else None, mirror_error()
+    )

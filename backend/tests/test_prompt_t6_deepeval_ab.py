@@ -1,11 +1,14 @@
-"""T6 评估注入胶水单测(Issue #7 接缝 ③):preflight / eval_trace / 报告版本证据。
+"""T6 评估注入胶水单测(Issue #7 接缝 ③ + Issue #20 评估镜像换轨)。
 
-对象是 `tests/dify_deepeval/dify_eval_env.py` 里新增的 A/B 层(离线,fake registry
-边界,不连 server、不跑 deepeval 用例)。loader 侧的 PROMPT 注入语义(旁路白名单、
-压过别名、失联回退+pinned 留痕)已在 test_prompt_loader.py 钉死;这里钉的是
-**评估侧绝不拿兜底冒充版本**的红线:preflight 三种坏法都 EvalSetupError,好注入
-产出 {name: name@vN} 证据进报告 _meta,eval_trace 未激活零 mlflow 触碰。
-真实两轮 A/B 的端到端演练见 scripts/test_mlflow_p6_deepeval_ab.py。
+对象是 `tests/dify_deepeval/dify_eval_env.py` 的 A/B 层(离线,假 client/假 registry
+边界,不连平台、不跑 deepeval 用例)。钉两半:
+
+- **预检半(红线不变)**:评估侧绝不拿兜底冒充版本——preflight 三种坏法都
+  EvalSetupError,好注入产出 {name: name@vN} 证据进报告 _meta;
+- **镜像半(#20 换轨)**:init/eval_trace/flush 载体是 Langfuse——未激活零平台触碰,
+  激活后 span 名/标签保形;与 MLflow 时代的差别是平台失联不再拦门禁(镜像单测见
+  test_eval_mirror.py)。真实两轮 A/B + 平台对账的端到端演练见
+  scripts/test_langfuse_p6_eval_mirror.py。
 """
 from __future__ import annotations
 
@@ -14,11 +17,12 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "dify_deepeval"))
+_HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE / "dify_deepeval"))
 
 import dify_eval_env as denv  # noqa: E402
+from dify_eval_env_fake import FakeLangfuse  # noqa: E402
 
-from app.core.config import settings  # noqa: E402
 from app.prompts import loader  # noqa: E402
 from app.prompts.catalog import GLOBAL_SYSTEM, JUDGE_DIFY_EVAL  # noqa: E402
 from app.prompts.loader import _RegistryPrompt, clear_prompt_cache  # noqa: E402
@@ -26,15 +30,15 @@ from app.prompts.loader import _RegistryPrompt, clear_prompt_cache  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def hermetic(monkeypatch):
-    """注入环境全隔离:PROMPT/TRACE/EXPERIMENT 不进不出,模块状态零残留。"""
+    """注入环境全隔离:PROMPT/TRACE 不进不出,镜像模块状态零残留。"""
     monkeypatch.delenv(denv.ENV_PROMPT, raising=False)
     monkeypatch.delenv(denv.ENV_EVAL_TRACE, raising=False)
-    monkeypatch.delenv(denv.ENV_EVAL_EXPERIMENT, raising=False)
+    monkeypatch.delenv(denv.ENV_EVAL_TRACE_LEGACY, raising=False)
     monkeypatch.setattr(denv, "_prompt_versions", {}, raising=False)
-    monkeypatch.setattr(denv, "_mlflow_active", False, raising=False)
-    monkeypatch.setattr(loader, "_tracking_uri_set", False, raising=False)
+    denv.reset_eval_mirror_state()
     clear_prompt_cache()
     yield
+    denv.reset_eval_mirror_state()
     clear_prompt_cache()
 
 
@@ -53,10 +57,18 @@ def install_fake_fetch(monkeypatch, by_ref):
     return calls
 
 
+def activate(fake, *, dataset=None, items=None, label=None):
+    dataset = dataset or denv.DATASET_DIFY_DEEPEVAL
+    items = items if items is not None else [{"id": "jd_001", "input": "q", "expected_output": None, "metadata": {}}]
+    err = denv.init_eval_langfuse(dataset=dataset, items=items, label=label, client=fake)
+    assert err is None, err
+    return dataset
+
+
 class TestPreflight:
     def test_no_injection_returns_empty(self):
         assert denv.preflight_prompt_pins() == {}
-        assert denv.prompt_versions() == {}
+        assert denv.prompt_meta_section()["resolved_versions"] == {}
 
     def test_malformed_injection_raises_setup_error(self, monkeypatch):
         monkeypatch.setenv(denv.ENV_PROMPT, "judge.dify_eval")  # 缺 @ref
@@ -72,7 +84,9 @@ class TestPreflight:
         monkeypatch.setenv(denv.ENV_PROMPT, f"{JUDGE_DIFY_EVAL}@7")
         install_fake_fetch(monkeypatch, {(JUDGE_DIFY_EVAL, "7"): _RegistryPrompt(7, [{"role": "system", "content": "s"}])})
         assert denv.preflight_prompt_pins() == {JUDGE_DIFY_EVAL: f"{JUDGE_DIFY_EVAL}@v7"}
-        assert denv.prompt_versions() == {JUDGE_DIFY_EVAL: f"{JUDGE_DIFY_EVAL}@v7"}
+        assert denv.prompt_meta_section()["resolved_versions"] == {
+            JUDGE_DIFY_EVAL: f"{JUDGE_DIFY_EVAL}@v7"
+        }
 
     def test_alias_injection_records_resolved_number(self, monkeypatch):
         monkeypatch.setenv(denv.ENV_PROMPT, f"{JUDGE_DIFY_EVAL}@canary")
@@ -101,127 +115,170 @@ class TestPreflight:
         assert denv.prompt_meta_section()["resolved_versions"] == second
 
 
-class TestEvalMlflowInit:
-    def test_experiment_defaults_to_business_name_plus_suffix(self, monkeypatch):
-        import mlflow
+class TestEvalLangfuseInit:
+    """init 换轨:成功激活挂 run;平台失联只回错误说明(镜像故障不拦门禁,AC4)。"""
 
-        seen: dict = {}
-        monkeypatch.setattr(mlflow, "set_tracking_uri", lambda uri: seen.__setitem__("uri", uri))
-        monkeypatch.setattr(mlflow, "set_experiment", lambda name: seen.__setitem__("exp", name))
-        monkeypatch.setattr(settings, "MLFLOW_EXPERIMENT_NAME", "hr-agent", raising=False)
-        denv.init_eval_mlflow()
-        assert seen["exp"] == "hr-agent-deepeval"
-        assert loader._tracking_uri_set is True  # loader 不再把实验指回业务主实验
-        assert denv.eval_mlflow_active() is True
+    def test_defaults_activate_and_name_run(self, monkeypatch):
+        fake = FakeLangfuse()
+        activate(fake, label="canary")
+        assert denv.eval_langfuse_active() is True
+        assert denv.eval_dataset_name() == denv.DATASET_DIFY_DEEPEVAL
+        run = denv.eval_run_name()
+        assert run is not None and run.startswith(f"{denv.DATASET_DIFY_DEEPEVAL}-canary-")
+        stamp = run.rsplit("-", 1)[-1]
+        assert len(stamp) == 15 and stamp[8] == "_"  # UTC %Y%m%d_%H%M%S
 
-    def test_experiment_override_and_idempotent(self, monkeypatch):
-        import mlflow
+    def test_existing_dataset_not_recreated_missing_one_is(self):
+        known = FakeLangfuse(known_datasets={"jd-parse": "ds-existing"})
+        activate(known, dataset=denv.DATASET_JD_PARSE)
+        assert known.datasets_created == []  # get_dataset 命中,不再 create
 
-        calls: list = []
-        monkeypatch.setattr(mlflow, "set_tracking_uri", lambda uri: calls.append(uri))
-        monkeypatch.setattr(mlflow, "set_experiment", lambda name: calls.append(name))
-        monkeypatch.setenv(denv.ENV_EVAL_EXPERIMENT, "custom-eval")
-        denv.init_eval_mlflow()
-        denv.init_eval_mlflow()  # 幂等:第二次不再触碰
-        assert len(calls) == 2 and calls[1] == "custom-eval"
+        denv.reset_eval_mirror_state()  # 模拟新会话:同进程不允许挂第二个 dataset
+        fresh = FakeLangfuse()
+        activate(fresh, dataset=denv.DATASET_JD_GENERATE)
+        assert [d["name"] for d in fresh.datasets_created] == [denv.DATASET_JD_GENERATE]
+        assert fresh.items_written[0]["dataset_name"] == denv.DATASET_JD_GENERATE
 
-    def test_init_failure_propagates_for_usage_error(self, monkeypatch):
-        """server 没起:set_experiment 抛错必须原样上抛(conftest 翻 UsageError),不静默降级。"""
-        import mlflow
+    def test_idempotent_within_dataset(self):
+        fake = FakeLangfuse()
+        activate(fake)
+        before = (len(fake.items_written), denv.eval_run_name())
+        assert denv.init_eval_langfuse(
+            dataset=denv.DATASET_DIFY_DEEPEVAL, items=[{"id": "jd_001"}], client=fake
+        ) is None
+        assert (len(fake.items_written), denv.eval_run_name()) == before
 
-        def _boom(*a, **k):
-            raise ConnectionError("mlflow server down")
+    def test_second_dataset_rejected_keeps_first(self):
+        fake = FakeLangfuse()
+        activate(fake)
+        err = denv.init_eval_langfuse(
+            dataset=denv.DATASET_JD_PARSE, items=[{"id": "jp_x"}], client=fake
+        )
+        assert "不能再挂" in (err or "")
+        assert denv.eval_dataset_name() == denv.DATASET_DIFY_DEEPEVAL
 
-        monkeypatch.setattr(mlflow, "set_tracking_uri", _boom)
-        with pytest.raises(ConnectionError):
-            denv.init_eval_mlflow()
-        assert denv.eval_mlflow_active() is False
+    def test_keys_missing_is_soft_error_not_raise(self, monkeypatch):
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "LANGFUSE_PUBLIC_KEY", "", raising=False)
+        monkeypatch.setattr(settings, "LANGFUSE_SECRET_KEY", "", raising=False)
+        err = denv.init_eval_langfuse(dataset=denv.DATASET_DIFY_DEEPEVAL, items=[])
+        assert err and "未配置齐" in err
+        assert denv.eval_langfuse_active() is False
+        assert denv.mirror_error() == err
+
+    def test_auth_failure_is_soft(self):
+        fake = FakeLangfuse(auth_ok=False)
+        err = denv.init_eval_langfuse(dataset=denv.DATASET_JD_PARSE, items=[{"id": "jp_x"}], client=fake)
+        assert err and "auth_check" in err
+        assert denv.eval_langfuse_active() is False
+        assert fake.items_written == []
+
+    def test_dataset_init_failure_is_soft(self):
+        fake = FakeLangfuse()
+        fake.arm("create_dataset", ConnectionError("平台失联"))
+        err = denv.init_eval_langfuse(dataset=denv.DATASET_DIFY_DEEPEVAL, items=[{"id": "jd_001"}], client=fake)
+        assert err and "初建失败" in err
+        assert denv.eval_langfuse_active() is False
+
+    def test_all_items_fail_is_soft(self):
+        fake = FakeLangfuse()
+        fake.arm("create_dataset_item", RuntimeError("写入失败"))
+        err = denv.init_eval_langfuse(
+            dataset=denv.DATASET_JD_PARSE, items=[{"id": "jp_a"}, {"id": "jp_b"}], client=fake
+        )
+        assert err and "全部失败" in err
+        assert denv.eval_langfuse_active() is False
+
+    def test_eval_trace_flag_reads_new_and_legacy_env(self, monkeypatch):
+        assert denv.eval_trace_flag() is False
+        monkeypatch.setenv(denv.ENV_EVAL_TRACE_LEGACY, "1")
+        assert denv.eval_trace_flag() is True
+        monkeypatch.delenv(denv.ENV_EVAL_TRACE_LEGACY)
+        monkeypatch.setenv(denv.ENV_EVAL_TRACE, "on")
+        assert denv.eval_trace_flag() is True
 
 
 class TestEvalTrace:
     def test_inactive_is_passthrough(self):
+        fake = FakeLangfuse()
         with denv.eval_trace("jd_x") as span:
             assert span is None
+        assert fake.spans == [] and fake.calls == []
 
     def test_active_wraps_case_span_with_ab_tags(self, monkeypatch):
-        import json
-        import mlflow
-
-        events: list = []
-
-        class _Span:
-            def __enter__(self):
-                events.append("enter")
-                return "span-obj"
-
-            def __exit__(self, *exc):
-                events.append("exit")
-                return False
-
-        monkeypatch.setattr(mlflow, "start_span",
-                            lambda name=None, **kw: events.append(("start", name)) or _Span())
-        monkeypatch.setattr(mlflow, "update_current_trace",
-                            lambda tags=None, **kw: events.append(("tags", tags)))
-        monkeypatch.setattr(denv, "_mlflow_active", True, raising=False)
+        fake = FakeLangfuse()
+        activate(fake)
         monkeypatch.setenv(denv.ENV_PROMPT, f"{JUDGE_DIFY_EVAL}@7")
         monkeypatch.setattr(denv, "_prompt_versions", {JUDGE_DIFY_EVAL: f"{JUDGE_DIFY_EVAL}@v7"}, raising=False)
 
         with denv.eval_trace("jd_001") as span:
-            assert span == "span-obj"
+            assert span is fake.spans[-1]
 
-        assert ("start", "dify_eval:jd_001") in events
-        tags = dict(next(e[1] for e in events if isinstance(e, tuple) and e[0] == "tags"))
+        case_span = fake.span_by_name("dify_eval:jd_001")
+        assert case_span is not None
+        assert case_span.kwargs["as_type"] == "span"
+        tags = case_span.metadata()
         assert tags["eval_case_id"] == "jd_001"
         assert tags["eval_prompt_pin"] == f"{JUDGE_DIFY_EVAL}@7"
+        import json
+
         assert json.loads(tags["eval_prompt_versions"])[JUDGE_DIFY_EVAL] == f"{JUDGE_DIFY_EVAL}@v7"
-        assert events[-1] == "exit"
+        assert tags["eval_run"] == denv.eval_run_name()
+        assert case_span.exits, "span 必须闭环"
 
-    def test_exception_inside_span_still_closes(self, monkeypatch):
-        import mlflow
-
-        events: list = []
-
-        class _Span:
-            def __enter__(self):
-                return "span-obj"
-
-            def __exit__(self, *exc):
-                events.append("exit")
-                return False
-
-        monkeypatch.setattr(mlflow, "start_span", lambda name=None, **kw: _Span())
-        monkeypatch.setattr(mlflow, "update_current_trace", lambda tags=None, **kw: None)
-        monkeypatch.setattr(denv, "_mlflow_active", True, raising=False)
-
+    def test_exception_inside_span_still_closes(self):
+        fake = FakeLangfuse()
+        activate(fake)
         with pytest.raises(RuntimeError, match="用例炸了"):
             with denv.eval_trace("jd_x"):
                 raise RuntimeError("用例炸了")
-        assert events == ["exit"]  # 失败用例的 trace 也闭环,不漏活跃 span
+        assert fake.span_by_name("dify_eval:jd_x").exits  # 失败用例的 trace 也闭环
+
+    def test_span_start_failure_degrades_to_passthrough(self):
+        """平台在跑中失联:起 span 失败只记 mirror_error,用例照常跑完(镜像不拦门禁)。"""
+        fake = FakeLangfuse()
+        activate(fake)
+        fake.arm("start_as_current_observation", ConnectionError("exporter 挂了"))
+        ran = []
+        with denv.eval_trace("jd_x") as span:
+            assert span is None
+            ran.append(1)
+        assert ran == [1]
+        assert "jd_x" in (denv.mirror_error() or "")
+
+    def test_live_trace_coordinates_recorded_for_mirror(self):
+        fake = FakeLangfuse()
+        activate(fake)
+        with denv.eval_trace("jd_001") as span:
+            pass
+        assert denv._state["traces"]["jd_001"] == (span.trace_id, span.id)
 
 
 class TestMetaAndFlush:
     def test_meta_section_without_ab_records_none_injection(self):
         assert denv.prompt_meta_section() == {
-            "injection": None, "resolved_versions": {}, "mlflow_experiment": None,
+            "injection": None, "resolved_versions": {}, "langfuse_eval_run": None,
         }
+
+    def test_meta_section_active_records_run_name(self):
+        fake = FakeLangfuse()
+        activate(fake)
+        assert denv.prompt_meta_section()["langfuse_eval_run"] == denv.eval_run_name()
 
     def test_flush_inactive_returns_none(self):
         assert denv.flush_eval_traces() is None
 
-    def test_flush_error_is_reported_not_raised(self, monkeypatch):
-        """flush 失败只影响 UI 证据完整,不该把跑完的用例改判失败。"""
-        import mlflow
+    def test_flush_error_is_reported_not_raised(self):
+        """flush 失败只影响平台侧证据完整,不该把跑完的用例改判失败。"""
+        fake = FakeLangfuse()
+        activate(fake)
+        fake.arm("flush", OSError("exporter 挂了"))
+        assert "OSError" in (denv.flush_eval_traces() or "")
+        assert "OSError" in (denv.mirror_error() or "")
 
-        monkeypatch.setattr(denv, "_mlflow_active", True, raising=False)
-        monkeypatch.setattr(mlflow, "flush_trace_async_logging",
-                            lambda *a, **k: (_ for _ in ()).throw(OSError("exporter 挂了")))
-        assert "OSError" in denv.flush_eval_traces()
-
-    def test_flush_success_returns_none(self, monkeypatch):
-        import mlflow
-
-        called: list = []
-        monkeypatch.setattr(denv, "_mlflow_active", True, raising=False)
-        monkeypatch.setattr(mlflow, "flush_trace_async_logging", lambda *a, **k: called.append(1))
+    def test_flush_success_returns_none(self):
+        fake = FakeLangfuse()
+        activate(fake)
         assert denv.flush_eval_traces() is None
-        assert called == [1]
+        assert fake.flushes == 1
