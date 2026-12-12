@@ -28,6 +28,9 @@ ENV_LABEL = "JD_PARSE_LABEL"
 ENV_REPORT = "JD_PARSE_REPORT"
 RESULT_KEY = "jd_parse_result"
 
+# 镜像数据集名(与 dify_eval_env.DATASET_JD_PARSE 一致,改名要同步)
+DATASET_JD_PARSE = "jd-parse"
+
 REPORT_DIR = BACKEND_ROOT / "evals" / "reports"
 
 
@@ -51,6 +54,65 @@ def preflight_prompt_pins() -> Dict[str, str]:
     from dify_eval_env import preflight_prompt_pins as _f
 
     return _f()
+
+
+# ---- 评估镜像面(Issue #20:三套件共用 dify_eval_env 单点 shim) ----
+
+def init_eval_langfuse(**kw: Any) -> Optional[str]:
+    """挂镜像会话(dataset/items/label…全 kw 透传);返回错误说明或 None,**永不抛**。"""
+    _ensure_dify_path()
+    from dify_eval_env import init_eval_langfuse as _f
+
+    return _f(**kw)
+
+
+def mirror_eval_traces(rows: List[Dict[str, Any]], summary: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    _ensure_dify_path()
+    from dify_eval_env import mirror_eval_traces as _f
+
+    return _f(rows, summary)
+
+
+def flush_eval_traces() -> Optional[str]:
+    _ensure_dify_path()
+    from dify_eval_env import flush_eval_traces as _f
+
+    return _f()
+
+
+def eval_langfuse_active() -> bool:
+    _ensure_dify_path()
+    from dify_eval_env import eval_langfuse_active as _f
+
+    return _f()
+
+
+def eval_trace_flag() -> bool:
+    _ensure_dify_path()
+    from dify_eval_env import eval_trace_flag as _f
+
+    return _f()
+
+
+def eval_mirror_state() -> Dict[str, Any]:
+    _ensure_dify_path()
+    from dify_eval_env import eval_mirror_state as _f
+
+    return _f()
+
+
+def mirror_error() -> Optional[str]:
+    _ensure_dify_path()
+    from dify_eval_env import mirror_error as _f
+
+    return _f()
+
+
+def print_mirror_summary(state: Optional[Dict[str, Any]], error: Optional[str] = None) -> None:
+    _ensure_dify_path()
+    from dify_eval_env import print_mirror_summary as _f
+
+    return _f(state, error)
 
 
 def judge_enabled() -> bool:

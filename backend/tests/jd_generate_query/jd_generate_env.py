@@ -33,9 +33,12 @@ RESULT_KEY = "jd_generate_result"
 
 # 与 dify 套件共用的注入开关(值与 dify_eval_env 一致,改名要同步)
 ENV_PROMPT = "PROMPT"
-ENV_EVAL_TRACE = "EVAL_MLFLOW_TRACE"
+ENV_EVAL_TRACE = "EVAL_LANGFUSE_TRACE"  # #20 换轨;旧名 EVAL_MLFLOW_TRACE 仍被 shim 兼容读
 ENV_KEEP_PLUGIN = "DIFY_EVAL_KEEP_DEEPEVAL_PLUGIN"
 ENV_DISABLE_JUDGE = "EVAL_DISABLE_JUDGE"
+
+# 镜像数据集名(与 dify_eval_env.DATASET_JD_GENERATE 一致,改名要同步)
+DATASET_JD_GENERATE = "jd-generate-query"
 
 REPORT_DIR = BACKEND_ROOT / "evals" / "reports"
 
@@ -72,18 +75,19 @@ def preflight_prompt_pins() -> dict:
     return _f()
 
 
-def init_eval_mlflow() -> None:
+def init_eval_langfuse(**kw: Any) -> Optional[str]:
+    """挂镜像会话(dataset/items/label…全 kw 透传);返回错误说明或 None,**永不抛**。"""
     _ensure_dify_path()
-    from dify_eval_env import init_eval_mlflow as _f
+    from dify_eval_env import init_eval_langfuse as _f
 
-    _f()
+    return _f(**kw)
 
 
-def eval_trace(case_id: str):
+def mirror_eval_traces(rows: list, summary: Optional[dict] = None) -> Optional[str]:
     _ensure_dify_path()
-    from dify_eval_env import eval_trace as _f
+    from dify_eval_env import mirror_eval_traces as _f
 
-    return _f(case_id)
+    return _f(rows, summary)
 
 
 def flush_eval_traces() -> Optional[str]:
@@ -93,11 +97,39 @@ def flush_eval_traces() -> Optional[str]:
     return _f()
 
 
-def eval_experiment_name() -> str:
+def eval_langfuse_active() -> bool:
     _ensure_dify_path()
-    from dify_eval_env import eval_experiment_name as _f
+    from dify_eval_env import eval_langfuse_active as _f
 
     return _f()
+
+
+def eval_mirror_state() -> dict:
+    _ensure_dify_path()
+    from dify_eval_env import eval_mirror_state as _f
+
+    return _f()
+
+
+def mirror_error() -> Optional[str]:
+    _ensure_dify_path()
+    from dify_eval_env import mirror_error as _f
+
+    return _f()
+
+
+def eval_trace_flag() -> bool:
+    _ensure_dify_path()
+    from dify_eval_env import eval_trace_flag as _f
+
+    return _f()
+
+
+def print_mirror_summary(state: Optional[dict], error: Optional[str] = None) -> None:
+    _ensure_dify_path()
+    from dify_eval_env import print_mirror_summary as _f
+
+    return _f(state, error)
 
 
 def prompt_meta_section() -> dict:

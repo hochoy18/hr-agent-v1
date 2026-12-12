@@ -26,18 +26,51 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 import jd_parse_env as env  # noqa: E402
-from jd_parse_cases import DEFAULT_CASES_PATH  # noqa: E402
+from jd_parse_cases import DEFAULT_CASES_PATH, load_cases  # noqa: E402
 
 RESULT_KEY = env.RESULT_KEY
 
 _state: Dict[str, Any] = {"pins": None, "rows": {}}
 
 
+def _mirror_items() -> list:
+    """dataset items = 用例集 golden 镜像(AC2):input=原文,expected_output=断言
+    三件套,metadata=身份/tags。读盘坏 → 空集,由 init 软暴露。"""
+    try:
+        cases = load_cases()
+    except Exception:
+        return []
+    return [
+        {
+            "id": c.id,
+            "input": c.message,
+            "expected_output": {
+                "expected": c.expected,
+                "missing": c.missing,
+                "absent_text": c.absent_text,
+            },
+            "metadata": {"name": c.name, "tags": list(c.tags), "source": c.source},
+        }
+        for c in cases
+    ]
+
+
 def pytest_configure(config: pytest.Config) -> None:
     prompt_env = (os.getenv("PROMPT") or "").strip()
     if prompt_env:
-        # 坏 pin 直接抛 EvalSetupError → 整场 UsageError,不静默回退
+        # 坏 pin 直接抛 EvalSetupError → 整场 UsageError,不静默回退(版本诚实红线)
         _state["pins"] = env.preflight_prompt_pins()
+    # 镜像(Issue #20):controller 单点;平台故障只告警不拦门禁;
+    # 活体/PROMPT/显式 trace 开关任一在场即挂会话("每次 run 都镜像",与 dify 同口径)
+    if not prompt_env and not env.live_enabled() and not env.eval_trace_flag():
+        return
+    if hasattr(config, "workerinput"):
+        return
+    err = env.init_eval_langfuse(
+        dataset=env.DATASET_JD_PARSE, items=_mirror_items(), label=env.run_label()
+    )
+    if err:
+        print(f"[warn] 评估镜像未激活(不影响评测与门禁):{err}", file=sys.stderr)
 
 
 def pytest_collection_modifyitems(items) -> None:
@@ -105,6 +138,18 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         "summary": summary,
         "cases": sorted(executed, key=lambda r: r["case_id"]),
     }
+    # 镜像顺序:先 mirror 后 flush,报告 mirror_error 覆盖到 session 末(AC4 不冒充绿灯)
+    mirror = env.mirror_eval_traces(report["cases"], summary)
+    if mirror:
+        print(f"[warn] 评估镜像不完整(门禁不受影响,本地报告为真源):{mirror}", file=sys.stderr)
+    flush_err = env.flush_eval_traces()
+    if flush_err:
+        print(f"[warn] 评估 trace flush 失败(Langfuse UI 可能缺条):{flush_err}", file=sys.stderr)
+    report["_meta"]["mirror_error"] = env.mirror_error()
+    st = env.eval_mirror_state() if env.eval_langfuse_active() else None
+    if st:
+        report["_meta"]["langfuse_mirror"] = st
+    env.print_mirror_summary(st, env.mirror_error())
     env.REPORT_DIR.mkdir(parents=True, exist_ok=True)
     default_path = env.REPORT_DIR / f"jd_parse_{report['_meta']['label']}_{env.utc_stamp()}.json"
     default_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

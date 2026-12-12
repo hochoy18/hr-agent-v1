@@ -31,6 +31,8 @@ htmlcov/
 .deepeval/
 # junit 是 CI 产物，报告 JSON 才入库（Dify deepeval 套件）
 backend/evals/reports/junit_*.xml
+# P6 演练与平台对账的本地证据（scripts/test_langfuse_p6_eval_mirror.py 收留，不入库）
+backend/evals/reports/p6_mirror_keep/
 
 # 前端
 node_modules/

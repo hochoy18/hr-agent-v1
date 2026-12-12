@@ -3,13 +3,14 @@
 职责(同 `tests/jd_parse_deepeval/conftest.py` 纪律,叠加 dify 套件的证据面):
 1. 门禁——默认活体两文件全 skip(`EVAL_RUN_LIVE_JD_GENERATE=1` 才真连 Dify/裁判);
    selfcheck 与草稿文件不受门禁(静态,零网络)。
-2. 钉注入预检——`PROMPT` 在场时先 init_eval_mlflow 再 preflight_prompt_pins,
-   坏了整场 UsageError 红(版本诚实);仅活体无钉法时 mlflow init 失败降级为
-   报告里的 mlflow_init_error,不拦评测。
+2. 钉注入预检——`PROMPT` 在场时 preflight_prompt_pins 坏了整场 UsageError 红
+   (版本诚实);镜像(Issue #20 换轨)`init_eval_langfuse` 失败只进报告
+   `_meta.mirror_error` 与 stderr 告警,不拦评测——本地报告是门禁真源。
 3. 报告——session 结束写 `evals/reports/jd_generate_<label>_<UTC>.json`
-   (可 `JD_GENERATE_REPORT` 指定路径),并在 mlflow 评估实验
-   (`{MLFLOW_EXPERIMENT_NAME}-deepeval`)起一条 `jd-generate-ab-*` run:
-   四线指标 log_metrics + 逐用例明细 log_table,证据与 jd_parse 留档同格。
+   (可 `JD_GENERATE_REPORT` 指定路径),并把执行行镜像进 Langfuse dataset
+   `jd-generate-query`(environment=evaluation)一条 `<dataset>-<label>-<UTC>` run:
+   逐用例四线分数 create_score(名=报告字段名)、旧版 A/B 数据进 trace metadata、
+   summary 指标挂 dataset_run——替代旧 MLflow 时代的 log_metrics/log_table。
 导入纪律:跨目录引用一律走 jd_generate_env shim;测试文件不 import conftest,
 release 断言取数经 `release_rows` fixture 暴露的进程内行表。
 """
@@ -29,12 +30,30 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 import jd_generate_env as env  # noqa: E402
-from jd_generate_cases import CASES_DIR  # noqa: E402
+from jd_generate_cases import CASES_DIR, load_cases  # noqa: E402
 
 RESULT_KEY = env.RESULT_KEY
 LIVE_FILES = {"test_jd_generate_live.py", "test_jd_generate_release.py"}
 
-_state: Dict[str, Any] = {"pins": None, "rows": {}, "mlflow_error": None}
+_state: Dict[str, Any] = {"pins": None, "rows": {}}
+
+
+def _mirror_items() -> List[Dict[str, Any]]:
+    """dataset items = 用例集 golden 镜像(AC2):input=需求原文,
+    expected_output=rubric,metadata=身份/category/tags。读盘坏 → 空集,由 init 软暴露。"""
+    try:
+        cases = load_cases()
+    except Exception:
+        return []
+    return [
+        {
+            "id": c.id,
+            "input": c.message,
+            "expected_output": c.rubric,
+            "metadata": {"name": c.name, "category": c.category, "tags": list(c.tags), "source": c.source},
+        }
+        for c in cases
+    ]
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -45,20 +64,23 @@ def pytest_configure(config: pytest.Config) -> None:
             config.pluginmanager.unregister(plugin)
 
     prompt_env = (os.getenv(env.ENV_PROMPT) or "").strip()
-    if not prompt_env and not env.live_enabled():
+    # 活体/PROMPT/显式 trace 开关任一在场即挂镜像会话(与 dify/jd_parse 同口径)
+    if not prompt_env and not env.live_enabled() and not env.eval_trace_flag():
         return
-    # 顺序固定先 init 后 preflight:预检的 registry 取数要关联进 -deepeval 实验(见 dify_eval_env)
-    try:
-        env.init_eval_mlflow()
-    except Exception as exc:
-        _state["mlflow_error"] = f"{type(exc).__name__}: {exc}"
-        if prompt_env:
-            raise pytest.UsageError(f"评估 A/B 装配失败(PROMPT 在场必须可挂实验):{_state['mlflow_error']}") from exc
+    # 预检硬红在前(#20 后 preflight 不再依赖 init 的实验关联,顺序翻转)
     if prompt_env:
         try:
             _state["pins"] = env.preflight_prompt_pins()
         except Exception as exc:
             raise pytest.UsageError(f"PROMPT 注入预检失败: {exc}") from exc
+    # 镜像是 controller 单点:worker 里用例体不起 span,不必 init
+    if hasattr(config, "workerinput"):
+        return
+    err = env.init_eval_langfuse(
+        dataset=env.DATASET_JD_GENERATE, items=_mirror_items(), label=env.run_label()
+    )
+    if err:
+        print(f"[warn] 评估镜像未激活(不影响评测与门禁):{err}", file=sys.stderr)
 
 
 def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool:
@@ -168,7 +190,6 @@ def _build_documents(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
             env.ENV_DISABLE_JUDGE: os.getenv(env.ENV_DISABLE_JUDGE),
             "EVAL_JUDGE_MODEL": os.getenv("EVAL_JUDGE_MODEL"),
         },
-        "mlflow_error": _state["mlflow_error"],
     }
     skipped = [r for r in rows if r.get("skipped_infra")]
     return {
@@ -180,66 +201,25 @@ def _build_documents(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-_TABLE_FIELDS = (
-    "case_id", "category", "new_source", "has_outputs", "skipped_infra", "case_pass",
-    "new_format_pass", "new_compliance_pass", "new_fidelity_pass",
-    "old_format_pass", "old_compliance_pass",
-    "new_rule_score", "old_rule_score", "alignment_score", "rubric_score",
-    "compliance_score", "arena_winner", "new_chars", "old_chars",
-    "new_latency_s", "old_latency_s",
-)
-
-
-def _log_mlflow(summary: Dict[str, Any], rows: List[Dict[str, Any]]) -> None:
-    executed = [r for r in rows if not r.get("skipped_infra") and r.get("has_outputs")]
-    if not executed:
-        return
-    try:
-        import mlflow
-
-        metric_names = (
-            "compliance_pass_rate", "format_pass_rate", "avg_alignment",
-            "arena_new_win_rate", "case_pass_rate", "fidelity_pass_rate",
-            "avg_rubric", "avg_compliance_judge", "avg_new_rule_score",
-            "avg_old_rule_score", "old_format_pass_rate", "old_compliance_pass_rate",
-        )
-        with mlflow.start_run(run_name=f"jd-generate-ab-{env.run_label()}-{env.utc_stamp()}"):
-            mlflow.log_metrics({k: float(summary[k]) for k in metric_names if summary.get(k) is not None})
-            mlflow.log_params({
-                "suite": "jd_generate_query",
-                "label": env.run_label(),
-                "new_source": ",".join(summary.get("_new_source", [])),
-                "judge_enabled": str(summary.get("_judge_enabled")),
-            })
-            table = [{k: r.get(k) for k in _TABLE_FIELDS} for r in executed]
-            # 此版本 mlflow.log_table 只收 DataFrame/dict of lists(list[dict] 直接抛)
-            import pandas as pd
-
-            mlflow.log_table(data=pd.DataFrame(table), artifact_file="jd_generate_eval_details.json")
-    except Exception as exc:
-        _state["mlflow_error"] = f"log_mlflow: {type(exc).__name__}: {exc}"
-
-
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    try:
-        err = env.flush_eval_traces()
-    except Exception as exc:
-        err = f"flush_eval_traces: {type(exc).__name__}: {exc}"
-    if err:
-        print(f"[warn] 评估 trace flush 失败(MLflow UI 可能缺条):{err}", file=sys.stderr)
     if hasattr(session.config, "workerinput"):
-        return
+        return  # xdist：只有 controller 镜像与写报告(worker 里镜像未激活,flush 空转)
     rows = list(_state["rows"].values())
     if not rows:
         return
     document = _build_documents(rows)
-    document["_meta"]["judge_enabled"] = document["_meta"]["judge_enabled"]
-    document["summary"]["_new_source"] = document["_meta"]["new_source"]
-    document["summary"]["_judge_enabled"] = document["_meta"]["judge_enabled"]
-    _log_mlflow(document["summary"], rows)
-    document["_meta"]["mlflow_error"] = _state["mlflow_error"]
-    document["summary"].pop("_new_source")
-    document["summary"].pop("_judge_enabled")
+
+    # 镜像顺序:先 mirror 后 flush,报告里的 mirror_error 才是到 session 末的完整现场
+    #（未验证绝不冒充绿灯,AC4）。只镜像执行行——skip 现场留在本地报告,平台不留空 trace。
+    mirror = env.mirror_eval_traces(document["cases"], document["summary"])
+    if mirror:
+        print(f"[warn] 评估镜像不完整(门禁不受影响,本地报告为真源):{mirror}", file=sys.stderr)
+    flush_err = env.flush_eval_traces()
+    if flush_err:
+        print(f"[warn] 评估 trace flush 失败(Langfuse UI 可能缺条):{flush_err}", file=sys.stderr)
+    document["_meta"]["mirror_error"] = env.mirror_error()
+    if env.eval_langfuse_active():
+        document["_meta"]["langfuse_mirror"] = env.eval_mirror_state()
 
     env.REPORT_DIR.mkdir(parents=True, exist_ok=True)
     default_path = env.REPORT_DIR / f"jd_generate_{document['_meta']['label']}_{env.utc_stamp()}.json"
@@ -255,6 +235,7 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
           f"合规 {s['compliance_pass_rate']}｜格式 {s['format_pass_rate']}｜"
           f"对齐 {s['avg_alignment']}｜新版胜率 {s['arena_new_win_rate']}")
     print(f"旧版对照:格式 {s['old_format_pass_rate']}｜合规 {s['old_compliance_pass_rate']}")
-    if _state["mlflow_error"]:
-        print(f"[warn] mlflow:{_state['mlflow_error']}")
+    env.print_mirror_summary(
+        document["_meta"].get("langfuse_mirror"), document["_meta"].get("mirror_error")
+    )
     print(f"[jd_generate] report -> {default_path}")

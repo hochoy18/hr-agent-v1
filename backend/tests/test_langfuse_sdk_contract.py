@@ -30,15 +30,52 @@ def _params(fn) -> set:
 
 # (方法名, 我们实际传/依赖的关键字参数子集)
 SDK_CONTRACT = [
-    ("start_as_current_observation", {"name", "as_type", "prompt", "trace_context", "input", "model"}),
+    ("start_as_current_observation", {"name", "as_type", "prompt", "trace_context", "input", "model", "metadata", "output"}),
     ("get_prompt", {"name", "version", "label", "cache_ttl_seconds"}),
     ("create_prompt", {"name", "prompt", "labels", "tags", "type", "commit_message"}),
     ("update_prompt", {"name", "version", "new_labels"}),
     ("flush", set()),
     ("auth_check", set()),
+    # Issue #20 评估镜像面(dify_eval_env shim 调用点):
+    ("create_dataset", {"name", "description"}),
+    ("get_dataset", {"name"}),
+    ("create_dataset_item", {"dataset_name", "id", "input", "expected_output", "metadata"}),
+    ("create_score", {"name", "value", "data_type", "trace_id", "observation_id",
+                      "dataset_run_id", "environment", "comment"}),
     # 注:langfuse 模块级 get_client() 是 SDK 单例入口;本仓不用它——client 构造在
     # app/prompts/platform.get_client 自建(见其 docstring),故不入本契约。
+    # ⚠️ 私有耦合(shim 标了注释,失联即退稳定兜底 id,不炸门禁):
+    ("_create_experiment_id", {"project_id", "dataset_id", "run_name"}),
+    ("_get_project_id", set()),
 ]
+
+
+class TestExperimentAttributeContract:
+    """镜像 run 关联靠 OTel 属性直写——属性常量名与服务端合成口径必须对得上。"""
+
+    def test_experiment_constants_values(self):
+        from langfuse import LangfuseOtelSpanAttributes as A
+
+        assert A.EXPERIMENT_ID == "langfuse.experiment.id"
+        assert A.EXPERIMENT_NAME == "langfuse.experiment.name"
+        assert A.EXPERIMENT_DATASET_ID == "langfuse.experiment.dataset.id"
+        assert A.EXPERIMENT_ITEM_ID == "langfuse.experiment.item.id"
+        assert A.EXPERIMENT_ITEM_EXPECTED_OUTPUT == "langfuse.experiment.item.expected_output"
+        assert A.EXPERIMENT_ITEM_METADATA == "langfuse.experiment.item.metadata"
+        assert A.EXPERIMENT_METADATA == "langfuse.experiment.metadata"
+        assert A.EXPERIMENT_ITEM_ROOT_OBSERVATION_ID == "langfuse.experiment.item.root_observation_id"
+        assert A.ENVIRONMENT == "langfuse.environment"
+
+    def test_score_and_dataset_rest_surface(self):
+        """v5 已无 dataset_run_items REST(实测)——run 只能经 trace 属性合成;
+        若哪天平台加回 create_run_item,这里先红,提示镜像路径可以简化。"""
+        from langfuse.api.datasets.client import DatasetsClient
+
+        assert not hasattr(DatasetsClient, "create_run_item"), (
+            "DatasetsClient 出现了 create_run_item:复核 Issue #20 镜像是否改用显式 run 写入"
+        )
+        methods = {m for m in dir(DatasetsClient) if not m.startswith("_")}
+        assert {"create", "get", "list"} <= methods
 
 
 class TestLangfuseSurfaceContract:
@@ -94,6 +131,8 @@ class TestCallSitesMatchContract:
         "scripts/test_langfuse_p2_prompts.py",
         "app/prompts/platform.py",
         "app/prompts/sync.py",
+        # Issue #20 评估镜像:shim 是评估侧唯一的 client 触点(三套件都经它)
+        "tests/dify_deepeval/dify_eval_env.py",
     ])
     def test_no_uncontracted_client_calls(self, rel_path):
         calls = self._client_calls(rel_path)
