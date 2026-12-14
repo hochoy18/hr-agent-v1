@@ -4,7 +4,9 @@
 - **调用点只断言解析行为与名字绑定**,期望字节由 catalog 事实源 + 数据块组装
   (不复制文案字面);白名单关闭态与迁移前逐字节一致的总判据在
   scripts/prompt_render_diff.py 的 `interview.*`/`judge.*` 键;真实 registry
-  开启态复核与回滚演练见 scripts/test_mlflow_p5_interview_chain.py;
+  开启态复核见 scripts/test_langfuse_p2_prompts.py(回滚机制钉在本文件,操作面
+  见 docs/runbook-langfuse.md §四 三板斧;MLflow 时代 p5 演练脚本已随 Issue #21
+  净退场删除,历史见 git);
 - fake registry 替换 ``loader._fetch_from_registry``,全程不连真实 server;
 - **AC2 钉住**:rules JSON 渲染的档位文本按数据块素材处理——模板字面里只有
   ``{{rule_header}}/{{field_definitions}}/{{scoring_rules}}`` 槽、无烘焙档位文本,

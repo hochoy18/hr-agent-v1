@@ -4,8 +4,10 @@
 - **调用点只断言解析行为与名字绑定**,期望字节由 catalog 事实源 + 数据块组装
   (不复制指令文案字面);白名单关闭态与迁移前逐字节一致的总判据在
   scripts/prompt_render_diff.py 的 `editing.*`/`resources.*`/`jd.*`/`interview.*`
-  T7 十二键(基线捕获自未重构代码);真实 registry 开启态复核与回滚演练见
-  scripts/test_mlflow_p7_editing_resources_chain.py;
+  T7 十二键(基线捕获自未重构代码);真实 registry 开启态复核见
+  scripts/test_langfuse_p2_prompts.py(回滚机制钉在本文件,操作面见
+  docs/runbook-langfuse.md §四 三板斧;MLflow 时代 p7 演练脚本已随 Issue #21
+  净退场删除,历史见 git);
 - fake registry 替换 ``loader._fetch_from_registry``,全程不连真实 server;
 - **AC2 钉住**:agent 链与 REST 端点共用 dify_queries 两个 builder(T1 已合一),
   loader 化后同一段送 Dify 的文本只挂 `jd.generate_query`/`criteria.generate_query`
@@ -241,9 +243,13 @@ class TestTemplateShapes:
         assert '"resource_type":"jd|resume|interview|exam|unknown"' in RESOURCES_DELETE_REQUEST_PARSE_USER
 
     def test_generate_query_slot_shapes(self):
-        """两个 Dify query 骨架:标签行整段走 {{label_lines}} 块值,无标签时为空串。"""
+        """两个 Dify query 骨架:标签行整段走 {{label_lines}} 块值,无标签时为空串。
+
+        jd 骨架引导锚 = PR #15 优化后的 Markdown 结构版(旧单句引导已退役为
+        dify_queries.py 里的对照注释),需求数据块锚 【招聘需求】 全 catalog 唯一。"""
         assert "{{requirements}}{{label_lines}}" in JD_GENERATE_QUERY_USER
-        assert JD_GENERATE_QUERY_USER.startswith("请基于以下招聘需求生成一份")
+        assert JD_GENERATE_QUERY_USER.lstrip().startswith("# 角色")
+        assert "【招聘需求】\n{{requirements}}{{label_lines}}" in JD_GENERATE_QUERY_USER
         assert (
             "总分100分。\n\n{{jd_content}}\n\n请包含技能匹配" in CRITERIA_GENERATE_QUERY_USER
         )
@@ -409,7 +415,7 @@ class TestNoSecondAccount:
                 return "".join(m["content"] for m in template)
             return str(template)  # 片段类 str 模板(fragments.memory_header)
 
-        jd_leads = [n for n in PROMPTS if "请基于以下招聘需求生成一份" in _joined(n)]
+        jd_leads = [n for n in PROMPTS if "【招聘需求】" in _joined(n)]
         cr_leads = [n for n in PROMPTS if "生成简历初筛评分标准，总分100分" in _joined(n)]
         assert jd_leads == [JD_GENERATE_QUERY]
         assert cr_leads == [CRITERIA_GENERATE_QUERY]
@@ -432,7 +438,8 @@ class TestNoSecondAccount:
                 return {"answer": "x"}
 
         monkeypatch.setattr(hwe, "DifyService", _Dify)
-        marked = JD_GENERATE_QUERY_USER.replace("请基于以下招聘需求生成一份", "【v2】请基于以下招聘需求生成一份")
+        # 骨架以 \n 开头(PR #15 结构版),标记直接前缀化,startswith 判据不依赖引导句位置
+        marked = "【v2】" + JD_GENERATE_QUERY_USER
         calls = install_fakes(monkeypatch, {
             JD_GENERATE_QUERY: _RegistryPrompt(version=2, prompt=[{"role": "user", "content": marked}]),
         })

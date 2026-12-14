@@ -177,7 +177,7 @@ def _mirror_items() -> List[Dict[str, Any]]:
 
 def setup_prompt_ab(config: pytest.Config) -> None:
     """T6 注入预检 + #20 评估镜像装配:活体跑(`EVAL_RUN_LIVE_DIFY=1`)、`PROMPT=…`
-    (钉版本)或 `EVAL_LANGFUSE_TRACE=1`(旧名 `EVAL_MLFLOW_TRACE` 仍兼容)任一在场,
+    (钉版本)或 `EVAL_LANGFUSE_TRACE=1`(#21 净退场:旧名已不兼容)任一在场,
     即预检注入并挂上 Langfuse 镜像会话——"每次 run 都镜像"(AC1),与 jd 两套同口径。
 
     红线一分为二(#20 换轨纪律):

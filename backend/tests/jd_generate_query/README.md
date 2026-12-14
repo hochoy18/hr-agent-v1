@@ -26,10 +26,9 @@
 
 ---
 
-## 第三步：发布前评测脚本（DeepEval + MLflow 卡点）
+## 第三步：发布前评测脚本（DeepEval 指标 + 四线卡点蓝图）
 
 ```python
-import mlflow
 from deepeval.metrics import (
     PatternMatchMetric,
     PromptAlignmentMetric,
@@ -82,54 +81,53 @@ arena_metric = ArenaGEval(
 
 
 def evaluate_jd_prompt_release(dataset, old_graph, new_graph):
-    mlflow.set_experiment("hr-jd-prompt-release")
+    # 蓝图核心循环。逐行可运行实现 = 本目录 live/release/conftest 三件套(见第五步);
+    # 记录面:records/metrics 落本地 JSON 报告 + Langfuse dataset run 镜像
+    # (逐用例四线 create_score、summary 挂 run)——Issue #20 换轨后的口径。
     records = []
     new_wins = 0
 
-    with mlflow.start_run(run_name="jd-prompt-v2-pre-release"):
-        for idx, item in enumerate(dataset):
-            user_input = item["input"]
-            old_out = old_graph.invoke({"messages": [("user", user_input)]})["messages"][-1].content
-            new_out = new_graph.invoke({"messages": [("user", user_input)]})["messages"][-1].content
+    for idx, item in enumerate(dataset):
+        user_input = item["input"]
+        old_out = old_graph.invoke({"messages": [("user", user_input)]})["messages"][-1].content
+        new_out = new_graph.invoke({"messages": [("user", user_input)]})["messages"][-1].content
 
-            # 单版本质量与红线评测
-            new_case = LLMTestCase(input=user_input, actual_output=new_out)
-            format_metric.measure(new_case)
-            alignment_metric.measure(new_case)
-            compliance_metric.measure(new_case)
+        # 单版本质量与红线评测
+        new_case = LLMTestCase(input=user_input, actual_output=new_out)
+        format_metric.measure(new_case)
+        alignment_metric.measure(new_case)
+        compliance_metric.measure(new_case)
 
-            # 新旧版本盲测 PK
-            arena_case = ArenaTestCase(
-                contestants=[
-                    Contestant(name="old", test_case=LLMTestCase(input=user_input, actual_output=old_out)),
-                    Contestant(name="new", test_case=new_case),
-                ]
-            )
-            arena_metric.measure(arena_case)
-            if arena_metric.winner == "new":
-                new_wins += 1
+        # 新旧版本盲测 PK
+        arena_case = ArenaTestCase(
+            contestants=[
+                Contestant(name="old", test_case=LLMTestCase(input=user_input, actual_output=old_out)),
+                Contestant(name="new", test_case=new_case),
+            ]
+        )
+        arena_metric.measure(arena_case)
+        if arena_metric.winner == "new":
+            new_wins += 1
 
-            records.append({
-                "id": idx,
-                "category": item["category"],  # 如：残缺字段/合规陷阱
-                "format_pass": format_metric.is_successful(),
-                "alignment_score": alignment_metric.score,
-                "compliance_score": compliance_metric.score,
-                "compliance_reason": compliance_metric.reason,
-                "arena_winner": arena_metric.winner,
-                "arena_reason": arena_metric.reason,
-                "new_output": new_out,
-            })
+        records.append({
+            "id": idx,
+            "category": item["category"],  # 如：残缺字段/合规陷阱
+            "format_pass": format_metric.is_successful(),
+            "alignment_score": alignment_metric.score,
+            "compliance_score": compliance_metric.score,
+            "compliance_reason": compliance_metric.reason,
+            "arena_winner": arena_metric.winner,
+            "arena_reason": arena_metric.reason,
+            "new_output": new_out,
+        })
 
-        total = len(dataset)
-        metrics = {
-            "format_pass_rate": sum(r["format_pass"] for r in records) / total,
-            "avg_alignment": sum(r["alignment_score"] for r in records) / total,
-            "compliance_pass_rate": sum(r["compliance_score"] == 1.0 for r in records) / total,
-            "arena_new_win_rate": new_wins / total,
-        }
-        mlflow.log_metrics(metrics)
-        mlflow.log_table(data=records, artifact_file="jd_eval_details.json")
+    total = len(dataset)
+    metrics = {
+        "format_pass_rate": sum(r["format_pass"] for r in records) / total,
+        "avg_alignment": sum(r["alignment_score"] for r in records) / total,
+        "compliance_pass_rate": sum(r["compliance_score"] == 1.0 for r in records) / total,
+        "arena_new_win_rate": new_wins / total,
+    }
 
     # ================= 发布前上线卡点 =================
     assert metrics["compliance_pass_rate"] == 1.0, "存在福利编造或歧视词汇，禁止上线！"
@@ -143,7 +141,8 @@ def evaluate_jd_prompt_release(dataset, old_graph, new_graph):
 
 ## 第四步：发布前人工抽检（最后一道防线）
 
-自动化跑通后，在 MLflow UI 打开 `jd_eval_details.json`，花 5 分钟做两件事即可安心发布：
+自动化跑通后，打开本轮落盘的 JSON 报告（Langfuse Datasets 页对应 dataset run 的逐例
+trace metadata 有同一现场），花 5 分钟做两件事即可安心发布：
 
 1. **看 `arena_winner == "old"` 的行**：确认新版输给旧版的原因是不是因为“旧版瞎编了福利看起来更丰满”（如果是，说明新版其实是对的）。
 2. **抽查 2~3 条“空技能补全”的生成结果**：让业务方（HR）看一眼补全的技能栈是否符合公司真实职级水平，避免 AI 补全的技术栈过时或偏离业务。
@@ -153,17 +152,18 @@ def evaluate_jd_prompt_release(dataset, old_graph, new_graph):
 ## 第五步：本目录实现版怎么跑(2026-12-07 落地)
 
 上面第三步的草稿代码在本工程**跑不起来**(`PromptAlignmentMetric` 构造要求
-OPENAI_API_KEY,而裁判走 Qwen 兼容端点),等价实现已拆进本目录 7 个文件,草稿
-`test_jd_generate.py` 仅保留为蓝图、收集期被 conftest 豁免。
+OPENAI_API_KEY,而裁判走 Qwen 兼容端点),等价实现已拆进本目录 7 个文件。草稿文件
+`test_jd_generate.py`(MLflow 时代样板蓝图)已随 Issue #21 净退场删除,蓝图本身
+就留在上面第三步。
 
 ### 文件地图
 
 | 文件 | 职责 |
 | --- | --- |
-| `jd_generate_env.py` | 跨目录导入 shim:复用 dify 套件的 PROMPT 钉注入/mlflow/trace/裁判;新版模板双源开关 |
+| `jd_generate_env.py` | 跨目录导入 shim:复用 dify 套件的 PROMPT 钉注入/评估镜像/裁判;新版模板双源开关 |
 | `jd_generate_cases.py` | 加载并校验 `evals/agent_cases/jd_generate_query/*.json`(20 例,含 fields/forbidden_output/must_contain);旧版基线常量;模板渲染 |
 | `jd_generate_rules.py` | 0-token 确定性引擎:`format.*`(格式纯净)/`compliance.*`(歧视词、编造福利/薪资,硬红线)/`fidelity.*`(用例事实断言)/`soft.*`(补写学历/经验只记分) |
-| `conftest.py` | 活体门禁、PROMPT 预检、报告落盘 + MLflow run(log_metrics/log_table) |
+| `conftest.py` | 活体门禁、PROMPT 预检、报告落盘 + Langfuse dataset run 镜像(四线 create_score、summary 挂 run) |
 | `test_jd_generate_live.py` | 每用例同场 old/new 双跑 Dify wf1 → 规则轨 + GEval×3(对齐/rubric/合规)+ ArenaGEval 盲测 |
 | `test_jd_generate_release.py` | 四线发布门禁聚合断言(线①合规 100%、线②格式 100%、线③对齐均值 ≥0.85、线④新版胜率 ≥0.70) |
 | `test_jd_generate_selfcheck.py` | 离线自检:用例资产 schema、模板双源、规则引擎正反向(不联网,随时可跑) |
@@ -185,9 +185,9 @@ EVAL_RUN_LIVE_JD_GENERATE=1 .venv/bin/python -m pytest tests/jd_generate_query \
 EVAL_RUN_LIVE_JD_GENERATE=1 EVAL_DISABLE_JUDGE=1 \
     .venv/bin/python -m pytest tests/jd_generate_query -v
 
-# 4) 新版模板改从 registry 取(仅在 @2 已同步后使用;拿"实发字节"重验)
-.venv/bin/python scripts/sync_prompts.py   # 先注册 jd.generate_query@2
-EVAL_RUN_LIVE_JD_GENERATE=1 JD_GENERATE_NEW_FROM_REGISTRY=1 PROMPT=jd.generate_query@2 \
+# 4) 新版模板改从 registry 取(拿"实发字节"重验:钉 @1 = registry 现 @production 版,
+#    内容与 Git 事实源逐字节一致,由 sync_prompts.py --check 漂移门保证;见"上线前提醒")
+EVAL_RUN_LIVE_JD_GENERATE=1 JD_GENERATE_NEW_FROM_REGISTRY=1 PROMPT=jd.generate_query@1 \
     .venv/bin/python -m pytest tests/jd_generate_query -v
 
 # 可选:JD_GENERATE_LABEL=v2rc1 给本轮报告打标;JD_GENERATE_REPORT=path 另存一份
@@ -202,22 +202,30 @@ EVAL_RUN_LIVE_JD_GENERATE=1 JD_GENERATE_NEW_FROM_REGISTRY=1 PROMPT=jd.generate_q
 
 ### 证据去哪看
 
-- JSON 报告:`evals/reports/jd_generate_<label>_<UTC>.json`
-  (`_meta` 含模板来源 `new_source`、用例集 sha256、git_sha;`cases` 逐例双版本
-  全文输出;`skipped_cases` 连 skip 现场也留档);
-- MLflow:实验 `hr-ai-deepeval` 下的 `jd-generate-ab-<label>-*` run——
-  四线指标 `log_metrics`,逐例明细表 artifact `jd_generate_eval_details.json`
-  (第四步人工抽检就看这里的 `arena_winner`/`arena_reason`)。
+- JSON 报告(门禁真源):`evals/reports/jd_generate_<label>_<UTC>.json`
+  (`_meta` 含模板来源 `new_source`、用例集 sha256、git_sha、`mirror_error`;
+  `cases` 逐例双版本全文输出;`skipped_cases` 连 skip 现场也留档);
+- Langfuse 镜像:dataset `jd-generate-query` 下的 run
+  `jd-generate-query-<label>-<UTC>`(`environment=evaluation`,#20 换轨)——逐用例
+  四线分数 `create_score`(名=报告字段名),旧版 A/B 现场(`arena_winner`/
+  `arena_reason` 等)进 trace metadata,四线聚合指标挂 dataset run;第四步人工抽检
+  看本地报告即可,镜像尽力而为(失败只进 `_meta.mirror_error` + 告警,不拦评测)。
 
-### 两个已知坑(实现已绕开,勿回退)
+### 两个已知坑(实现已绕开/口径已钉死,勿回退)
 
 1. deepeval 4.3.7 的同步 `measure()` 路径会踩 `QwenJudgeModel._run(sync=...)`
    签名错位——本套件全部走 `asyncio.run(metric.a_measure(...))` 异步轨;
-2. 本版 `mlflow.log_table` 不收 `list[dict]`——已包成 `pd.DataFrame`(草稿里
-   `log_table(data=records)` 原样会抛)。
+2. 镜像读回对账口径由 #20 活体钉死:trace metadata 读回被**扁平化+字符串化**
+   (True→'true'),等值比对先归一;带逐例分数读 run 时 scoreLimit ≤50——明细见
+   `docs/runbook-langfuse.md` §五排障表(旧 MLflow 时代的 `log_table` 不收件坑随
+   载体一同退役)。
 
 ### 上线前提醒
 
-registry 里 `jd.generate_query` 现值仍是 **@1 旧一行骨架**(@2 未注册,`.env` 白名单
-含 jd 组)——**生产当前实际发送的还是旧文案**,本评测证明的是代码常量里的新版;
-发布 = 跑 `scripts/sync_prompts.py` 注册 @2 后用命令 4 重验一轮。
+2026-12-12 活体核账(注意:上文"@1=旧一行骨架"是 MLflow 时代 registry 的账,两套
+registry 版本号无映射):Langfuse registry 里 `jd.generate_query@1` 即 PR #15
+结构版骨架,与 Git 事实源逐字节一致(`sync_prompts.py --check` 绿),且已带
+`@production`——**生产实际发送的就是新版**,旧一行骨架只作为 A/B 基线常量活在代码里
+(对照注释见 `app/prompts/dify_queries.py`)。今后改文案的发布路径:改事实源 →
+`scripts/sync_prompts.py`(平台自增新版本)→ 命令 1 全量活体 A/B + 命令 4 钉新
+版本号重验 → 人工 `--promote` 晋升;`--check` 漂移门保证漏 sync 当场红。

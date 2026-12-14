@@ -86,7 +86,7 @@ class Settings(BaseSettings):
         AI 能力相关配置：
             VECTOR_DIMENSION：向量维度，当前是 1536。
             LLM_API_KEY、LLM_BASE_URL、LLM_MODEL：大模型配置（直连时生效）。
-            GATEWAY_API_KEY、GATEWAY_BASE_URL、GATEWAY_MODEL：MLflow AI Gateway（chat 链路，网关优先）。
+            GATEWAY_API_KEY、GATEWAY_BASE_URL、GATEWAY_MODEL：AI 网关，OpenAI 兼容（仅 chat 的模型调用，网关优先）。
             EMBEDDING_API_KEY、EMBEDDING_BASE_URL、EMBEDDING_MODEL： Embedding配置。
             QWEN_API_KEY、QWEN_MODEL： 通义千问重排模型配置。
             RERANK_ENABLED、RERANK_TOP_K、RERANK_FINAL_K：重排开关和数量。
@@ -104,17 +104,17 @@ class Settings(BaseSettings):
     LLM_BASE_URL: Optional[str] = None
     LLM_MODEL: str = "qwen-max"
 
-    # MLflow AI Gateway 设置（仅切换 chat 链路；embedding/重排/ASR 不受影响）：
-    #   配置 GATEWAY_BASE_URL 即走网关，注释掉该行回退 LLM_* 直连；
+    # AI Gateway 设置（OpenAI 兼容网关，仅切换 chat 的网关路径；embedding/重排/ASR 不受影响）：
+    #   配置 GATEWAY_BASE_URL 即走网关，留空回退 LLM_* 直连；
     #   网关不校验客户端 key（凭证在服务端配置），GATEWAY_API_KEY 非空占位即可；
-    #   GATEWAY_MODEL 为网关 endpoint 名（MLflow UI 创建），为空时复用 LLM_MODEL。
+    #   GATEWAY_MODEL 为网关 endpoint 名（网关侧创建），为空时复用 LLM_MODEL。
     GATEWAY_API_KEY: Optional[str] = None
     GATEWAY_BASE_URL: Optional[str] = None
     GATEWAY_MODEL: Optional[str] = None
 
     @property
     def chat_endpoint(self) -> tuple:
-        """chat 链路生效的 (api_key, base_url, model)：网关优先，未配置回退 LLM_* 直连。"""
+        """chat 网关路径生效的 (api_key, base_url, model)：网关优先，未配置回退 LLM_* 直连。"""
         if self.GATEWAY_BASE_URL:
             return (
                 self.GATEWAY_API_KEY or "EMPTY",
@@ -201,12 +201,6 @@ class Settings(BaseSettings):
     LANGFUSE_SECRET_KEY: str = ""
     # trace 归属环境（Langfuse project 内多环境隔离；默认 development，§2）
     LANGFUSE_ENVIRONMENT: str = "development"
-
-    # MLflow GenAI 可观测性（过渡保留：MLflow trace 开关保留至 PR-3 才拆，ADR 0004）
-    # MLFLOW_ENABLED=False 时 MLflow autolog 侧退化为 no-op；观测门面已换 Langfuse
-    MLFLOW_ENABLED: bool = False
-    MLFLOW_TRACKING_URI: str = "http://127.0.0.1:5000"
-    MLFLOW_EXPERIMENT_NAME: str = "hr-ai"
 
     # Langfuse Prompt Registry 运行时解析（ADR 0002/0004；与 trace 开关相互独立）：
     #   LANGFUSE_PROMPTS_ENABLED=False（默认）= 所有调用点直通兜底常量，零网络；

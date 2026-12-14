@@ -19,7 +19,8 @@ venv/
 backend/logs/
 backend/uploads/
 *.log
-# mlflow 客户端在无 tracking server 时落的本地 SQLite 库(正式部署=PG,见 runbook)
+# 已退役的 MLflow 客户端(Issue #21 净退场)曾在无 tracking server 时落本地 SQLite;
+# 残留文件清掉后可连本忽略行一并删除
 backend/mlflow.db
 
 # 测试/调试产物

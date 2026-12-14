@@ -4,8 +4,10 @@
 - **调用点只断言解析行为与名字绑定**,期望字节由 catalog 事实源 + 数据块组装
   (不复制指令文案字面);白名单关闭态与迁移前逐字节一致的总判据在
   scripts/prompt_render_diff.py 的 `exam.*`/`resume.*`/`email_*` 键
-  (基线捕获自未重构代码);真实 registry 开启态复核与回滚演练见
-  scripts/test_mlflow_p8_exam_resume_email_chain.py;
+  (基线捕获自未重构代码);真实 registry 开启态复核见
+  scripts/test_langfuse_p2_prompts.py(回滚机制钉在本文件,操作面见
+  docs/runbook-langfuse.md §四 三板斧;MLflow 时代 p8 演练脚本已随 Issue #21
+  净退场删除,历史见 git);
 - fake registry 替换 ``loader._fetch_from_registry``,全程不连真实 server;
 - **AC2 钉住**:远程 scoring-criteria 存在时整体覆盖默认文案,该路径不触
   loader(零 registry 取数),缺失/异常才回落 `resume.evaluate_model` 宿主;

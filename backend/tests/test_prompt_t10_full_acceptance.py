@@ -10,8 +10,11 @@
   每个名字有 production label 且指向与 Git 事实源同内容的最新版本——ADR 0001
   全量迁移完成的常驻形态(Issue #19:MLflow 别名换 Langfuse label)。
 
-一次性治理闭环演练(改文案→sync→晋升→回滚→漂移报警,含 trace 原生链接)在
-scripts/test_langfuse_p2_prompts.py,证据记录于 Issue #11/#19。
+一次性治理闭环演练(改文案→sync→晋升→回滚→漂移报警,含 trace 原生链接)原由
+MLflow 时代脚本承担,已随 #21 删除(历史见 git)——Langfuse 时代不建议重跑:平台无
+脚本删径清场临时版本,残留会永久污染 latest/@production 账目(判据见 runbook §四);
+等价验收 = scripts/test_langfuse_p2_prompts.py(幂等复跑、pin A/B、失联回退,全程
+不造临时户头)+ 本文件的两层门。
 """
 from __future__ import annotations
 
@@ -124,7 +127,7 @@ class TestCatalogLedger:
         """T9 评审遗留项闭环:.env.example 与 runbook 的全量白名单串必须与本文件
         的 catalog 派生串逐字符相同——改分组名册不更新文档即红,文档抄错即红。"""
         env_example = (BACKEND_ROOT / ".env.example").read_text(encoding="utf-8")
-        runbook = (REPO_ROOT / "docs" / "runbook-mlflow.md").read_text(encoding="utf-8")
+        runbook = (REPO_ROOT / "docs" / "runbook-langfuse.md").read_text(encoding="utf-8")
         assert FULL_GROUPS in env_example, ".env.example 的全量白名单注释与本门失配"
         assert FULL_GROUPS in runbook, "runbook 的分组白名单串与本门失配"
 

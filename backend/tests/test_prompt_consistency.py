@@ -80,5 +80,5 @@ class TestRegistryConsistencyLive:
             + "\n".join("  - " + drift_reason(f) for f in offenders)
             + "\n修复:backend/ 下 `python scripts/sync_prompts.py` 后复跑;"
             "判据与流程见 docs/plan-langfuse-migration.md §3"
-            "(runbook 的 Langfuse 化重写=PR-3,runbook-mlflow.md 届时退役)"
+            "(操作手册见 docs/runbook-langfuse.md,Issue #21 起)"
         )

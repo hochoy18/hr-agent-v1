@@ -213,7 +213,17 @@ def main() -> int:
     # 外层用 span(as_type="span"):复刻真实链形状——generation 是 llm_service 里
     # traced_generation 自己开的,门 4b 要验的就是接力轨跨这层"先解析后 generation"成链。
     # (SDK 5.x 无 start_as_current_span,便捷法已收敛为 start_as_current_observation)
-    with client.start_as_current_observation(name="p2-e2e", as_type="span"):
+    # 门 4b 恒红根因(#21 live 复跑 2026-12-12 定位):set_trace_context 通道 3 是
+    # "enter 不 detach"的 propagate,函数返回时局部 pc 随引用清零被 GC,生成器
+    # finally 当场 detach——外层 span 行仍能盖到 session(enter 期直写),但后续
+    # traced_generation 子行拿不到 session 行属性,session 读回永不可见。真实链的
+    # session 由入口活体罩承载(tracing_config 回调 envelope / traced_span 的
+    # session_id 长活罩),故此处补一层等价活体罩复刻该形状;通道 3 门面语义
+    # 修正(承诺继承 vs 即进即出)列入 #21 收尾报告的后续项,不在本票动门面。
+    from langfuse import propagate_attributes
+
+    with client.start_as_current_observation(name="p2-e2e", as_type="span"), \
+            propagate_attributes(session_id=sid_e2e):
         observability.set_trace_context(session_id=sid_e2e, tags={"script": "langfuse-p2"})
         reply = asyncio.run(svc.generate_response("你好"))
     client.flush()
@@ -224,8 +234,10 @@ def main() -> int:
     # 接力轨证据:真实链形状(解析在 traced_generation 之外)也要在 generation 行上出链接
     rows4 = rows_with_prompt(client, sid_e2e)
     hit4 = linked_row(rows4, GLOBAL_SYSTEM, int(r1.version))
+    # type 断言大小写无关:observations REST 回的是大写枚举(#21 live 实测
+    # 'GENERATION';旧判据写死小写,门 4b 自入库起第二子句从未成立过)。
     check("4b. 接力轨原生链接:真实链形状成链于 generation observation",
-          hit4 is not None and hit4.get("type") == "generation",
+          hit4 is not None and str(hit4.get("type") or "").upper() == "GENERATION",
           f"rows={len(rows4)} hit={(hit4 or {}).get('type')}"
           f" types={[(r.get('type'), r.get('prompt_name')) for r in rows4][:8]}")
 

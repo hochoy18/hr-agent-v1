@@ -2,8 +2,9 @@
 T5 迁 speaker_role/qa_judge/analysis 三宿主,T7 追加 plan_query/candidate_resolve)。
 
 原文自 `app/services/interview_prompts.py`(已退役)逐字搬移,判据见
-`scripts/prompt_render_diff.py` 的 `interview.*` 键与 `test_mlflow_p5_interview_chain.py`
-开启态复核。骨架之外的东西都是数据块:
+`scripts/prompt_render_diff.py` 的 `interview.*` 键;T5 开启态 live 复核的 MLflow 时代
+演练脚本已随 Issue #21 净退场删除(历史见 git),现由 `scripts/test_langfuse_p2_prompts.py`
+(registry 三态 + pin A/B)承担。骨架之外的东西都是数据块:
 
 - 档位口径(判定口径版本行、字段定义、算分档位)按 ADR 0003 走 **数据块槽**
   `{{rule_header}}/{{field_definitions}}/{{scoring_rules}}`——它们由

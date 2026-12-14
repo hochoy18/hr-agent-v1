@@ -30,8 +30,8 @@ Langfuse 会**静默丢弃整批导出**,故钩子必须 fail-open:任何异常�
 安全边界:LANGFUSE_ENABLED=False 或平台失联时门面全部退化为 no-op,初始化失败
 只告警不抛出,绝不阻断业务启动与请求。
 
-过渡期(至 PR-3):MLflow autolog 由 MLFLOW_ENABLED 独立开关保留双写,registry
-面仍在 MLflow(#19 换轨);门面手工 span 不再进 MLflow,以 Langfuse 为权威。
+MLflow 已于 Issue #21 净退场(依赖/配置/双写全拆);旧时代行为对照见
+docs/adr/0004 与 docs/runbook-langfuse.md。
 """
 from __future__ import annotations
 
@@ -64,15 +64,11 @@ def get_client() -> Any:
 
 
 def init_observability() -> bool:
-    """应用启动时调用一次:初始化 Langfuse 门面;MLflow autolog 过渡期独立保留。幂等。"""
+    """应用启动时调用一次:初始化 Langfuse 门面。幂等。"""
     global _initialized, _enabled, _client
     if _initialized:
         return _enabled
     _initialized = True
-
-    # 过渡双写:MLflow autolog(langchain/openai)只受 MLFLOW_ENABLED 支配,PR-3 拆
-    if settings.MLFLOW_ENABLED:
-        _init_mlflow_autolog()
 
     if not settings.LANGFUSE_ENABLED:
         logger.info("LANGFUSE_ENABLED=False,观测门面退化为 no-op")
@@ -108,28 +104,6 @@ def init_observability() -> bool:
             type(exc).__name__, exc,
         )
     return _enabled
-
-
-def _init_mlflow_autolog() -> None:
-    """过渡期 MLflow autolog 双写(签名行为与 PR-1 之前一致);失败只告警。"""
-    try:
-        import mlflow
-
-        mlflow.set_tracking_uri(settings.MLFLOW_TRACKING_URI)
-        experiment = mlflow.set_experiment(experiment_name=settings.MLFLOW_EXPERIMENT_NAME)
-        mlflow.langchain.autolog()
-        mlflow.openai.autolog()
-        logger.info(
-            "MLflow autolog 过渡双写已开启 uri=%s experiment=%s(id=%s)",
-            settings.MLFLOW_TRACKING_URI,
-            settings.MLFLOW_EXPERIMENT_NAME,
-            experiment.experiment_id,
-        )
-    except Exception as exc:
-        logger.warning(
-            "MLflow autolog 初始化失败(过渡双写跳过,不影响业务): %s: %s",
-            type(exc).__name__, exc,
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -555,9 +529,10 @@ def _apply_prompt_attrs(otel_span: Any, *, name: str, version: Any, source: str)
 
 
 def record_prompt_source(*, name: str, version: Any, source: str) -> None:
-    """过渡件(§3 PR-1):把 prompt 解析结果记进当前 observation metadata。
+    """把 prompt 解析结果记进当前 observation metadata(§3 PR-1 起的常驻面)。
 
-    registry 换轨(#19)前后 trace 都带 prompt.name/version/source,可追溯不断档。
+    registry 换轨(#19)前后 trace 都带 prompt.name/version/source,可追溯不断档;
+    自动埋点 generation 的链接盲区也由这组 metadata 兜住(见 link_prompt_to_trace)。
     优先写当前活跃 span;async 图节点里 prompt 多在 generation 打开前解析
     (ambient 无 span),此时回退写进本请求链根 observation —— 即 trace 根,
     满足"trace metadata 记 prompt 三件套"。两者皆无(脚本预热期)静默跳过。

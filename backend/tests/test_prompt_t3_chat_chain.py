@@ -7,7 +7,8 @@
 - **调用点名字绑定**:router 往返 / chat 宿主 / 记忆片段在"白名单关闭态"与
   迁移前逐字节一致(期望值由 catalog 常量+数据块组装,不复制文案字面),
   开启态解析到正确的 prompt 名。registry 真环境复核见
-  scripts/test_mlflow_p3_chat_chain.py,字节零 diff 判据见 prompt_render_diff。
+  scripts/test_langfuse_p2_prompts.py(MLflow 时代 p3 演练脚本已随 Issue #21
+  净退场删除,历史见 git),字节零 diff 判据见 prompt_render_diff。
 """
 from __future__ import annotations
 

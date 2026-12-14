@@ -56,7 +56,7 @@ class LLMService:
         self.client = openai.AsyncOpenAI(api_key=llm_api_key, base_url=llm_base_url)
         if settings.GATEWAY_BASE_URL:
             logger.info(
-                "LLMService chat 链路走 MLflow 网关: base_url=%s endpoint=%s",
+                "LLMService chat 走 AI 网关路径: base_url=%s endpoint=%s",
                 llm_base_url, self.llm_model,
             )
 

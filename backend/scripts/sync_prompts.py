@@ -13,8 +13,7 @@
 - 幂等 = 与 registry **最新版**内容比对:未变 → 跳过;有变/首次 → create_prompt
   出新版本(平台自增),labels 带 synced-from-git,tags 带分组 + git_sha/content_sha;
 - sync 不自动晋升:人工评估确认后跑 --promote 把 production label 移到目标版本
-  (回滚 = --version 指旧版);晋升纪律与 runbook 见 docs/runbook-mlflow.md
-  (Langfuse 化更新在 PR-3);
+  (回滚 = --version 指旧版);晋升纪律与 runbook 见 docs/runbook-langfuse.md;
 - registry 不可达 → 报错退出 1(sync/promote 是发布动作,失败必须显性,
   与运行时回退纪律相反);
 - --check 与 pytest 一致性测试共用同一漂移实现(app.prompts.sync.check_drift),

@@ -226,7 +226,8 @@ class RAGService:
         - 中文及扩展关键词分别使用 ILIKE，按关键词命中比例排序
         返回 (LangChainDocument, score) 列表，与向量检索输出格式一致。
 
-        MLflow：裸 SQL 全文检索 autolog 抓不到，用 traced_span 补 RETRIEVER span。
+        裸 SQL 全文检索不会被自动捕获，用 traced_span 补 RETRIEVER span
+        （MLflow autolog 时代即抓不到，净退场后显式埋点形态保留）。
         """
         with traced_span(
             "rag.retrieve.keyword",
@@ -545,7 +546,7 @@ class RAGService:
         context_limit: int = settings.CONTEXT_LIMIT
     ):
         """
-        使用RAG工作流进行流式响应的问题提问（MLflow 埋点外壳）。
+        使用RAG工作流进行流式响应的问题提问（观测门面埋点外壳）。
 
         根 span `rag.ask_question` 把意图分类、查询改写、两路检索、重排、最终生成
         （含 langchain/openai autolog 自动产生的子 span）聚进同一条 trace；

@@ -15,25 +15,29 @@ _general_chat_messages 四接缝,T4)、interview 分组三宿主七键
 ._messages,T5)。
 diff 输出哪些键字节一致、哪些变了。T2 接入加载器后(白名单默认关闭),
 `global.system` 键必须保持字节不变;T3 接入 router/chat/fragments 后,含
-`router.react_decision.*` 在内的全部键同判据(白名单关闭态字节不变;开启态由
-scripts/test_mlflow_p3_chat_chain.py 在真实 registry 上复核);T4 同判据覆盖
-`rag.*`(开启态复核见 scripts/test_mlflow_p4_rag_chain.py);T5 同判据覆盖
+`router.react_decision.*` 在内的全部键同判据(白名单关闭态字节不变;开启态在真实
+registry 上复核,见文末注记);T4 同判据覆盖
+`rag.*`(开启态复核见文末注记);T5 同判据覆盖
 `interview.*`/`judge.*` 八键(迁移前基线捕获自未重构代码,开启态复核见
-scripts/test_mlflow_p5_interview_chain.py);T8 同判据覆盖 `exam.*`/`resume.*` 十一键
+文末注记);T8 同判据覆盖 `exam.*`/`resume.*` 十一键
 与邮件草稿链键(generate_exam/submit_exam/补题装配/_match_best_jd/默认评分标准
-均走公开入口捕获,基线捕获自未重构代码,开启态复核见
-scripts/test_mlflow_p8_exam_resume_email_chain.py);T7 同判据覆盖
+均走公开入口捕获,基线捕获自未重构代码,开启态复核见文末注记);T7 同判据覆盖
 `editing.*`/`resources.*`/`jd.*`/`interview.*` 十二键(编辑链四宿主、删除解析、
 需求提取、候选解析两变体、面试计划 query 均走公开入口 + 记录型假 LLM 捕获,
 jd/criteria 两个生成 query 复用既有 resources._build_* 与 endpoint.* 键,基线捕获自
-未重构代码,开启态复核见 scripts/test_mlflow_p7_editing_resources_chain.py);T9 同判据覆盖
+未重构代码,开启态复核见文末注记);T9 同判据覆盖
 `global.context_wrap`/`global.suggestions`/`router.intent_classify`/`kb.document_select`/
 `docs.semantic_split`/`endpoint.papers-parse-intent.query`/`exam.special_requirements.*`
 等旁路扫尾键(llm_service/intent_service/kb_selection/enhanced_document 与三个端点均走
 公开入口 + 记录型假客户端捕获;唯三归一键 `endpoint.parse-requirements.query`、
 `endpoint.generate-interview-plan.query`、`exam.special_requirements.context*` 的变化
 对应 docs/prompt-inventory.md 的 T9 取舍记录,其余键白名单关闭态须字节不变;开启态复核
-见 scripts/test_mlflow_p9_bypass_sweep_chain.py)。
+见文末注记)。
+文末注记:T3–T10 各链开启态的 live 复核,原由 scripts/ 下 MLflow 时代的
+p3–p10 链演练脚本承担,已随 Issue #21 净退场删除(历史见 git);Langfuse 时代的
+等价验收面 = scripts/test_langfuse_p2_prompts.py(registry 三态/pin A/B/失联回退)
++ scripts/test_langfuse_live_chains.py(chat/jd 链 live trace)
++ scripts/test_langfuse_p1.py(rag 链)。
 Phase 0 结论(2026-12-04,commit 664fbe2):13 键中 7 键字节一致——面试/编辑链的
 core._format_memory_for_prompt 及 resources 两个 query builder 在内;6 键变化全部
 对应 docs/prompt-inventory.md 的取舍记录,无第三类差异。
@@ -575,8 +579,7 @@ def capture() -> dict:
     # (parse-requirements 归一到 jd.parse_requirements、generate-interview-plan
     # 归一到 interview.plan_query、papers/parse-intent 新宿主 exam.intent_parse)
     # 与 core._build_exam_special_requirements 的 8:2 双句式归一。捕获全走公开入口 +
-    # 记录型假客户端;白名单关闭态除上述归一键外须字节不变,开启态复核见
-    # scripts/test_mlflow_p9_bypass_sweep_chain.py。
+    # 记录型假客户端;白名单关闭态除上述归一键外须字节不变,开启态复核见文件头注记。
     from app.schemas.intent import ExamIntentParseRequest, RequirementParseRequest
 
     def _t9_client(sink, reply_content="x"):

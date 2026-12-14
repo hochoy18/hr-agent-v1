@@ -180,7 +180,6 @@ def test_init_degrades_on_client_failure(monkeypatch):
     monkeypatch.setattr(obs, "_enabled", False)
     monkeypatch.setattr(obs, "_client", None)
     monkeypatch.setattr(obs.settings, "LANGFUSE_ENABLED", True)
-    monkeypatch.setattr(obs.settings, "MLFLOW_ENABLED", False)
 
     def boom(**kwargs):
         raise RuntimeError("platform unreachable")
@@ -195,7 +194,6 @@ def test_init_degrades_on_auth_check_false(monkeypatch):
     monkeypatch.setattr(obs, "_enabled", False)
     monkeypatch.setattr(obs, "_client", None)
     monkeypatch.setattr(obs.settings, "LANGFUSE_ENABLED", True)
-    monkeypatch.setattr(obs.settings, "MLFLOW_ENABLED", False)
 
     fake = SimpleNamespace(auth_check=lambda: False)
     monkeypatch.setattr("langfuse.Langfuse", lambda **kwargs: fake)
@@ -209,7 +207,6 @@ def test_init_passes_explicit_args_from_settings(monkeypatch):
     monkeypatch.setattr(obs, "_enabled", False)
     monkeypatch.setattr(obs, "_client", None)
     monkeypatch.setattr(obs.settings, "LANGFUSE_ENABLED", True)
-    monkeypatch.setattr(obs.settings, "MLFLOW_ENABLED", False)
     monkeypatch.setattr(obs.settings, "LANGFUSE_PUBLIC_KEY", "pk-test")
     monkeypatch.setattr(obs.settings, "LANGFUSE_SECRET_KEY", "sk-test")
     monkeypatch.setattr(obs.settings, "LANGFUSE_BASE_URL", "https://lf.example.com")

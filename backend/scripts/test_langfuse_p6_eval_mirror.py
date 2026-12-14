@@ -5,7 +5,8 @@
 
 前置:`.env` 里 LANGFUSE_* 齐全(us.cloud 活体可用)、Dify/裁判端点可达。
 子集开关:`P6_SUITES=dify,jd_generate,jd_parse`(逗号选择,默认全跑);
-`P6_READBACK_TIMEOUT=240` 读回轮询秒数。
+`P6_READBACK_TIMEOUT=600` 读回轮询秒数(#21 实测 dify 同条 item 的分也分批晚到,
+默认放宽到 10 分钟;满即提前返回,不白等)。
 
 对什么账(AC2/AC3/AC5):
   1. 每个套件子进程真跑活体全量(conftest 自己 init+mirror+flush,本脚本只读结果);
@@ -22,9 +23,9 @@
 事后对账证据(AC5 要求本地 JSON 可复查),只还原 dify_eval_latest.json 的工作树
 改动;datasets 本体是长期资产(幂等 upsert)不动。
 
-传输注记:子进程统一带 `GATEWAY_BASE_URL=""`——开发机上 MLflow 网关口 5000 被
-macOS AirPlay Receiver 占用(403),按 .env 注释走 LLM_* 直连回退;这只影响 chat
-链路,与被测的镜像面(Langfuse)无关。
+传输注记:子进程统一带 `GATEWAY_BASE_URL=""`——开发机上 5000 口(旧网关部署口)被
+macOS AirPlay Receiver 占用(403),按 .env 约定走 LLM_* 直连回退;这只影响 chat
+的网关路径,与被测的镜像面(Langfuse)无关。
 """
 from __future__ import annotations
 
@@ -44,13 +45,13 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 sys.path.insert(0, str(BACKEND_ROOT / "tests" / "dify_deepeval"))
 
-for _k in ("PROMPT", "EVAL_LANGFUSE_TRACE", "EVAL_MLFLOW_TRACE"):
+for _k in ("PROMPT", "EVAL_LANGFUSE_TRACE"):
     os.environ.pop(_k, None)  # 演练自己管注入,不被外层 shell 污染
 
 FAILURES: List[str] = []
 REPORT_DIR = BACKEND_ROOT / "evals" / "reports"
 KEEP_DIR = REPORT_DIR / "p6_mirror_keep"  # 演练后本地对账证据(不入库)
-READBACK_TIMEOUT = float(os.getenv("P6_READBACK_TIMEOUT", "240"))
+READBACK_TIMEOUT = float(os.getenv("P6_READBACK_TIMEOUT", "600"))
 # 网关口 5000 被 macOS AirPlay Receiver 占用(403):演练子进程统一走 .env 记录的
 # "注释 GATEWAY_BASE_URL 回退直连"路径,与镜像面无关(见模块 docstring 传输注记)
 DIRECT_CHAT = {"GATEWAY_BASE_URL": ""}
@@ -206,33 +207,70 @@ def wait_for_run(client, run_name: str, started_at: dt.datetime) -> Optional[Dic
     return None
 
 
-def fetch_items(client, experiment_id: str) -> List[Dict[str, Any]]:
-    out: List[Dict[str, Any]] = []
-    cursor = None
+def fetch_items(
+    client,
+    experiment_id: str,
+    expect: int = 0,
+    want_scores: Dict[str, set] | None = None,
+) -> List[Dict[str, Any]]:
+    """分页读回 run 的全部 item 快照。
+
+    expect>0 时判据升级为**读满**:条数够、且每条 item 的分名齐备才返回——
+    #21 活体实测套件刚结束时 ingestion 仍在排队(单趟读回 0 条→门 4/5/6/7/8
+    连锁假红,15 分钟后复查询 17/17 齐且全带分),旧实现只在异常时才重试、空页
+    直接返回。分名口径 = want_scores(item_id → shim `_row_score_values` 的分数名
+    集合,与 .6 对账同源):dify 实测**同一条 item 的分也分批到场**(先 rule 分、
+    judge/关键词分数分钟后到),"每条 ≥1 分"仍会造成 .6 假红;名单外分不参与判定,
+    预期间名为空的 item 退回"至少带一分"。
+    每轮重翻全页取最新快照(合并旧快照会拿空分);到 READBACK_TIMEOUT 仍未满则
+    返回最后一轮快照,让 .4/.6 照常记红(读不到就是读不到,不许绿灯冒充——
+    p2–p5 同款纪律)。
+    """
+    out: Dict[str, Dict[str, Any]] = {}
     deadline = time.time() + READBACK_TIMEOUT
     while True:
-        try:
-            res = client.api.experiments.list_items(
-                from_start_time=dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=6),
-                experiment_id=experiment_id,
-                # 合法 fields(core/dataset/io/metadata/itemMetadata/experimentMetadata/scores);
-                # 缺 scores 会让 .6 全部误报"平台缺分"(2026-12-11 活体实测 400 invalid_value)
-                fields="core,io,metadata,itemMetadata,experimentMetadata,scores",
-                limit=50,
-                score_limit=50,  # 同上,服务端 50 上限
-                cursor=cursor,
-            )
-        except Exception as exc:
-            print(f"    list_items 异常(重试):{_exc_brief(exc)}")
-            if time.time() >= deadline:
-                return out
-            time.sleep(5)
-            continue
-        out.extend(obj(i) for i in (res.data or []))
-        meta = obj(res.meta)
-        cursor = meta.get("next_cursor") or meta.get("cursor")
-        if not cursor or time.time() >= deadline:
-            return out
+        page: Dict[str, Dict[str, Any]] = {}
+        cursor = None
+        while True:
+            try:
+                res = client.api.experiments.list_items(
+                    from_start_time=dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=6),
+                    experiment_id=experiment_id,
+                    # 合法 fields(core/dataset/io/metadata/itemMetadata/experimentMetadata/scores);
+                    # 缺 scores 会让 .6 全部误报"平台缺分"(2026-12-11 活体实测 400 invalid_value)
+                    fields="core,io,metadata,itemMetadata,experimentMetadata,scores",
+                    limit=50,
+                    score_limit=50,  # 同上,服务端 50 上限
+                    cursor=cursor,
+                )
+            except Exception as exc:
+                print(f"    list_items 异常(本轮作废,下轮重翻):{_exc_brief(exc)}")
+                page = {}
+                break
+            for i in res.data or []:
+                d = obj(i)
+                page[str(d.get("experiment_item_id"))] = d
+            meta = obj(res.meta)
+            cursor = meta.get("next_cursor") or meta.get("cursor")
+            if not cursor:
+                break
+        if page:
+            out = page
+        full = bool(expect) and len(out) >= expect and all(
+            _scores_settled(d, (want_scores or {}).get(iid))
+            for iid, d in out.items()
+            if not want_scores or iid in want_scores
+        )
+        if not expect or full or time.time() >= deadline:
+            return list(out.values())
+        time.sleep(5)
+
+
+def _scores_settled(item: Dict[str, Any], want: set | None) -> bool:
+    """单条 item 的分是否"该到的都到了":有预期间名清单就按清单等齐,
+    没有(或清单为空)则退回"至少带一分"的旧口径。"""
+    names = {str(obj(s).get("name")) for s in (item.get("scores") or [])}
+    return names >= want if want else bool(names)
 
 
 def executed_rows(dataset: str, report: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -308,12 +346,19 @@ def reconcile(
         f"run.id={run.get('id')} vs exp={mirror.get('experiment_id')}",
     )
 
-    items = fetch_items(client, run["id"])
-    got_cases = {i.get("experiment_item_id") for i in items}
     rows = executed_rows(dataset, report)
     expected_item_ids = {
         denv._stable_item_id(dataset, str(row.get("case_id"))) for row in rows
     }
+    # 读满的分名口径与 .6 对账同源(_row_score_values = shim 应镜像集)
+    want_scores = {
+        denv._stable_item_id(dataset, str(row.get("case_id"))): {
+            name for name, _v, _d in denv._row_score_values(dataset, row)
+        }
+        for row in rows
+    }
+    items = fetch_items(client, run["id"], expect=len(expected_item_ids), want_scores=want_scores)
+    got_cases = {i.get("experiment_item_id") for i in items}
     missing = expected_item_ids - got_cases
     check(
         f"{key}.4 逐 case 镜像 trace 齐全({len(expected_item_ids)} 条)",
@@ -355,13 +400,25 @@ def reconcile(
         run_scores[str(d.get("name"))] = norm_score(d)
     if not run_scores:
         # experiments.list 默认 fields 不含 scores(活体实测 null)——统一用
-        # scores.get_many(experiment_id=) 补读 run 级分(dataset_run_id join 的证明面)
-        res = client.api.scores.get_many(
-            experiment_id=run["id"],
-            from_timestamp=dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=6),
-            limit=100,
-        )
-        run_scores = {str(obj(s).get("name")): norm_score(obj(s)) for s in (res.data or [])}
+        # scores.get_many(experiment_id=) 补读 run 级分(dataset_run_id join 的证明面)。
+        # #21 活体实测 run 级分同样晚到(判完即查读到空)→ 补读到预期名单齐再放行,
+        # 与 fetch_items 同"读满"纪律;超时未齐则照记红,不冒充绿灯。
+        want = {m for m in denv._SUMMARY_SCORES.get(dataset, ())
+                if denv._is_number(summary.get(m))}
+        rd = time.time() + READBACK_TIMEOUT
+        while True:
+            try:
+                res = client.api.scores.get_many(
+                    experiment_id=run["id"],
+                    from_timestamp=dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=6),
+                    limit=100,
+                )
+                run_scores = {str(obj(s).get("name")): norm_score(obj(s)) for s in (res.data or [])}
+            except Exception as exc:
+                print(f"    scores.get_many 异常(下轮重试):{_exc_brief(exc)}")
+            if want.issubset(set(run_scores)) or time.time() >= rd:
+                break
+            time.sleep(5)
     sum_mismatch: List[str] = []
     for metric in denv._SUMMARY_SCORES.get(dataset, ()):
         local = summary.get(metric)
