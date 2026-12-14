@@ -34,3 +34,14 @@ def build_memory_section(memory_context: str) -> str:
 
     header = render_text_safe(load_prompt(FRAGMENTS_MEMORY_HEADER))
     return f"{header}\n{memory_context}"
+
+
+def format_memory_for_prompt(memory_context: str) -> str:
+    """拼进长 prompt 的整段记忆块(「块 + 空行」形状):无记忆返回空串。
+
+    单一实现——core.py 的 `_format_memory_for_prompt`(薄委托,面试/编辑链
+    渲染字节不变)与票 #38 的 RequirementParser 共用,杜绝双份实现漂移
+    (票载「禁止复制」条款;块本体同样源自 `build_memory_section`)。
+    """
+    section = build_memory_section(memory_context)
+    return f"{section}\n\n" if section else ""

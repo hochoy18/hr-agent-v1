@@ -127,6 +127,15 @@ class Settings(BaseSettings):
             self.LLM_MODEL,
         )
 
+    # —— JD 解析统一（票 #38）临时开关：一版后连同 legacy 通道一起删除 ——
+    #   CHANNEL：strict=json_schema strict 直连 LLMClient（默认，正则兜底只在 legacy 启用）；
+    #           legacy=旧 LLMService 自由文本通道（含正则兜底抢救）。
+    #   TEMPERATURE/ENABLE_THINKING：strict 通道「三变量两极」A/B 的另一极入口
+    #           （生产形态恒 0/false，Qwen Flash 系结构化输出须关思考）。
+    JD_PARSE_REQUIREMENTS_CHANNEL: str = "strict"
+    JD_PARSE_TEMPERATURE: float = 0.0
+    JD_PARSE_ENABLE_THINKING: bool = False
+
     # ReAct 路由设置：react=规则未命中时走只读工具 ReAct 循环（默认）；rule=仅本地规则（LLM 路由开关关闭）
     AGENT_ROUTER_MODE: str = "react"
     AGENT_ROUTER_MODEL: Optional[str] = None  # 为空时复用 LLM_MODEL

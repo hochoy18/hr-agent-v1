@@ -17,6 +17,7 @@ from langgraph.types import interrupt
 
 from app.agent.nodes.legacy import _respond
 from app.schemas.agent import AgentArtifact, AgentStep
+from app.services.requirement_parser import normalize_requirements
 
 
 async def jd_prepare(state: Dict[str, Any], config: RunnableConfig) -> Dict[str, Any]:
@@ -27,12 +28,14 @@ async def jd_prepare(state: Dict[str, Any], config: RunnableConfig) -> Dict[str,
     if state.get("confirmed_requirements"):
         return {}
 
-    parsed = await service._parse_requirements(
+    # #38:走唯一实现的判词面——fields/missing 一次拿到(同源必填判据,不再二次扫描)
+    result = await service._parse_requirements_result(
         state["user_message"],
         state.get("conversation_id"),
         state.get("memory_context") or "",
     )
-    missing: List[str] = service._missing_required_fields(parsed)
+    parsed: Dict[str, Any] = result.fields
+    missing: List[str] = result.missing
     selected_tool = service.tool_registry.get("jd")
 
     if missing:
@@ -107,7 +110,8 @@ async def jd_execute(state: Dict[str, Any], config: RunnableConfig) -> Dict[str,
         if final_event:
             return _respond_from_event(final_event)
 
-    parsed = service._normalize_requirements(confirmed, state["user_message"])
+    # #38 随迁:归一化唯一实现在 requirement_parser(确认回传值为准,CONTEXT.md「确认环节」)
+    parsed = normalize_requirements(confirmed, state["user_message"])
     response = await service._run_recruitment_agent(
         state["user_message"],
         state.get("conversation_id"),

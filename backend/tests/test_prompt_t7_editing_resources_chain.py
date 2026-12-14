@@ -164,6 +164,7 @@ def install_fakes(monkeypatch, by_name: dict):
 
 def make_agent(reply: str = "{}"):
     from app.services.agent_service import AgentService
+    from app.services.requirement_parser import RequirementParser
 
     seen: dict = {}
 
@@ -172,9 +173,14 @@ def make_agent(reply: str = "{}"):
             seen["prompt"] = message
             return reply
 
+    llm = _LLM()
     agent = object.__new__(AgentService)
     agent.db = None
-    agent.llm_service = _LLM()
+    agent.llm_service = llm
+    # #38:parse 实现随迁 requirement_parser(生产走 strict json_schema)。本文件的
+    # 字节判据是「渲染进 LLM 通道的 prompt」,给注入面挂同一无线程 legacy 通道——
+    # 渲染仍走宿主 builder,strict 出口由 T9/requirement_parser 钉测覆盖。
+    agent.requirement_parser = RequirementParser(llm_service=llm, channel="legacy")
     return agent, seen
 
 
@@ -747,13 +753,18 @@ class TestStructuralLiterals:
             )
 
     def test_endpoint_legacy_wording_normalized_at_t9(self):
-        """端点遗留两文案已由 T9 归一退出 hr_workflows.py:wf1 走 jd.parse_requirements、
-        wf4 走 interview.plan_query 宿主 builder(链侧句式也不回潮,单一户头);
-        归一取舍与预期渲染差异记录在 docs/prompt-inventory.md T9 节。"""
+        """端点遗留两文案已由 T9 归一退出 hr_workflows.py:wf4 走 interview.plan_query
+        宿主 builder(链侧句式也不回潮,单一户头);归一取舍与预期渲染差异记录在
+        docs/prompt-inventory.md T9 节。#38 预期差异:wf1 parse 的宿主渲染下沉到
+        requirement_parser(端点 Dify 退场,只绑 service),builder 字面量不再出现在
+        hr_workflows.py——单源改钉在 requirement_parser.py。"""
         text = (BACKEND / "app" / "api" / "v1" / "endpoints" / "hr_workflows.py").read_text(encoding="utf-8")
         assert "你是一个招聘助手。请从以下中文需求中提取结构化字段" not in text
         assert "请根据简历和JD要求生成面试方案" not in text
         assert "你是招聘助手。请从用户需求中提取结构化字段" not in text
         assert "你是招聘需求解析器" not in text  # 改写票句式同样只活在 prompt 宿主,端点零内联
-        assert "build_jd_parse_requirements_prompt" in text
+        assert "build_jd_parse_requirements_prompt" not in text  # #38:渲染随迁 parser,端点零渲染
+        assert "get_default_parser" in text  # 端点唯一绑定面:requirement_parser 单例
         assert "build_interview_plan_query_prompt" in text
+        parser_src = (BACKEND / "app" / "services" / "requirement_parser.py").read_text(encoding="utf-8")
+        assert "build_jd_parse_requirements_prompt" in parser_src  # 宿主 builder 单源在 parser

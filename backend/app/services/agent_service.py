@@ -16,6 +16,7 @@ from app.services.dify_service import DifyService
 from app.services.email_service import EmailSendService
 from app.services.exam_service import ExamService
 from app.services.intent_service import IntentService
+from app.services.requirement_parser import normalize_requirements
 from app.services.interview_plan_service import InterviewPlanService
 from app.services.job_description_service import JobDescriptionService
 from app.services.resume_evaluation_service import ResumeEvaluationService
@@ -480,7 +481,8 @@ class AgentService(
         先流式生成JD，再保存JD，再流式生成评分标准，再保存评分标准。前端可以边收边显示内容。
         """
 
-        parsed = self._normalize_requirements(confirmed_requirements, message)
+        # #38 随迁:归一化唯一实现在 requirement_parser(以确认回传值为准)
+        parsed = normalize_requirements(confirmed_requirements, message)
         route = "/recruitment/jd-generator"
         steps: List[AgentStep] = [
             self._planning_step(self.tool_registry.get("jd"), "招聘信息已确认，按 JD → 评分标准的工具链执行。"),

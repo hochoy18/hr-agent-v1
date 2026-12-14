@@ -235,3 +235,72 @@ docs、suggestions、context_wrap、noctx)与迁移前逐字节一致——白�
   漂移探测器的本职;晋升后自然归绿(终态判据)。
 - **晋升与回滚**:sync 生成新版本后,@production 移动由人工执行(治理约定);
   回滚 = 别名指回旧版本,秒级。
+
+## 六、票 #38 记录(JD 解析统一——strict 通道接线、T9 钉测改写与 schema 活体修正)
+
+- **接线与渲染单源**:`jd.parse_requirements` 宿主 builder 的渲染唯一发生在
+  `app/services/requirement_parser.py::RequirementParser.parse`(通道分叉前);
+  链侧 mixin `_parse_requirements` 与 REST parse 端点均薄委托(端点 Dify 退场,
+  wf1 仅剩 JD 生成)。`prompt_render_diff.py` 的 `jd.parse_requirements.prompt`/
+  `(nomem)`/`endpoint.parse-requirements.query` 三键**捕获接缝改为新接线的出口**
+  (链侧=legacy 假 LLM 记录 prompt;端点=假 `LLMClient.complete_json` 捕
+  `messages[0]["content"]`),键值与迁移前基线 64/64 字节全等,无变化项。
+- **T9 钉测三处预期差异**(tests/test_prompt_t9_bypass_sweep_chain.py):
+  断言对象从「endpoint→Dify query」改为「service→LLMClient payload」——
+  `patch_endpoint_dify`+sink 换成 `patch_parser_egress`(假 complete_json 收
+  messages),`call_parse_requirements_endpoint` 签名不变;bound-to-jd-host 与
+  renders-registry-【v4】两例的字节/调用序判据原样成立。结构性字面量钉测
+  (T7 `test_endpoint_legacy_wording_normalized_at_t9`)随之改写:
+  `build_jd_parse_requirements_prompt` 从「须出现在 hr_workflows.py」翻转为
+  「不得出现(渲染随迁 parser)+ 须出现在 requirement_parser.py(单源)」。
+- **schema 取舍(活体修正,重要)**:初版 RequirementDraft 按 OpenAI strict 惯例
+  「10 键非空 + 缺值 ""/[] 映射 None」——19 例活体评测 8 例判负,失败全为
+  **必填压力下的常识编造**(默认「全职」、按岗位虚构薪资/福利/城市,
+  「随便编一个」对抗样本整档编造;判负 8 例清单见报告
+  `jd_parse_strict-channel_20261214_083739.json`,11/19)。实测 token-plan/dashscope 的 json_schema
+  strict 接受 Pydantic `Optional[...]`(anyOf null)联合且键仍全 required
+  (探针 `scripts/probe_token_plan_strict.py` P1–P5 ALL GREEN),故终版:
+  **10 键全 required、值域含 null,schema 与 prompt「缺值输出 null」契约直陈一致**;
+  normalize_requirements 的 ""/[]→None 映射保留作兜底。描述面(字段 description)
+  加「仅原文明示/禁止默认全职/不按岗位估薪资」纪律,并配代码闸门
+  `_NONE_WORD_RE` 整句清洗(「暂无额外福利」类否定句不落 benefits/
+  additional_requirements)。prompt 字节冻结未动——**schema 描述面是 strict 通道
+  唯一的逐字段矫正面**,这是本票最重要的机制发现。
+- **三变量两极 A/B**(env 开关 `JD_PARSE_REQUIREMENTS_CHANNEL`/
+  `JD_PARSE_TEMPERATURE`/`JD_PARSE_ENABLE_THINKING`,均 #38 临时、一版后删):
+  | 极 | 通道/参数 | 结果(19 例×3,jd_parse_deepeval) |
+  | --- | --- | --- |
+  | 新(生产默认) | strict 直连 json_schema,temperature=0,enable_thinking=False | 18/19(case_pass 含裁判线;唯一红=jp_golden_jd_002 某遍 GEval 0.7 离群,单例复跑绿、裁判 reason 全文肯定)。**规则侧 19/19:rule_score 1.0、兜底命中 0/57、格式违规 0**;avg_judge 0.9947;avg_raw_len 205.1;avg_llm_ms **1330**。报告 `jd_parse_strict-nullable_20261214_085344.json`,复跑绿 `…-rerun002_20261214_085507.json`;Langfuse mirror 19 例(载体=#21 后的 Langfuse experiment) |
+  | 思考对照 | 同上,enable_thinking=True | 19/19(规则线,裁判关);兜底 0、格式违规 0;avg_raw_len 199.4;avg_llm_ms **3928**(vs 关思考 1330,**2.95×**)——思考开并不破坏准确率(nullable+prompt 契约下照样全绿),关思考的收益是**延迟/成本**,非正确性。报告 `jd_parse_strict-thinkon_*.json` |
+  | 旧 | legacy LLMService 直连,temperature=0.7,思考端点默认开 | 19/19(规则线,裁判关);兜底命中 **0**/57、格式违规 0——现 prompt 契约下模型自发吐合规 JSON,legacy 的"绿"靠模型纪律而非 wire 保证;avg_raw_len 198.8;avg_llm_ms **3937**(thinking 开致 2.96× 慢)。报告 `jd_parse_legacy-direct-temp07-thinkon_20261214_085419.json` |
+  取舍结论:strict 极以 **wire 级形状保证(schema 强制,非运气)+ 硬失败语义 + 低延迟**
+  胜出(旧→新 2.96× 提速,第三极归因:其中 ~2.95× 由关思考贡献,schema/temperature
+  切换本身不增耗时);legacy 全绿恰说明其非确定性风险不可见(无 schema 兜底,下次模型/
+  temperature 漂移即裸奔)。旧极 transport 已是直连(Dify 对 parse 已退场),「Dify
+  transport」极不可复现,由迁移前评测封板数据佐证。**探针 P5 补充事实**:编造诱导样本走**单行
+  精简消息**时照样编造(P5 初版红),换**生产 prompt 消息**后全落 null(绿)——
+  抑制编造的是「冻结 prompt null 契约 + nullable schema」组合,schema 单独不背这个锅。
+- **幽灵网关调查(票载交付 7)**:dev 机 `.env` 的
+  `GATEWAY_BASE_URL=http://127.0.0.1:5000/gateway/mlflow/v1` 端口被 macOS
+  ControlCenter(AirPlay Receiver)占用,POST 返回 HTTP 403(lsof/curl 实证)。
+  结论:REST parse 端点迁移前走 DifyService(外网 dify.bananahochoy.online),
+  **不经该网关,「一直静默失败」不成立于 REST 侧**;真正被网关打死的是**链侧**
+  `_parse_requirements`(LLMService gateway 模式 `app/services/llm_service.py:62`)
+  ——异常被旧 mixin 吞进 `_fallback_parse`,表现为「兜底命中率 100% 但无人察觉」,
+  这正是 CONTEXT.md「兜底命中即判负」线存在的原因。REST 侧的历史静默点是
+  Dify 返回非 JSON 时端点内联的正则兜底(与链侧 `_fallback_parse` 双实现漂移:
+  城市表仅 11 城),本票随迁删除。#38 的 strict 通道固定 `mode="direct"` 绕网关,
+  两个静默点同时消除。
+- **探针裸 create 豁免留痕(code-review Standards 轴补记)**:`scripts/probe_token_plan_strict.py`
+  直接 `chat.completions.create`,是「出口唯一化」的刻意例外——探针的存在意义即观测
+  LLMClient 之下的裸 wire 端点行为(strict 支持/思考透传/nullable P1–P5),属计费测量仪
+  而非产品调用点;`test_llm_call_whitelist.py` 扫描面=#37 设计的 `app/` 目录,scripts/ 不在
+  其内(探针 import 生产 `RequirementDraft` 与 `LLMClient._strict_json_schema`,与生产 wire
+  全等,副本漂移风险随 code-review 消除)。若后续要把 scripts/ 纳入收缩扫描面,另票处理。
+- **两页冒烟记录(code-review Spec 轴要求留痕)**:playwright MCP 浏览器两次启动超时
+  (环境级,非页面问题),:8000 上为用户 PyCharm 旧代码实例不可用,冒烟改以等效手段:
+  ① `vite build` 全量编译两页 SFC 绿(仅既有 chunk-size warning);② `fillFormFromParsedData`
+  以 SFC 源码真身 node 执行验证三形(字符串切分/数组直过/null 保留)全对、零 console.error;
+  ③ 起当前树 :8010 真连 REST 活体解析:`200`,诱导样本零编造,
+  `degraded:false + missing_fields:[location,salary,experience,education]` 字面落地 #38
+  失败语义。HRAgent 页本票零改动,build 级验证。

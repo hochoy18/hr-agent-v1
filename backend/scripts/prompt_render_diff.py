@@ -32,7 +32,10 @@ jd/criteria 两个生成 query 复用既有 resources._build_* 与 endpoint.* �
 公开入口 + 记录型假客户端捕获;唯三归一键 `endpoint.parse-requirements.query`、
 `endpoint.generate-interview-plan.query`、`exam.special_requirements.context*` 的变化
 对应 docs/prompt-inventory.md 的 T9 取舍记录,其余键白名单关闭态须字节不变;开启态复核
-见文末注记)。
+见文末注记。#38 起 `endpoint.parse-requirements.query` 与 `jd.parse_requirements.*`
+的捕获接缝从 Dify query 改为 requirement_parser 出口(service→LLMClient payload /
+legacy 假 LLM)——prompt 仍在宿主 builder 单点渲染,键值字节不变,接线差异见
+docs/prompt-inventory.md #38 节)。
 文末注记:T3–T10 各链开启态的 live 复核,原由 scripts/ 下 MLflow 时代的
 p3–p10 链演练脚本承担,已随 Issue #21 净退场删除(历史见 git);Langfuse 时代的
 等价验收面 = scripts/test_langfuse_p2_prompts.py(registry 三态/pin A/B/失联回退)
@@ -260,9 +263,16 @@ def capture() -> dict:
             return self.reply
 
     def _t7_agent(reply):
+        from app.services.requirement_parser import RequirementParser
+
         agent = object.__new__(AgentService)
         agent.db = None
-        agent.llm_service = _T7LLM(reply)
+        llm = _T7LLM(reply)
+        agent.llm_service = llm
+        # #38:parse 实现随迁 requirement_parser(生产 strict)。jd.parse_requirements
+        # 两键经同一无线程 legacy 通道捕获——prompt 在通道分叉前由宿主 builder 渲染,
+        # 字节源同一;strict 出口另有 requirement_parser 单测钉字节。
+        agent.requirement_parser = RequirementParser(llm_service=llm, channel="legacy")
         return agent
 
     jd_edit_agent = _t7_agent('{"keyword":"后端工程师","changes":"薪资改为35-60K","location":"长沙","skills":["Python","Go"]}')
@@ -649,10 +659,30 @@ def capture() -> dict:
     asyncio.run(sem_svc.get_semantic_split_points(SEM_CONTENT))
     golden["docs.semantic_split.messages"] = sem_seen[-1]
 
+    # #38:parse 端点 Dify 退场——捕获接缝从 FakeDify.query 改为 service→LLMClient payload。
+    # prompt 仍由宿主 builder 在通道分叉前渲染(归一化 10 键在 strict 成功路径同实现),
+    # 键值与旧 capture 字节一致;取舍记录在 docs/prompt-inventory.md(#38 预期差异)。
+    from app.services.requirement_parser import (
+        RequirementDraft as _T38Draft,
+        RequirementParser as _T38Parser,
+    )
+
+    class _T38Egress:
+        async def complete_json(self, messages, **kwargs):
+            queries.append(messages[0]["content"])
+            return _T38Draft(**{
+                "job_title": "", "department": "", "location": "", "salary": "",
+                "experience": "", "education": "", "job_type": "",
+                "skills": [], "benefits": [], "additional_requirements": "",
+            })
+
+    _saved_get_parser = hwe.get_default_parser
+    hwe.get_default_parser = lambda: _T38Parser(llm_client=_T38Egress())
     queries.clear()
     asyncio.run(hwe.parse_requirements(
         RequirementParseRequest(text=REQUIREMENTS_TEXT), current_user=None, db=None,
     ))
+    hwe.get_default_parser = _saved_get_parser
     golden["endpoint.parse-requirements.query"] = queries[0]
 
     queries.clear()

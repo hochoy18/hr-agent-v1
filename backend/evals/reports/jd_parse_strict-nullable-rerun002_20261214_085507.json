@@ -1,0 +1,79 @@
+{
+  "_meta": {
+    "suite": "jd_parse_deepeval",
+    "label": "strict-nullable-rerun002",
+    "timestamp_utc": "2026-12-14T08:55:04+00:00",
+    "repeats": 3,
+    "prompt_pins_env": "",
+    "resolved_pins": null,
+    "judge_enabled": true,
+    "cases_file": "evals/jd_parse_cases/jd_parse_cases.json",
+    "cases_sha256": "407891ee7d92fd1c",
+    "git_sha": "2b4b53f",
+    "mirror_error": null,
+    "langfuse_mirror": {
+      "environment": "evaluation",
+      "dataset": "jd-parse",
+      "dataset_id": "cmxivlzm104grad0l59pfi3p2",
+      "run_name": "jd-parse-strict-nullable-rerun002-20261214_085447",
+      "experiment_id": "23d6c52032319ead",
+      "items": 19,
+      "mirrored_cases": 1
+    }
+  },
+  "summary": {
+    "executed": 1,
+    "passed": 1,
+    "pass_rate": 1.0,
+    "avg_rule_score": 1.0,
+    "avg_judge_score": 1.0,
+    "fallback_case_count": 0,
+    "fallback_total_hits": 0,
+    "format_violation_case_count": 0,
+    "avg_raw_len": 195.0,
+    "avg_llm_ms": 1095.0
+  },
+  "cases": [
+    {
+      "case_id": "jp_golden_jd_002",
+      "name": "裸岗位名:四必填精确缺失",
+      "tags": [
+        "migrated",
+        "no_default"
+      ],
+      "source": "agent_cases:golden_jd_002",
+      "repeats": 3,
+      "rule_score": 1.0,
+      "rule_all_pass": true,
+      "judge_scores": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "judge_min": 1.0,
+      "judge_reason": "实际输出仅填充了 job_title 为“产品经理”，其余字段均为 null 或空数组，符合“仅给出岗位名称，其余字段全部 null/空数组”的要求；同时地点、薪资、经验、学历均为 null，必填缺失集合精确匹配评估步骤。",
+      "fallback_hits": 0,
+      "format_violations": 0,
+      "channel_last": "strict",
+      "degraded_last": false,
+      "raw_len_avg": 195.0,
+      "llm_ms_avg": 1095,
+      "raw_last": "{\"job_title\": \"产品经理\", \"department\": null, \"location\": null, \"salary\": null, \"experience\": null, \"education\": null, \"job_type\": null, \"skills\": [], \"benefits\": [], \"additional_requirements\": null}",
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "产品经理",
+        "department": null,
+        "location": null,
+        "salary": null,
+        "experience": null,
+        "education": null,
+        "job_type": null,
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": null
+      },
+      "case_pass": true
+    }
+  ]
+}

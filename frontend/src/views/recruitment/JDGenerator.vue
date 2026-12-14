@@ -966,8 +966,17 @@ const fillFormFromParsedData = (parsed) => {
     form.experience = data.experience || form.experience
     form.education = data.education || form.education
     form.jobType = data.job_type || form.jobType
-    form.skills = Array.isArray(data.skills) ? data.skills : form.skills
-    form.benefits = Array.isArray(data.benefits) ? data.benefits : form.benefits
+    // #38 修复：非数组 skills/benefits（历史通道给「Python、Go」这类字符串）曾静默丢弃。
+    // 兼容数组/字符串两形：字符串按顿号/逗号/分号/换行切分，去空去重。
+    const toList = (value, fallback) => {
+      let items = null
+      if (Array.isArray(value)) items = value.map((v) => String(v || '').trim())
+      else if (typeof value === 'string' && value.trim()) items = value.split(/[、,，;；\n]+/).map((v) => v.trim())
+      if (!items) return fallback
+      return [...new Set(items.filter(Boolean))]
+    }
+    form.skills = toList(data.skills, form.skills)
+    form.benefits = toList(data.benefits, form.benefits)
     form.additionalRequirements = data.additional_requirements || String(route.query.q || '')
     // 如果关键字段缺失，自动选中第一个选项
     ensureDefaultSelections()
