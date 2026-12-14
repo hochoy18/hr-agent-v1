@@ -25,6 +25,20 @@
   "groups": {
     "chat_raw": [
       {
+        "file": "app/services/enhanced_document_service.py",
+        "line": 98,
+        "kind": "chat_create",
+        "code": "response = await self.llm_service.client.chat.completions.create(",
+        "note": "穿透封装直捣 client,违反 llm_service.py:4 自述;动到本服务就地迁 LLMClient"
+      },
+      {
+        "file": "app/services/kb_selection_service.py",
+        "line": 87,
+        "kind": "chat_create",
+        "code": "response = await self.llm_service.client.chat.completions.create(",
+        "note": "同上:穿透封装点;动到本服务就地迁 LLMClient"
+      },
+      {
         "file": "app/services/llm_service.py",
         "line": 9,
         "kind": "openai_import",
@@ -65,20 +79,6 @@
         "kind": "chat_create",
         "code": "response = await self.client.chat.completions.create(",
         "note": "generate_suggestions"
-      },
-      {
-        "file": "app/services/enhanced_document_service.py",
-        "line": 98,
-        "kind": "chat_create",
-        "code": "response = await self.llm_service.client.chat.completions.create(",
-        "note": "穿透封装直捣 client,违反 llm_service.py:4 自述;动到本服务就地迁 LLMClient"
-      },
-      {
-        "file": "app/services/kb_selection_service.py",
-        "line": 87,
-        "kind": "chat_create",
-        "code": "response = await self.llm_service.client.chat.completions.create(",
-        "note": "同上:穿透封装点;动到本服务就地迁 LLMClient"
       }
     ],
     "langchain_chat": [
@@ -107,6 +107,25 @@
         "kind": "chatopenai_ctor",
         "code": "_router_model = ChatOpenAI(**kwargs)",
         "note": "路由模型单例;待迁清单(ADR-0006)"
+      },
+      {
+        "file": "app/agent/nodes/chat_agent.py",
+        "line": 34,
+        "kind": "lc_import",
+        "code": "from langchain.agents import create_agent"
+      },
+      {
+        "file": "app/agent/nodes/chat_agent.py",
+        "line": 41,
+        "kind": "lc_consumer",
+        "code": "_agent = create_agent("
+      },
+      {
+        "file": "app/agent/nodes/chat_agent.py",
+        "line": 42,
+        "kind": "lc_consumer",
+        "code": "model=get_chat_model(),",
+        "note": "chat 节点消费点:退场边界内(ADR-0006),待迁清单"
       },
       {
         "file": "app/agent/routing_agent.py",
@@ -138,25 +157,6 @@
         "line": 84,
         "kind": "lc_consumer",
         "code": "response_format=ToolStrategy(RouterDecision),"
-      },
-      {
-        "file": "app/agent/nodes/chat_agent.py",
-        "line": 34,
-        "kind": "lc_import",
-        "code": "from langchain.agents import create_agent"
-      },
-      {
-        "file": "app/agent/nodes/chat_agent.py",
-        "line": 41,
-        "kind": "lc_consumer",
-        "code": "_agent = create_agent("
-      },
-      {
-        "file": "app/agent/nodes/chat_agent.py",
-        "line": 42,
-        "kind": "lc_consumer",
-        "code": "model=get_chat_model(),",
-        "note": "chat 节点消费点:退场边界内(ADR-0006),待迁清单"
       },
       {
         "file": "app/services/rag_service.py",
@@ -193,85 +193,79 @@
     "dify": [
       {
         "file": "app/agent/chains/resources.py",
-        "line": 511,
+        "line": 530,
         "kind": "dify_call",
         "code": "response = await self.dify_service.call_workflow_sync("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 533,
+        "line": 552,
         "kind": "dify_call",
         "code": "async for chunk in self.dify_service.call_workflow_stream("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 578,
+        "line": 597,
         "kind": "dify_call",
         "code": "response = await self.dify_service.call_workflow_sync("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 602,
+        "line": 621,
         "kind": "dify_call",
         "code": "async for chunk in self.dify_service.call_workflow_stream("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 706,
+        "line": 725,
         "kind": "dify_call",
         "code": "response = await self.dify_service.call_workflow_sync("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 726,
+        "line": 745,
         "kind": "dify_call",
         "code": "async for chunk in self.dify_service.call_workflow_stream("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 76,
-        "kind": "dify_call",
-        "code": "ai_response = await dify_service.call_workflow_sync("
-      },
-      {
-        "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 196,
+        "line": 127,
         "kind": "dify_call",
         "code": "async for chunk in dify_service.call_workflow_stream("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 212,
+        "line": 143,
         "kind": "dify_call",
         "code": "result = await dify_service.call_workflow_sync("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 267,
+        "line": 198,
         "kind": "dify_call",
         "code": "async for chunk in dify_service.call_workflow_stream("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 283,
+        "line": 214,
         "kind": "dify_call",
         "code": "result = await dify_service.call_workflow_sync("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 405,
+        "line": 336,
         "kind": "dify_call",
         "code": "async for chunk in dify_service.call_workflow_stream("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 421,
+        "line": 352,
         "kind": "dify_call",
         "code": "result = await dify_service.call_workflow_sync("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 456,
+        "line": 387,
         "kind": "dify_call",
         "code": "ai_response = await dify_service.call_workflow_sync("
       },

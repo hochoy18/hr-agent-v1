@@ -32,6 +32,9 @@ class RequirementParseResponse(BaseModel):
     skills: Optional[List[str]] = Field(None, description="技能要求列表")
     benefits: Optional[List[str]] = Field(None, description="福利待遇列表")
     additional_requirements: Optional[str] = Field(None, description="补充要求")
+    # 票 #38:解析失败语义——硬失败不再 500,200 + 降级标记,缺失必填清单供前端追问
+    degraded: bool = Field(False, description="解析走了降级点(硬失败/端点切换/正则兜底)")
+    missing_fields: List[str] = Field([], description="缺失的必填字段(CONTEXT.md 必填五字段口径)")
 
 
 class ExamIntentParseRequest(BaseModel):

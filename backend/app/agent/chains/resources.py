@@ -36,6 +36,13 @@ from app.services.intent_service import IntentService
 from app.services.job_description_service import JobDescriptionService
 from app.services.kb_selection_service import KBSelectionService
 from app.services.llm_service import LLMService
+from app.services.requirement_parser import (
+    RequirementParseResult,
+    RequirementParser,
+    clean_optional_value as requirement_clean_optional_value,
+    get_default_parser,
+    safe_json_loads as requirement_safe_json_loads,
+)
 from app.services.resume_evaluation_service import ResumeEvaluationService
 from app.services.scoring_criteria_service import ScoringCriteriaService
 from app.utils.text_utils import extract_text_content
@@ -440,26 +447,38 @@ class _AgentServiceResourcesMixin:
             "exam": ["查看试卷列表", "重新生成试卷"],
         }.get(resource_type, ["查看列表", "换个名称再试"])
 
+    @property
+    def requirement_parser(self) -> RequirementParser:
+        """JD 解析唯一入口(票 #38)。懒建默认单例;单测/评测经 setter 注入。"""
+        parser = getattr(self, "_requirement_parser", None)
+        if parser is None:
+            parser = get_default_parser()
+            self._requirement_parser = parser
+        return parser
+
+    @requirement_parser.setter
+    def requirement_parser(self, parser: RequirementParser) -> None:
+        self._requirement_parser = parser
+
+    async def _parse_requirements_result(
+        self,
+        text: str,
+        conversation_id: Optional[str],
+        memory_context: str = "",
+    ) -> RequirementParseResult:
+        """解析判词全量(字段 + 缺失必填 + 通道/降级/兜底留痕)——确认环节用。"""
+        return await self.requirement_parser.parse(text, conversation_id, memory_context)
+
     async def _parse_requirements(
         self,
         text: str,
         conversation_id: Optional[str],
         memory_context: str = "",
     ) -> Dict[str, Any]:
-        prompt = build_jd_parse_requirements_prompt(
-            self._format_memory_for_prompt(memory_context), text
-        )
-        try:
-            if self.llm_service is None:
-                self.llm_service = LLMService()
-            response = await self.llm_service.generate_response(prompt)
-            parsed = self._safe_json_loads(response)
-            if parsed:
-                return self._normalize_requirements(parsed, text)
-        except Exception as exc:
-            logger.warning("Agent 需求解析失败，使用本地兜底解析: %s", exc)
-        # 如果 LLM 失败，使用 _fallback_parse()用正则兜底提取岗位、薪资、经验、学历、地点、技能。
-        return self._fallback_parse(text)
+        # #38 双实现收敛:本方法薄壳化为 RequirementParser 的归一化字段面
+        # (prompt 组装/strict 重试/降级通道语义全在 service 单点,这里不再重抄)。
+        result = await self._parse_requirements_result(text, conversation_id, memory_context)
+        return result.fields
 
     async def _parse_exam_requirements(
         self,
@@ -889,37 +908,8 @@ class _AgentServiceResourcesMixin:
         return delta
 
     def _safe_json_loads(self, text: str) -> Dict[str, Any]:
-        json_text = text.strip()
-        if "```" in json_text:
-            json_text = re.sub(r"^```(?:json)?", "", json_text, flags=re.IGNORECASE).strip()
-            json_text = re.sub(r"```$", "", json_text).strip()
-        match = re.search(r"\{.*\}", json_text, re.S)
-        if match:
-            json_text = match.group(0)
-        try:
-            value = json.loads(json_text)
-            return value if isinstance(value, dict) else {}
-        except Exception:
-            return {}
-
-    def _normalize_requirements(self, parsed: Dict[str, Any], original_text: str) -> Dict[str, Any]:
-        normalized = {
-            "job_title": self._clean_optional_value(parsed.get("job_title")),
-            "department": self._clean_optional_value(parsed.get("department")),
-            "location": self._clean_optional_value(parsed.get("location")),
-            "salary": self._clean_optional_value(parsed.get("salary")),
-            "experience": self._clean_optional_value(parsed.get("experience")),
-            "education": self._clean_optional_value(parsed.get("education")),
-            "job_type": self._clean_optional_value(parsed.get("job_type")),
-            "skills": parsed.get("skills") or [],
-            "benefits": parsed.get("benefits") or [],
-            "additional_requirements": self._clean_optional_value(parsed.get("additional_requirements")),
-        }
-        if isinstance(normalized["skills"], str):
-            normalized["skills"] = [item.strip() for item in re.split(r"[,，、/]", normalized["skills"]) if item.strip()]
-        if isinstance(normalized["benefits"], str):
-            normalized["benefits"] = [item.strip() for item in re.split(r"[,，、/]", normalized["benefits"]) if item.strip()]
-        return normalized
+        # 唯一实现随迁 requirement_parser.safe_json_loads(#38;delete/interview 等宿主经此薄委托)
+        return requirement_safe_json_loads(text)
 
     def _normalize_exam_requirements(
         self,
@@ -978,14 +968,8 @@ class _AgentServiceResourcesMixin:
         return f"{exam.get('title')} / {exam.get('subject')} / {exam.get('total_score')}分 / {exam.get('duration')}分钟 / {count_text}"
 
     def _clean_optional_value(self, value: Any) -> Optional[str]:
-        if value is None:
-            return None
-        text = str(value).strip()
-        if not text or text.lower() in {"none", "null", "n/a", "na"}:
-            return None
-        if text in {"无", "暂无", "未提及", "未说明", "未知"}:
-            return None
-        return text
+        # 唯一实现随迁 requirement_parser.clean_optional_value(#38;试卷/面试等宿主经此薄委托)
+        return requirement_clean_optional_value(value)
 
     def _normalize_optional_list(self, value: Any) -> Optional[List[str]]:
         if value is None:
@@ -1042,36 +1026,8 @@ class _AgentServiceResourcesMixin:
         normalized = re.sub(r"请|帮我|麻烦|一下|这个|那个|上次|刚才|刚刚|评分标准|评分规则|打分标准|筛选标准|简历评分", "", normalized)
         return normalized in {"", "改改", "修改", "调整", "优化", "更新", "编辑", "润色", "帮改", "再改"}
 
-    def _fallback_parse(self, text: str) -> Dict[str, Any]:
-        parsed = {
-            "job_title": None,
-            "department": None,
-            "location": None,
-            "salary": None,
-            "experience": None,
-            "education": None,
-            "job_type": None,
-            "skills": [],
-            "benefits": [],
-            "additional_requirements": None,
-        }
-        patterns = {
-            "experience": r"(\d+\s*-\s*\d+年|\d+年以上|\d+年\+?)",
-            "salary": r"(\d+\s*-\s*\d+\s*[kK]|\d+\s*[kK]\s*-\s*\d+\s*[kK]|\d+\s*-\s*\d+)",
-            "education": r"本科|专科|硕士|博士|大专",
-            "job_type": r"全职|兼职|实习",
-            "location": r"北京|上海|深圳|广州|杭州|南京|成都|重庆|苏州|武汉|西安|长沙",
-        }
-        title_match = re.search(r"([\u4e00-\u9fa5A-Za-z0-9+#]+(?:开发|测试|算法|产品|运营|销售|人事|财务|行政)?(?:工程师|经理|专员|主管|顾问|设计师|架构师))", text)
-        if title_match:
-            parsed["job_title"] = title_match.group(1)
-        for key, pattern in patterns.items():
-            match = re.search(pattern, text, re.IGNORECASE)
-            if match:
-                parsed[key] = match.group(0).replace(" ", "")
-        skill_candidates = ["Java", "Python", "Go", "Vue", "React", "Spring", "MySQL", "Redis", "Docker", "Kubernetes", "AI", "大模型"]
-        parsed["skills"] = [skill for skill in skill_candidates if skill.lower() in text.lower()]
-        return parsed
+    # `_fallback_parse` 已随迁 requirement_parser.fallback_parse(票 #38):正则兜底
+    # 只在降级通道里活着;严格通道硬失败不经过这里,方法名不再留在 mixin。
 
     def _fallback_exam_parse(self, text: str) -> Dict[str, Any]:
         title = None
@@ -1144,14 +1100,8 @@ class _AgentServiceResourcesMixin:
         ]
         return " / ".join([str(part) for part in parts if part]) or "已提取基础字段。"
 
-    def _missing_required_fields(self, parsed: Dict[str, Any]) -> List[str]:
-        required_fields = ["job_title", "location", "salary", "experience", "education"]
-        missing = []
-        for field in required_fields:
-            value = parsed.get(field)
-            if value is None or value == "" or value == []:
-                missing.append(field)
-        return missing
+    # `_missing_required_fields`/`_normalize_requirements` 已随迁 requirement_parser
+    # (票 #38)——同源判据只剩模块函数,评测与两侧接线都 import 它。
 
     def _field_label(self, field: str) -> str:
         labels = {

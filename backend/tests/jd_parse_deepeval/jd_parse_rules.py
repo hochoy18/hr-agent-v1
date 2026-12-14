@@ -28,8 +28,13 @@ FORMAT_METRIC_KEYS = (
 )
 
 
-def run_rules(parsed: Dict[str, Any], case: JdParseCase, service: Any) -> Tuple[Dict[str, float], List[str]]:
-    """返回 (metric_scores, failures)。failures 是人读明细,进报告与断言消息。"""
+def run_rules(parsed: Dict[str, Any], case: JdParseCase) -> Tuple[Dict[str, float], List[str]]:
+    """返回 (metric_scores, failures)。failures 是人读明细,进报告与断言消息。
+
+    #38:必填判据直接用 requirement_parser.missing_required_fields(唯一实现,
+    链侧/评测侧同一口径,不再绕 service 薄委托)。
+    """
+    from app.services.requirement_parser import missing_required_fields
     scores: Dict[str, float] = {}
     failures: List[str] = []
 
@@ -43,7 +48,7 @@ def run_rules(parsed: Dict[str, Any], case: JdParseCase, service: Any) -> Tuple[
                 failures.append(f"{key}: 期望 {want!r},实际 {value!r}")
 
     if case.missing is not None:
-        actual = list(service._missing_required_fields(parsed))
+        actual = list(missing_required_fields(parsed))
         if "exact" in case.missing:
             want = sorted(case.missing["exact"])
             ok = sorted(actual) == want

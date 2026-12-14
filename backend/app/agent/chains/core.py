@@ -16,7 +16,7 @@ from app.core.config import settings
 from app.models.document import Document
 from app.models.resume_evaluation import ResumeEvaluation, ResumeStatus
 from app.prompts.catalog import CHAT_ANSWER_WITH_MEMORY, EXAM_REPAIR_QUERY
-from app.prompts.fragments import build_memory_section
+from app.prompts.fragments import build_memory_section, format_memory_for_prompt
 from app.prompts.interview import build_candidate_resolve_prompt
 from app.prompts.loader import load_prompt, message_text_safe
 from app.prompts.skill_email import build_skill_email_draft_prompt
@@ -788,9 +788,9 @@ class _AgentServiceCoreMixin:
 
     def _format_memory_for_prompt(self, memory_context: str) -> str:
         # 头句事实源在 app.prompts.fragments(ADR 0003 的 fragments.memory_header);
-        # 本函数保持既有"块 + 空行"形状,面试/编辑链渲染字节不变。
-        section = build_memory_section(memory_context)
-        return f"{section}\n\n" if section else ""
+        # 「块 + 空行」实现单源化到 fragments.format_memory_for_prompt(#38 与
+        # RequirementParser 共用,禁止双份实现),面试/编辑链渲染字节不变。
+        return format_memory_for_prompt(memory_context)
 
     def _build_memory_augmented_prompt(self, message: str, memory_context: str) -> str:
         # 宿主骨架事实源在 catalog 的 ``chat.answer_with_memory``(单条 user 消息

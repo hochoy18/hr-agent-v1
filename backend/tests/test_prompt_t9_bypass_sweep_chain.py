@@ -236,10 +236,30 @@ def patch_endpoint_dify(monkeypatch, sink: list):
     return hwe
 
 
+def patch_parser_egress(monkeypatch, sink: list):
+    """#38:parse 端点 Dify 退场——假 LLMClient 桩 json_schema 出口,宿主 builder
+    渲染出的 user 消息入 sink。断言对象从「Dify query」改为「service→LLMClient payload」
+    (票载 T9 钉测改写条款;渲染字节判据不变)。"""
+    import app.api.v1.endpoints.hr_workflows as hwe
+    from app.services.requirement_parser import RequirementDraft, RequirementParser
+
+    class _Egress:
+        async def complete_json(self, messages, **kwargs):
+            sink.append(messages[0]["content"])
+            return RequirementDraft(**{
+                "job_title": "", "department": "", "location": "", "salary": "",
+                "experience": "", "education": "", "job_type": "",
+                "skills": [], "benefits": [], "additional_requirements": "",
+            })
+
+    monkeypatch.setattr(hwe, "get_default_parser", lambda: RequirementParser(llm_client=_Egress()))
+    return hwe
+
+
 def call_parse_requirements_endpoint(monkeypatch, sink, text=REQUIREMENTS_TEXT):
     from app.schemas.intent import RequirementParseRequest
 
-    hwe = patch_endpoint_dify(monkeypatch, sink)
+    hwe = patch_parser_egress(monkeypatch, sink)
     asyncio.run(hwe.parse_requirements(
         RequirementParseRequest(text=text), current_user=None, db=None,
     ))

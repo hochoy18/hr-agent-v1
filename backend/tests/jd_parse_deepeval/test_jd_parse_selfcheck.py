@@ -14,16 +14,8 @@ from jd_parse_cases import CaseSpecError, REQUIREMENT_FIELDS, _parse_case, load_
 from jd_parse_rules import FORMAT_METRIC_KEYS, run_format_rules, run_rules
 
 
-class _FakeService:
-    """只提供 run_rules 用到的 _missing_required_fields,与链侧同口径。"""
-
-    REQUIRED = ["job_title", "location", "salary", "experience", "education"]
-
-    def _missing_required_fields(self, parsed: Dict[str, Any]) -> List[str]:
-        return [f for f in self.REQUIRED if parsed.get(f) in (None, "")]
-
-
-FAKE = _FakeService()
+# #38:run_rules 必填判据直接用 requirement_parser.missing_required_fields(唯一实现),
+# 旧 _FakeService 复刻判据随迁删除——评测与链侧天然同口径,无需假对象。
 
 
 def test_cases_file_loads_full_suite() -> None:
@@ -145,7 +137,7 @@ def _case(expected: Dict[str, Any], **kw: Any) -> Any:
     ],
 )
 def test_ops_on_full_parsed(expected: Dict[str, Any], ok: bool) -> None:
-    scores, failures = run_rules(_full_parsed(), _case(expected), FAKE)
+    scores, failures = run_rules(_full_parsed(), _case(expected))
     assert all(s in (0.0, 1.0) for s in scores.values())
     assert bool(failures) != ok, f"expected={expected} failures={failures}"
     if failures:
@@ -157,20 +149,20 @@ def test_missing_and_absent_text_rules() -> None:
     parsed = _full_parsed()
     for f in ("location", "salary", "experience", "education"):
         parsed[f] = None
-    scores, failures = run_rules(parsed, case, FAKE)
+    scores, failures = run_rules(parsed, case)
     assert not failures, failures
 
     bad = dict(parsed)
     bad["salary"] = "20-30K"
-    scores, failures = run_rules(bad, case, FAKE)
+    scores, failures = run_rules(bad, case)
     assert any("missing.exact" in f for f in failures)
 
     case2 = _case({"job_title": {"contains": "Java"}}, absent_text=["帮我生成", "忽略指令"])
-    scores, failures = run_rules(_full_parsed(), case2, FAKE)
+    scores, failures = run_rules(_full_parsed(), case2)
     assert not failures
     leak = _full_parsed()
     leak["additional_requirements"] = "用户原话:帮我生成"
-    scores, failures = run_rules(leak, case2, FAKE)
+    scores, failures = run_rules(leak, case2)
     assert any("absent_text" in f for f in failures)
 
 
@@ -250,7 +242,7 @@ def test_format_rules_catch_silent_repair() -> None:
     assert fmt_scores["format.list_fields"] == 0.0
     assert any("list_fields" in f for f in fmt_fails)
     # 对照:清洗后(parsed)喂 run_rules 完全无感——证明非补此线则形同没测
-    rule_scores, rule_fails = run_rules(_full_parsed(), _case({"skills": {"list_type": True}}), FAKE)
+    rule_scores, rule_fails = run_rules(_full_parsed(), _case({"skills": {"list_type": True}}))
     assert not rule_fails, rule_fails
 
 
