@@ -1269,6 +1269,7 @@ LANGCHAIN_SITES = {
 # httpx SSE 出口:Dify 由 trace_dify_* 装饰器包 span(不算 LangChain 调用点)
 HTTP_STREAM_ALLOWLIST = {"app/services/dify_service.py": 1}
 OPENAI_SITES = {
+    "app/services/llm/client.py": 1,    # ADR-0006 chat 族唯一出口(Issue #37),_create 单点 traced_generation
     "app/services/llm_service.py": 4,   # 四个方法各一处,全部 traced_generation
     "app/services/kb_selection_service.py": 1,
     "app/services/enhanced_document_service.py": 1,

@@ -48,7 +48,12 @@ def _build_suggestions_prompt(query: str, context: str) -> str:
 
 
 class LLMService:
-    """LLM交互服务"""
+    """LLM交互服务。
+
+    本类已冻结（ADR-0006）：新调用走 `app/services/llm/client.py`（LLMClient，chat 族
+    唯一出口），不要再在此类加方法；存量 chat 调用点按"动到才迁"收缩，
+    对账口径见 tests/llm_call_whitelist.json 钉测。
+    """
 
     def __init__(self):
         # 使用配置的 chat endpoint 初始化OpenAI客户端（网关优先，见 settings.chat_endpoint）

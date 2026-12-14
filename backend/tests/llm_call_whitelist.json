@@ -1,0 +1,304 @@
+{
+  "version": 1,
+  "issue": "#37",
+  "adr": "docs/adr/0006-llm-chat-egress-single-client.md",
+  "rule": "chat 族出口收缩名单(Issue #37/ADR-0006):扫描 tests/test_llm_call_whitelist.py 七类引用,file:line 级对账,只许减不许增。任何票动到名单内点——就地迁 app/services/llm/client.py 并从名单删除,或在该票取舍记录写明豁免后增补条目(豁免须注 reason)。白名单外的新增裸 SDK/ChatOpenAI/create_agent/Dify 直调一律红。",
+  "egress": [
+    "app/services/llm/client.py"
+  ],
+  "exemptions": [
+    {
+      "file": "app/services/compatible_embeddings.py",
+      "line": 9,
+      "kind": "openai_import",
+      "code": "from openai import OpenAI",
+      "reason": "embedding 族 SDK 构造(issue #37 非目标:不动 embedding 族);embedding 出口归一另票再收(ADR-0006 Consequences)"
+    },
+    {
+      "file": "app/services/compatible_embeddings.py",
+      "line": 31,
+      "kind": "openai_ctor",
+      "code": "self.client = OpenAI(",
+      "reason": "同上:embedding 族豁免,非 chat 出口面"
+    }
+  ],
+  "groups": {
+    "chat_raw": [
+      {
+        "file": "app/services/llm_service.py",
+        "line": 9,
+        "kind": "openai_import",
+        "code": "import openai",
+        "note": "LLMService 宿主类;chat 族方法已冻结(ADR-0006),动到才迁"
+      },
+      {
+        "file": "app/services/llm_service.py",
+        "line": 61,
+        "kind": "openai_ctor",
+        "code": "self.client = openai.AsyncOpenAI(api_key=llm_api_key, base_url=llm_base_url)",
+        "note": "chat 族共用 SDK client 构造点;LLMService 冻结"
+      },
+      {
+        "file": "app/services/llm_service.py",
+        "line": 120,
+        "kind": "chat_create",
+        "code": "response = await self.client.chat.completions.create(",
+        "note": "generate_response:隐式默认 0.7/2000 病灶(llm_service.py:118-119),动到才迁"
+      },
+      {
+        "file": "app/services/llm_service.py",
+        "line": 167,
+        "kind": "chat_create",
+        "code": "stream = await self.client.chat.completions.create(",
+        "note": "stream_response:流式不在 LLMClient 最小面,触迁移时随附设计"
+      },
+      {
+        "file": "app/services/llm_service.py",
+        "line": 253,
+        "kind": "chat_create",
+        "code": "response = await self.client.chat.completions.create(",
+        "note": "generate_structured:名不副实(无 schema/response_format 参数),首个触迁票迁到 complete_json"
+      },
+      {
+        "file": "app/services/llm_service.py",
+        "line": 277,
+        "kind": "chat_create",
+        "code": "response = await self.client.chat.completions.create(",
+        "note": "generate_suggestions"
+      },
+      {
+        "file": "app/services/enhanced_document_service.py",
+        "line": 98,
+        "kind": "chat_create",
+        "code": "response = await self.llm_service.client.chat.completions.create(",
+        "note": "穿透封装直捣 client,违反 llm_service.py:4 自述;动到本服务就地迁 LLMClient"
+      },
+      {
+        "file": "app/services/kb_selection_service.py",
+        "line": 87,
+        "kind": "chat_create",
+        "code": "response = await self.llm_service.client.chat.completions.create(",
+        "note": "同上:穿透封装点;动到本服务就地迁 LLMClient"
+      }
+    ],
+    "langchain_chat": [
+      {
+        "file": "app/agent/llm.py",
+        "line": 25,
+        "kind": "lc_import",
+        "code": "from langchain_openai import ChatOpenAI"
+      },
+      {
+        "file": "app/agent/llm.py",
+        "line": 28,
+        "kind": "chatopenai_ctor",
+        "code": "_chat_model = ChatOpenAI(",
+        "note": "chat 模型单例;待迁清单(ADR-0006),动到才迁"
+      },
+      {
+        "file": "app/agent/llm.py",
+        "line": 45,
+        "kind": "lc_import",
+        "code": "from langchain_openai import ChatOpenAI"
+      },
+      {
+        "file": "app/agent/llm.py",
+        "line": 59,
+        "kind": "chatopenai_ctor",
+        "code": "_router_model = ChatOpenAI(**kwargs)",
+        "note": "路由模型单例;待迁清单(ADR-0006)"
+      },
+      {
+        "file": "app/agent/routing_agent.py",
+        "line": 78,
+        "kind": "lc_import",
+        "code": "from langchain.agents import create_agent"
+      },
+      {
+        "file": "app/agent/routing_agent.py",
+        "line": 79,
+        "kind": "lc_import",
+        "code": "from langchain.agents.structured_output import ToolStrategy"
+      },
+      {
+        "file": "app/agent/routing_agent.py",
+        "line": 81,
+        "kind": "lc_consumer",
+        "code": "_router_agent = create_agent("
+      },
+      {
+        "file": "app/agent/routing_agent.py",
+        "line": 82,
+        "kind": "lc_consumer",
+        "code": "model=get_router_model(),",
+        "note": "create_agent+ToolStrategy 路由封装:退场边界内(ADR-0006),待迁清单"
+      },
+      {
+        "file": "app/agent/routing_agent.py",
+        "line": 84,
+        "kind": "lc_consumer",
+        "code": "response_format=ToolStrategy(RouterDecision),"
+      },
+      {
+        "file": "app/agent/nodes/chat_agent.py",
+        "line": 34,
+        "kind": "lc_import",
+        "code": "from langchain.agents import create_agent"
+      },
+      {
+        "file": "app/agent/nodes/chat_agent.py",
+        "line": 41,
+        "kind": "lc_consumer",
+        "code": "_agent = create_agent("
+      },
+      {
+        "file": "app/agent/nodes/chat_agent.py",
+        "line": 42,
+        "kind": "lc_consumer",
+        "code": "model=get_chat_model(),",
+        "note": "chat 节点消费点:退场边界内(ADR-0006),待迁清单"
+      },
+      {
+        "file": "app/services/rag_service.py",
+        "line": 26,
+        "kind": "lc_import",
+        "code": "from langchain_openai import ChatOpenAI"
+      },
+      {
+        "file": "app/services/rag_service.py",
+        "line": 64,
+        "kind": "chatopenai_ctor",
+        "code": "self.llm = ChatOpenAI(",
+        "note": "RAG 生成模型;rag_service 的 PGVector/Document/Embeddings 库适配器用途豁免(ADR-0006),仅 chat 构造点入册"
+      },
+      {
+        "file": "app/services/rag_service.py",
+        "line": 143,
+        "kind": "chatopenai_ctor",
+        "code": "enhancer_llm = ChatOpenAI("
+      },
+      {
+        "file": "app/services/rag_service.py",
+        "line": 501,
+        "kind": "lc_import",
+        "code": "from langchain_openai import ChatOpenAI"
+      },
+      {
+        "file": "app/services/rag_service.py",
+        "line": 503,
+        "kind": "chatopenai_ctor",
+        "code": "classifier_llm = ChatOpenAI("
+      }
+    ],
+    "dify": [
+      {
+        "file": "app/agent/chains/resources.py",
+        "line": 511,
+        "kind": "dify_call",
+        "code": "response = await self.dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/agent/chains/resources.py",
+        "line": 533,
+        "kind": "dify_call",
+        "code": "async for chunk in self.dify_service.call_workflow_stream("
+      },
+      {
+        "file": "app/agent/chains/resources.py",
+        "line": 578,
+        "kind": "dify_call",
+        "code": "response = await self.dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/agent/chains/resources.py",
+        "line": 602,
+        "kind": "dify_call",
+        "code": "async for chunk in self.dify_service.call_workflow_stream("
+      },
+      {
+        "file": "app/agent/chains/resources.py",
+        "line": 706,
+        "kind": "dify_call",
+        "code": "response = await self.dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/agent/chains/resources.py",
+        "line": 726,
+        "kind": "dify_call",
+        "code": "async for chunk in self.dify_service.call_workflow_stream("
+      },
+      {
+        "file": "app/api/v1/endpoints/hr_workflows.py",
+        "line": 76,
+        "kind": "dify_call",
+        "code": "ai_response = await dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/api/v1/endpoints/hr_workflows.py",
+        "line": 196,
+        "kind": "dify_call",
+        "code": "async for chunk in dify_service.call_workflow_stream("
+      },
+      {
+        "file": "app/api/v1/endpoints/hr_workflows.py",
+        "line": 212,
+        "kind": "dify_call",
+        "code": "result = await dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/api/v1/endpoints/hr_workflows.py",
+        "line": 267,
+        "kind": "dify_call",
+        "code": "async for chunk in dify_service.call_workflow_stream("
+      },
+      {
+        "file": "app/api/v1/endpoints/hr_workflows.py",
+        "line": 283,
+        "kind": "dify_call",
+        "code": "result = await dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/api/v1/endpoints/hr_workflows.py",
+        "line": 405,
+        "kind": "dify_call",
+        "code": "async for chunk in dify_service.call_workflow_stream("
+      },
+      {
+        "file": "app/api/v1/endpoints/hr_workflows.py",
+        "line": 421,
+        "kind": "dify_call",
+        "code": "result = await dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/api/v1/endpoints/hr_workflows.py",
+        "line": 456,
+        "kind": "dify_call",
+        "code": "ai_response = await dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/services/exam_service.py",
+        "line": 836,
+        "kind": "dify_call",
+        "code": "async for chunk in self.dify_service.call_workflow_stream("
+      },
+      {
+        "file": "app/services/exam_service.py",
+        "line": 848,
+        "kind": "dify_call",
+        "code": "result = await self.dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/services/exam_service.py",
+        "line": 1294,
+        "kind": "dify_call",
+        "code": "per_result = await self.dify_service.call_workflow_sync("
+      },
+      {
+        "file": "app/services/resume_evaluation_service.py",
+        "line": 537,
+        "kind": "dify_call",
+        "code": "response = await self.dify_service.call_workflow_sync("
+      }
+    ]
+  }
+}
