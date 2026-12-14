@@ -97,7 +97,8 @@ hr-agent-study/
 │   │   │   ├── config.py           # 全局配置 (Pydantic Settings)
 │   │   │   ├── database.py         # PostgreSQL + pgvector 连接
 │   │   │   ├── security.py         # JWT + OAuth2
-│   │   │   └── middleware.py       # 自定义中间件
+│   │   │   ├── middleware.py       # 自定义中间件
+│   │   │   └── observability.py    # ★ Langfuse 观测门面（trace/generation/脱敏钩子，ADR 0004；开关控制、失败降级 no-op）
 │   │   ├── models/                 # 数据库模型 (SQLAlchemy)
 │   │   │   ├── user.py             # 用户 + 角色 (RBAC)
 │   │   │   ├── conversation.py     # 对话 + 消息
@@ -121,6 +122,13 @@ hr-agent-study/
 │   │   │   │                       #       planning/files/chat_agent/legacy
 │   │   │   ├── tools/              # chat_tools（4 个只读查询）、router_tools（资源检索）
 │   │   │   └── chains/             # 业务链路 mixin：core / editing / resources
+│   │   ├── prompts/                # ★ Prompt 单一事实源（ADR 0001，35 户）
+│   │   │   ├── catalog.py          # 名册 + 兜底常量
+│   │   │   ├── fragments.py        # 跨链复用片段
+│   │   │   ├── loader.py           # 运行时解析：registry → TTL 缓存 → 兜底（ADR 0002）
+│   │   │   ├── platform.py         # Langfuse registry 单点接入
+│   │   │   ├── sync.py             # 漂移体检/同步/晋升共用实现（ADR 0003）
+│   │   │   └── interview.py / exam.py / resume.py / editing.py / …   # 各链宿主文件
 │   │   ├── services/               # 业务逻辑层
 │   │   │   ├── agent_service.py    # ★ Agent 业务门面：工具注册表 + 共享辅助
 │   │   │   ├── agent_skills.py     # ★ Skill 插件系统
@@ -133,7 +141,6 @@ hr-agent-study/
 │   │   │   ├── interview_service.py     # ★ 面试生命周期 + AI 评价流水线
 │   │   │   ├── transcript_segmenter.py  # ★ 转写结构化（说话人轮次）
 │   │   │   ├── qa_pairing.py            # ★ 问答配对（纯代码）
-│   │   │   ├── interview_prompts.py     # ★ 判定/打分提示词
 │   │   │   ├── transcription_service.py # 音视频转写
 │   │   │   ├── meeting_service.py       # 腾讯会议 API
 │   │   │   ├── email_service.py    # 邮件发送

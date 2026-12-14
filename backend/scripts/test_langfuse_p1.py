@@ -14,8 +14,8 @@
      + generate_embedding(EMBEDDING,手工包) + GENERATION(langchain handler)
      + user/environment 全行落值;
   5. 读回一律平台 REST(observations.get_many + v2 metrics),不查本地对象。
-前置:MLflow gateway 起着(Dify 走 nginx.docker.orb.local 时需 dify 容器在跑)、
-pg16_vector 起着、.env 有 LANGFUSE_* 且 LANGFUSE_ENABLED=true。
+前置:LLM 可用(.env 的 LLM_* 直连,或 GATEWAY_* 三键走 AI 网关;Dify 走
+nginx.docker.orb.local 时需 dify 容器在跑)、pg16_vector 起着、.env 有 LANGFUSE_* 且 LANGFUSE_ENABLED=true。
 """
 from __future__ import annotations
 
@@ -31,7 +31,6 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 sys.path.insert(0, str(BACKEND_ROOT / "scripts"))
 
-os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 os.environ.setdefault("LANGFUSE_ENABLED", "true")
 
 FAILURES: list[str] = []

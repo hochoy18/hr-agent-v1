@@ -33,7 +33,6 @@ def hermetic(monkeypatch):
     """注入环境全隔离:PROMPT/TRACE 不进不出,镜像模块状态零残留。"""
     monkeypatch.delenv(denv.ENV_PROMPT, raising=False)
     monkeypatch.delenv(denv.ENV_EVAL_TRACE, raising=False)
-    monkeypatch.delenv(denv.ENV_EVAL_TRACE_LEGACY, raising=False)
     monkeypatch.setattr(denv, "_prompt_versions", {}, raising=False)
     denv.reset_eval_mirror_state()
     clear_prompt_cache()
@@ -190,11 +189,12 @@ class TestEvalLangfuseInit:
         assert err and "全部失败" in err
         assert denv.eval_langfuse_active() is False
 
-    def test_eval_trace_flag_reads_new_and_legacy_env(self, monkeypatch):
+    def test_eval_trace_flag_reads_new_env_only(self, monkeypatch):
+        """#21 净退场:旧名 EVAL_MLFLOW_TRACE 兼容读已拆,只有新名生效。"""
         assert denv.eval_trace_flag() is False
-        monkeypatch.setenv(denv.ENV_EVAL_TRACE_LEGACY, "1")
-        assert denv.eval_trace_flag() is True
-        monkeypatch.delenv(denv.ENV_EVAL_TRACE_LEGACY)
+        monkeypatch.setenv("EVAL_MLFLOW_TRACE", "1")
+        assert denv.eval_trace_flag() is False
+        monkeypatch.delenv("EVAL_MLFLOW_TRACE")
         monkeypatch.setenv(denv.ENV_EVAL_TRACE, "on")
         assert denv.eval_trace_flag() is True
 

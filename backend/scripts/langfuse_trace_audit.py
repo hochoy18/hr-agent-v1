@@ -22,7 +22,6 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 sys.path.insert(0, str(BACKEND_ROOT / "scripts"))
 os.environ["LANGFUSE_ENABLED"] = "true"
-os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"
 
 from app.core.observability import get_client, init_observability  # noqa: E402
 from langfuse_readback import obj, tags_for, trace_names, wait_for_rows  # noqa: E402

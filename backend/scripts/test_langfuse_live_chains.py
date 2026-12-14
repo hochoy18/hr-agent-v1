@@ -3,7 +3,8 @@
 
 跑真实 AgentGraphService.run_stream 两条链(闲聊 + JD 生成),回读 Langfuse
 平台断言:trace 出数、user/environment 全行落值、trace_name=agent.stream、
-route.* 标签、GENERATION 带 usage。需要开发库 + LLM 网关 + LANGFUSE 密钥,
+route.* 标签、GENERATION 带 usage。需要开发库 + LLM 可用
+(`LLM_*` 直连或 `GATEWAY_*` 三键走网关)+ LANGFUSE 密钥,
 故不并入 pytest,手动/CI 门禁单独跑;逐条 best-practices 自审见
 scripts/langfuse_trace_audit.py <session_id>。
 
@@ -22,7 +23,6 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 sys.path.insert(0, str(BACKEND_ROOT / "scripts"))
 
-os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 os.environ.setdefault("LANGFUSE_ENABLED", "true")
 
 FAILURES = []

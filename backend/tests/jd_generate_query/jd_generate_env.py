@@ -6,11 +6,12 @@
   (调用时才把 dify 目录推进 sys.path,单点、显式、带溯源);
 - 测试文件不得 `import conftest`(sys.modules["conftest"] 名额跨目录共享,顺序依赖)。
 
-本套件与 jd_parse 套件的差异:A/B 是**同一次运行内 old/new 双跑**(旧=基线骨架,
-新=本次改动),不是两轮 `PROMPT=name@ref` 报告比对——旧版尚未同步进 registry
-(`jd.generate_query@2` 不存在,见 2026-12-07 检查),两轮钉法跑不了新版;
-`PROMPT` 注入仍然支持(同步后可 `PROMPT=jd.generate_query@2` +
-`JD_GENERATE_NEW_FROM_REGISTRY=1` 拿"实发字节"重验),预检坏了整场红的纪律不变。
+本套件与 jd_parse 套件的差异:A/B 是**同一次运行内 old/new 双跑**(旧=基线骨架常量,
+新=本次改动),不是两轮 `PROMPT=name@ref` 报告比对——旧一行骨架是 MLflow 时代
+registry 的账,Langfuse registry 首灌即 PR #15 新骨架(2026-12-12 活体核账;两套
+registry 版本号无映射),旧版不在平台、基线只能取代码常量;`PROMPT` 注入支持
+(`PROMPT=jd.generate_query@1` + `JD_GENERATE_NEW_FROM_REGISTRY=1` 拿"实发字节"
+重验),预检坏了整场红的纪律不变。
 """
 from __future__ import annotations
 
@@ -33,7 +34,7 @@ RESULT_KEY = "jd_generate_result"
 
 # 与 dify 套件共用的注入开关(值与 dify_eval_env 一致,改名要同步)
 ENV_PROMPT = "PROMPT"
-ENV_EVAL_TRACE = "EVAL_LANGFUSE_TRACE"  # #20 换轨;旧名 EVAL_MLFLOW_TRACE 仍被 shim 兼容读
+ENV_EVAL_TRACE = "EVAL_LANGFUSE_TRACE"  # #20 换轨;#21 净退场后旧名不再兼容读
 ENV_KEEP_PLUGIN = "DIFY_EVAL_KEEP_DEEPEVAL_PLUGIN"
 ENV_DISABLE_JUDGE = "EVAL_DISABLE_JUDGE"
 
@@ -42,7 +43,8 @@ DATASET_JD_GENERATE = "jd-generate-query"
 
 REPORT_DIR = BACKEND_ROOT / "evals" / "reports"
 
-# 旧版基线骨架 = registry `jd.generate_query@1` = dify_queries.py 注释里被替换掉的一行
+# 旧版基线骨架 = dify_queries.py 对照注释里被替换掉的一行
+# (MLflow 时代 registry 的 @1;Langfuse registry @1 已是新骨架,旧版不在平台)
 JD_GENERATE_NAME = "jd.generate_query"
 
 
@@ -201,8 +203,9 @@ def report_override_path() -> Optional[Path]:
 def new_from_registry() -> bool:
     """新版模板取 registry(PROMPT 钉注入或显式开关),默认取代码事实源常量。
 
-    默认走代码常量的原因:registry 现值 @1 仍是旧一行骨架,`load_prompt` 白名单
-    命中后会把兜底常量压在 registry 之下——不这样切,测出来的"新版"其实是旧版。
+    默认走代码常量的原因:套件基线要自闭合可复现——registry 侧"现新版"与事实源
+    一致仅由 `sync_prompts.py --check` 漂移门保证(2026-12-12 活体核账:@1 内容
+    一致且带 @production);显式打开即拿"实发字节"重验(README 命令 4)。
     """
     if truthy(os.getenv(ENV_NEW_FROM_REGISTRY) or ""):
         return True

@@ -173,8 +173,10 @@ docs、suggestions、context_wrap、noctx)与迁移前逐字节一致——白�
   账目/16 组白名单串与 `.env.example`、runbook 三处互钉)+ 活体审计层(registry==
   catalog 无游离、每户 @production=latest=与 Git 同 hash),常驻全量 pytest。治理闭环
   一次性演练(改文案→sync→晋升→回滚秒级→trace 版本关联→漂移报警→终态归位,23 项
-  全绿)见 runbook §四 T10 节与 `scripts/test_mlflow_p10_full_acceptance_chain.py`,
-  证据记录在 Issue #11。
+  全绿)当时由 MLflow 时代的 p10 链演练脚本承担(已随 Issue #21 净退场删除,历史见
+  git;证据记录在 Issue #11)。#19 换轨后等价验收面 = runbook §四 T10 节常驻门 +
+  `scripts/test_langfuse_p2_prompts.py` 活体(幂等复跑/pin A/B/失联回退,全程不制造
+  临时版本——平台无删版本 API,旧演练模式不再重跑)。
 - 与 spec 里"约 25 个"的估算,最终收口 **35 个**(差 +10):估算基于早期人工盘点,
   本次全量扫描把端点遗留、自动匹配、文档分割等小调用点显性化了。**后续票以本清单
   为准**;"~25" 视为同数量级估算,T10 验收(AC1)即按 35 户盘账通过,此尾差就此关闭。

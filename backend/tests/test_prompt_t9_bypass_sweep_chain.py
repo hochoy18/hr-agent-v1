@@ -6,8 +6,10 @@
   scripts/prompt_render_diff.py 的 T9 键(基线捕获自未重构代码;唯三归一键
   `endpoint.parse-requirements.query`、`endpoint.generate-interview-plan.query`、
   `exam.special_requirements.context*` 为预期差异,取舍记录在
-  docs/prompt-inventory.md);真实 registry 开启态复核与回滚演练见
-  scripts/test_mlflow_p9_bypass_sweep_chain.py;
+  docs/prompt-inventory.md);真实 registry 开启态复核见
+  scripts/test_langfuse_p2_prompts.py(回滚机制钉在本文件,操作面见
+  docs/runbook-langfuse.md §四 三板斧;MLflow 时代 p9 演练脚本已随 Issue #21
+  净退场删除,历史见 git);
 - fake registry 替换 ``loader._fetch_from_registry``,全程不连真实 server;
 - **AC1 扫尾钉住**:context_wrap 双写合并为单一定义处、端点旧文案与 core 的
   8:2 规则句退出业务文件(TestStructuralLiterals/TestLegacyTextsGone);

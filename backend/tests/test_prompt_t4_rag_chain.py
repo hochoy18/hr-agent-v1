@@ -4,7 +4,9 @@
 - **调用点只断言解析行为与名字绑定**,期望字节由 catalog 常量+数据块组装
   (不复制文案字面);白名单关闭态与迁移前逐字节一致的总判据在
   scripts/prompt_render_diff.py 的 `rag.*` 四键(20/20);真实 registry 开启态
-  复核与回滚演练见 scripts/test_mlflow_p4_rag_chain.py;
+  复核见 scripts/test_langfuse_p2_prompts.py(回滚机制钉在本文件,操作面见
+  docs/runbook-langfuse.md §四 三板斧;MLflow 时代 p4 演练脚本已随 Issue #21
+  净退场删除,历史见 git);
 - fake registry 替换 ``loader._fetch_from_registry``,全程不连真实 server;
 - 改写开关(KB_QUERY_ENHANCE_ENABLED)与分组白名单(LANGFUSE_PROMPTS_GROUPS)
   两条独立语义分别钉住(AC2/AC3)。
@@ -285,7 +287,7 @@ class TestEnhanceGate:
         assert out == {"rewritten_query": "年假 天数 规定", "expanded_keywords": ["annual leave", "调休"]}
         # 送模型的序列 = 白名单关闭态接缝输出(system + 转换后历史 + human 框架)
         assert seq(sink[0]) == seq(svc._query_enhance_messages(Q, HISTORY))
-        assert calls == []  # 本例白名单关闭:兜底直出,零解析请求(开启态在 p4 脚本复核)
+        assert calls == []  # 本例白名单关闭:兜底直出,零解析请求(开启态在 p2 脚本复核)
 
     def test_expansion_terms_truncated_to_max(self, svc, monkeypatch):
         reply = json.dumps({"rewritten_query": Q, "expanded_keywords": ["a1", "b2", "c3", "d4"]})
@@ -315,7 +317,7 @@ class TestEnhanceGate:
         assert any(RAG_QUERY_ENHANCE in r.getMessage() for r in caplog.records)
 
 
-# ---- 分组是启用/回滚最小单位(AC3 的测试面;registry 真实演练见 p4 脚本) ----
+# ---- 分组是启用/回滚最小单位(AC3 的测试面;p4 脚本已随 #21 删除,活体等价面见 p2 脚本) ----
 
 
 class TestGroupRollbackIsolation:

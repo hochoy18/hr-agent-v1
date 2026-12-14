@@ -2,7 +2,8 @@
 
 职责(同 `tests/jd_parse_deepeval/conftest.py` 纪律,叠加 dify 套件的证据面):
 1. 门禁——默认活体两文件全 skip(`EVAL_RUN_LIVE_JD_GENERATE=1` 才真连 Dify/裁判);
-   selfcheck 与草稿文件不受门禁(静态,零网络)。
+   selfcheck 不受门禁(静态,零网络)。README 草稿 `test_jd_generate.py` 已随
+   Issue #21 净退场删除(MLflow 样板蓝图,等价实现一直在本目录三个正式文件里)。
 2. 钉注入预检——`PROMPT` 在场时 preflight_prompt_pins 坏了整场 UsageError 红
    (版本诚实);镜像(Issue #20 换轨)`init_eval_langfuse` 失败只进报告
    `_meta.mirror_error` 与 stderr 告警,不拦评测——本地报告是门禁真源。
@@ -81,17 +82,6 @@ def pytest_configure(config: pytest.Config) -> None:
     )
     if err:
         print(f"[warn] 评估镜像未激活(不影响评测与门禁):{err}", file=sys.stderr)
-
-
-def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool:
-    """豁免草稿 `test_jd_generate.py` 的收集(文件本身不改一字)。
-
-    草稿是 README 的示意蓝图:模块级 `PromptAlignmentMetric()` 构造要求
-    OPENAI_API_KEY,而本工程裁判走 Qwen 兼容端点——收集期必炸,会把整目录拖红。
-    它的等价实现已落在本目录 *_selfcheck / *_live / *_release 三个文件中;
-    只豁免这一个名字,新文件坏了照常红(不是吞收集错误)。
-    """
-    return collection_path.name == "test_jd_generate.py"
 
 
 def pytest_collection_modifyitems(items) -> None:

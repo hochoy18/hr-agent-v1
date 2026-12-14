@@ -35,10 +35,8 @@ ENV_DISABLE_JUDGE = "EVAL_DISABLE_JUDGE"
 ENV_KEEP_PLUGIN = "DIFY_EVAL_KEEP_DEEPEVAL_PLUGIN"
 
 # Prompt A/B（T6）：ENV_PROMPT=注入串名（loader.PROMPT_PIN_ENV 单源，见文件头 import）；
-# EVAL_LANGFUSE_TRACE=无注入也开评估镜像/trace（Issue #20 换轨);
-# 旧名 EVAL_MLFLOW_TRACE 仍读(运行手册改口径在 #21,过渡期两者等效)
+# EVAL_LANGFUSE_TRACE=无注入也开评估镜像/trace（Issue #20 换轨;#21 净退场后旧名不再兼容读）
 ENV_EVAL_TRACE = "EVAL_LANGFUSE_TRACE"
-ENV_EVAL_TRACE_LEGACY = "EVAL_MLFLOW_TRACE"
 
 # 镜像三套件的数据集名(AC2 定死;dataset run 名 = f"{dataset}-{label}-{UTC}")
 DATASET_JD_GENERATE = "jd-generate-query"
@@ -79,8 +77,8 @@ def skip_unless_live() -> bool:
 
 
 def eval_trace_flag() -> bool:
-    """评估镜像/trace 开关（新名或旧 MLflow 时代的名字都认,过渡期等效）。"""
-    return flag(ENV_EVAL_TRACE) or flag(ENV_EVAL_TRACE_LEGACY)
+    """评估镜像/trace 开关（#21 净退场:只认新名 ENV_EVAL_TRACE）。"""
+    return flag(ENV_EVAL_TRACE)
 
 
 def classify_status(status: Optional[int]) -> str:

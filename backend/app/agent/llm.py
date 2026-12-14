@@ -1,4 +1,4 @@
-"""LangChain 聊天模型工厂：ChatOpenAI（MLflow 网关或 DashScope 直连，见 settings.chat_endpoint）。
+"""LangChain 聊天模型工厂：ChatOpenAI（AI 网关或 DashScope 直连，见 settings.chat_endpoint）。
 
 进程内单例；网关与 LLM_API_KEY 均未配置时 chat_llm_available() 返回 False，
 调用方（chat 节点）据此回退规则路径，不构造模型实例。

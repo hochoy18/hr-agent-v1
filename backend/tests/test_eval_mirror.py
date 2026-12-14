@@ -34,7 +34,6 @@ from langfuse import LangfuseOtelSpanAttributes as A  # noqa: E402
 def hermetic(monkeypatch):
     monkeypatch.delenv(denv.ENV_PROMPT, raising=False)
     monkeypatch.delenv(denv.ENV_EVAL_TRACE, raising=False)
-    monkeypatch.delenv(denv.ENV_EVAL_TRACE_LEGACY, raising=False)
     monkeypatch.setattr(denv, "_prompt_versions", {}, raising=False)
     denv.reset_eval_mirror_state()
     yield
