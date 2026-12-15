@@ -39,6 +39,9 @@ exam.generate_query_with_plan;至此全仓已无游离于中心模块之外的 p
 (``dify_queries.py``)自 T7 起内部经 loader 取模板,标签行走 ``{{label_lines}}``
 数据块槽;各宿主的记忆块由调用方 ``_format_memory_for_prompt`` 整段填入
 ``{{memory_section}}``,其内嵌的 fragments.memory_header 片段自 T3 起同样走 registry。
+票 #40(JD 解析统一下游接线)加 resume.evaluate_model_structured 单 user 宿主
+(wf3 结构化维度 query,模板在 resume.py,维度 JSON 走数据块槽;名册 35→36,
+计数核对见 docs/prompt-inventory.md 第八节)。
 """
 from __future__ import annotations
 
@@ -83,7 +86,11 @@ from app.prompts.resources import (
     JD_PARSE_REQUIREMENTS_USER,
     RESOURCES_DELETE_REQUEST_PARSE_USER,
 )
-from app.prompts.resume import RESUME_EVALUATE_MODEL_USER, RESUME_JD_AUTO_MATCH_USER
+from app.prompts.resume import (
+    RESUME_EVALUATE_MODEL_STRUCTURED_USER,
+    RESUME_EVALUATE_MODEL_USER,
+    RESUME_JD_AUTO_MATCH_USER,
+)
 from app.prompts.skill_email import EMAIL_SKILL_DRAFT_USER
 
 # ---- 名字登记(`<分组>.<角色>`,不可变标识符) ----
@@ -106,6 +113,7 @@ EXAM_REPAIR_QUERY = "exam.repair_query"
 EXAM_GRADE_ANSWER = "exam.grade_answer"
 RESUME_JD_AUTO_MATCH = "resume.jd_auto_match"
 RESUME_EVALUATE_MODEL = "resume.evaluate_model"
+RESUME_EVALUATE_MODEL_STRUCTURED = "resume.evaluate_model_structured"
 EMAIL_SKILL_DRAFT = "email.skill_draft"
 EDITING_JD_REQUEST_PARSE = "editing.jd_request_parse"
 EDITING_CRITERIA_REQUEST_PARSE = "editing.criteria_request_parse"
@@ -460,6 +468,14 @@ PROMPTS: Mapping[str, PromptSpec] = {
             # 评分标准默认文案(T8):零槽静态文本;远程 scoring-criteria 有配置
             # 时整体覆盖(覆盖逻辑在调用方,registry 只管默认值)
             template=[{"role": "user", "content": RESUME_EVALUATE_MODEL_USER}],
+            source_path="app/prompts/resume.py",
+        ),
+        PromptSpec(
+            name=RESUME_EVALUATE_MODEL_STRUCTURED,
+            # wf3 结构化评分 query(票 #40):仅当 job_requirements 有 confirmed
+            # 版本时替换自由文本 criteria;维度对象数组走 {{scoring_dimensions}}
+            # 数据块槽(resume_prescreen.build_scoring_dimensions 推导,ADR 0003)
+            template=[{"role": "user", "content": RESUME_EVALUATE_MODEL_STRUCTURED_USER}],
             source_path="app/prompts/resume.py",
         ),
         PromptSpec(

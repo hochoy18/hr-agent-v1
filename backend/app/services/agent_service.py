@@ -20,6 +20,7 @@ from app.services.requirement_parser import normalize_requirements
 from app.services.interview_plan_service import InterviewPlanService
 from app.services.job_description_service import JobDescriptionService
 from app.services.resume_evaluation_service import ResumeEvaluationService
+from app.services.resume_prescreen import interview_jd_input
 from app.utils.text_utils import extract_text_content
 
 logger = logging.getLogger(__name__)
@@ -674,6 +675,12 @@ class AgentService(
                     "metrics": result.get("evaluation_metrics") or [],
                     "status": "completed",
                 }
+                # 票 #40:预筛否决透传——批筛增量里展示否决行与可解释 veto;
+                # 60 分线 summary 不动,0 分自然落低分桶。
+                if result.get("vetoed"):
+                    result_data["vetoed"] = True
+                    result_data["veto_reasons"] = result.get("veto_reasons") or []
+                    result_data["requirement_version"] = result.get("requirement_version")
             except Exception as exc:
                 logger.exception("Agent 批量筛选简历失败: %s", filename)
                 result_data = {
@@ -803,8 +810,13 @@ class AgentService(
         yield self._tool_stream_event("progress", "资料已就绪，开始生成面试计划。", "interview_plan", "/recruitment/smart-interview", steps, [])
 
         yield {"type": "delta", "delta": "## 面试计划\n\n", "section": "interview_plan"}
+        # 票 #40 交付③:wf4 的「jd」输入优先用 confirmed 结构化 JSON 载荷
+        # (下游不再重读 JD 文案);无 confirmed → 维持 JD 原文,零回退。
+        jd_input = await interview_jd_input(
+            self.db, job_description, conversation_id, job_description.content,
+        )
         plan_content = ""
-        async for delta in self._generate_interview_plan_stream(resume, job_description.content, conversation_id):
+        async for delta in self._generate_interview_plan_stream(resume, jd_input, conversation_id):
             plan_content += delta
             yield {"type": "delta", "delta": delta, "section": "interview_plan"}
         plan_content = plan_content.strip()

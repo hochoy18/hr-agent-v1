@@ -422,6 +422,18 @@ class _AgentServiceCoreMixin:
         if result.get("status") == "failed":
             return f"{index}. {filename}：评分失败（{result.get('error') or '未知错误'}）\n\n"
 
+        # 票 #40:预筛闸门否决行——不进评分摘要,veto 逐条可解释
+        if result.get("vetoed"):
+            reasons = "；".join(result.get("veto_reasons") or []) or "未满足硬性条件"
+            version = result.get("requirement_version")
+            version_text = f"（依据确认版本 v{version}）" if version is not None else ""
+            return "\n".join([
+                f"{index}. {name}（{filename}）",
+                f"- 预筛否决：未通过硬性条件闸门{version_text}",
+                f"- 否决原因：{reasons}",
+                "",
+            ])
+
         score = result.get("score") or 0
         position = result.get("position") or "未识别岗位"
         education = result.get("education") or "学历未识别"

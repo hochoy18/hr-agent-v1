@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-SUPPORTED_WORKFLOW_TYPES = {1, 2}
+# 票 #40 起纳入 type=3(简历评估):闸门幸存者的结构化维度 query 形状进镜像。
+SUPPORTED_WORKFLOW_TYPES = {1, 2, 3}
 
 CASE_SET_SCHEMA_VERSION = 1
 
@@ -93,7 +94,7 @@ class DifyEvalCase:
         if workflow_type not in SUPPORTED_WORKFLOW_TYPES:
             raise ValueError(
                 f"不支持的 Dify 评估工作流类型: {workflow_type}（用例 {data.get('id')}）；"
-                "当前仅评估 type=1（JD 生成）和 type=2（评分标准生成）。"
+                "当前仅评估 type=1（JD 生成）、type=2（评分标准生成）和 type=3（简历评估）。"
             )
         return cls(
             id=str(data["id"]),

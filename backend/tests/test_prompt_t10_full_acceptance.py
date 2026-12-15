@@ -1,4 +1,4 @@
-"""T10 全量验收门(Issue #11 AC1 → #19 换轨):35 个名字全量在册、各有 production、分组账目钉死。
+"""T10 全量验收门(Issue #11 AC1 → #19 换轨):36 个名字全量在册、各有 production、分组账目钉死。
 
 两层:
 - 离线账本层(永不跳过):catalog 户头名册/分组派生/全量白名单字符串三处口径
@@ -35,7 +35,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_ROOT.parent
 
 # Issue #11 AC1 "检索确认 25 个 name(含 fragments)":spec 早期估算 ~25,盘点收敛后
-# 全量迁移完成时为 **35 个**(docs/prompt-inventory.md 三、计数核对)。名册在此钉死:
+# 全量迁移完成时为 **36 个**(docs/prompt-inventory.md 三、计数核对)。名册在此钉死:
 # 户头是不可变标识符(ADR 0003),增删改名必须显性改动本清单。
 FULL_ROSTER = {
     # global ×3
@@ -56,8 +56,8 @@ FULL_ROSTER = {
     # exam ×5
     "exam.generate_query", "exam.generate_query_with_plan", "exam.repair_query",
     "exam.grade_answer", "exam.intent_parse",
-    # resume ×2
-    "resume.jd_auto_match", "resume.evaluate_model",
+    # resume ×3(票 #40 新增结构化维度宿主)
+    "resume.jd_auto_match", "resume.evaluate_model", "resume.evaluate_model_structured",
     # email ×1
     "email.skill_draft",
     # jd ×2 / criteria ×1
@@ -77,10 +77,10 @@ FULL_GROUPS = (
     "jd,criteria,editing,resources,kb,docs"
 )
 
-# 分组→户头数(docs/prompt-inventory.md 计数核对同款账目,合计 35)。
+# 分组→户头数(docs/prompt-inventory.md 计数核对同款账目,合计 36)。
 GROUP_COUNTS = {
     "global": 3, "fragments": 1, "router": 2, "chat": 1, "rag": 4,
-    "interview": 5, "judge": 1, "exam": 5, "resume": 2, "email": 1,
+    "interview": 5, "judge": 1, "exam": 5, "resume": 3, "email": 1,
     "jd": 2, "criteria": 1, "editing": 4, "resources": 1, "kb": 1, "docs": 1,
 }
 
@@ -88,7 +88,7 @@ GROUP_COUNTS = {
 def _registry_ready() -> bool:
     """探活兼探"已入库",与 test_prompt_consistency 同判据同 skip 纪律:
     GLOBAL_SYSTEM 的 latest 读不回 = 不可达或一次性入库未跑(Issue #19 延后项),
-    在空 registry 上跑全量盘账只会 35 条全红,没有信息量。"""
+    在空 registry 上跑全量盘账只会 36 条全红,没有信息量。"""
     try:
         from app.prompts import platform
 
@@ -109,7 +109,7 @@ class TestCatalogLedger:
         assert set(PROMPTS) == FULL_ROSTER
 
     def test_group_counts_match_ledger(self):
-        """分组派生账目:每分组户头数与盘点清单一致,总数 35。"""
+        """分组派生账目:每分组户头数与盘点清单一致,总数 36。"""
         assert sum(GROUP_COUNTS.values()) == len(FULL_ROSTER) == len(PROMPTS)
         assert Counter(prompt_group(n) for n in PROMPTS) == GROUP_COUNTS
 
@@ -174,7 +174,7 @@ class TestProductionLabelLive:
         assert not offenders, "production 盘账异常:\n" + "\n".join("  - " + o for o in offenders)
 
     def test_consistency_gate_baseline_green(self):
-        """AC2 常驻面:全量 35 户 in_sync(与 sync --check 同一实现 run_check)。"""
+        """AC2 常驻面:全量 36 户 in_sync(与 sync --check 同一实现 run_check)。"""
         from app.prompts.sync import run_check
 
         findings = run_check()
