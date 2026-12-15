@@ -29,9 +29,16 @@ class RequirementParseResponse(BaseModel):
     experience: Optional[str] = Field(None, description="经验要求")
     education: Optional[str] = Field(None, description="学历要求")
     job_type: Optional[str] = Field(None, description="工作类型")
-    skills: Optional[List[str]] = Field(None, description="技能要求列表")
+    skills: Optional[List[str]] = Field(None, description="技能要求列表(名字数组,兼容层旧消费方)")
     benefits: Optional[List[str]] = Field(None, description="福利待遇列表")
     additional_requirements: Optional[str] = Field(None, description="补充要求")
+    # 票 #39 语义扩展(wire 与旧 10 键并存一版):
+    skills_detail: Optional[List[Dict[str, Any]]] = Field(
+        None, description="技能对象数组 [{name, required}]——required 由模型判硬/软,不产权重"
+    )
+    min_degree: Optional[str] = Field(None, description="最低学历门槛(后端从 education 推导;不限/不可考=None)")
+    min_years: Optional[int] = Field(None, description="最低年限门槛(后端从 experience 推导;区间取下界)——模型不碰")
+    weights: Optional[Dict[str, int]] = Field(None, description="评分权重默认表(skills/experience/education/additional),HR 确认表单可改")
     # 票 #38:解析失败语义——硬失败不再 500,200 + 降级标记,缺失必填清单供前端追问
     degraded: bool = Field(False, description="解析走了降级点(硬失败/端点切换/正则兜底)")
     missing_fields: List[str] = Field([], description="缺失的必填字段(CONTEXT.md 必填五字段口径)")

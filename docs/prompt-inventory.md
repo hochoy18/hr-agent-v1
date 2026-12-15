@@ -92,7 +92,7 @@ JD 样例),对比 13 个渲染键:
 | 名字 | 事实源位置 | 调用点 | 状态/备注 |
 | --- | --- | --- | --- |
 | `jd.generate_query` | `app/prompts/dify_queries.py` `JD_GENERATE_QUERY_USER` + loader 化 `build_jd_query`(迁移前:dify_queries 内联组装) | resources.py wf1(同步/流式)、endpoints/hr_workflows.py generate-jd | P0 → T7 已迁 registry(builder 接缝,**AC2:端点与链两处调用共用同名户头,无第二户头——端点零改动即被治理**);需求标签行整段走 `{{label_lines}}` 块值 |
-| `jd.parse_requirements` | `app/prompts/resources.py` `JD_PARSE_REQUIREMENTS_USER`(迁移前:`app/agent/chains/resources.py` `_parse_requirements` 内联) | nodes/jd.py、core.py jd 链 | 近重复(vs `endpoint.requirements_parse`)→ T7 已迁 registry(链侧骨架;端点副本归 Phase 3 归一);记忆段走 `{{memory_section}}` 块值;**R1 改写票**(Issue #14)见本文五节 |
+| `jd.parse_requirements` | `app/prompts/resources.py` `JD_PARSE_REQUIREMENTS_USER`(迁移前:`app/agent/chains/resources.py` `_parse_requirements` 内联) | nodes/jd.py、core.py jd 链 | 近重复(vs `endpoint.requirements_parse`)→ T7 已迁 registry(链侧骨架;端点副本归 Phase 3 归一);记忆段走 `{{memory_section}}` 块值;**R1 改写票**(Issue #14)见本文五节;**#39 语义扩展改写**见七节(registry v2 已晋升 @production) |
 | `criteria.generate_query` | `app/prompts/dify_queries.py` `CRITERIA_GENERATE_QUERY_USER` + loader 化 `build_scoring_criteria_query`(迁移前:dify_queries 内联组装) | resources.py wf2(同步/流式)、endpoints/hr_workflows.py generate-scoring-criteria | P0 → T7 已迁 registry(同 `jd.generate_query` 接缝,端点/链共用一个户头);可选标签行走 `{{label_lines}}` 块值,`jd_content` 为空时 `\n\n` 邻接保持 |
 | `editing.jd_request_parse` | `app/prompts/editing.py` `EDITING_JD_REQUEST_PARSE_USER`(迁移前:`app/agent/chains/editing.py:47` 内联) | nodes/editing.py | T7 已迁 registry(`build_jd_request_parse_prompt` 接缝);JSON 单花括号字面量原样留在模板,记忆段走 `{{memory_section}}` |
 | `editing.criteria_request_parse` | `app/prompts/editing.py` `EDITING_CRITERIA_REQUEST_PARSE_USER`(迁移前:editing.py:117 内联) | nodes/editing.py | T7 已迁 registry(`build_criteria_request_parse_prompt` 接缝);同左 |
@@ -304,3 +304,70 @@ docs、suggestions、context_wrap、noctx)与迁移前逐字节一致——白�
   ③ 起当前树 :8010 真连 REST 活体解析:`200`,诱导样本零编造,
   `degraded:false + missing_fields:[location,salary,experience,education]` 字面落地 #38
   失败语义。HRAgent 页本票零改动,build 级验证。
+
+## 七、票 #39 记录(JD 解析统一 02——skills 对象形语义扩展 + 后端推导门槛/权重)
+
+- **预期差异清单(改写票三件套之一)**:`JD_PARSE_REQUIREMENTS_USER` 常量恰改
+  **3 行**——①skills 规则行:名字数组 → `{name, required}` 对象数组,required 仅原文明示
+  硬性要求为 true,并加「不得输出权重、分值或排序」;②格式骨架行:`"skills": [{"name": "…",
+  "required": false}]`;③示例1:`[{"name":"Java","required":true},{"name":"Go","required":true}]`。
+  difflib 实证 old(git ab684e8)vs new 仅此 3 对行,槽位(`{{resume_text}}` 等)与末行未动;`prompt_render_diff.py` 的捕获源走 registry@production(本环境 ENABLED),本地常量改动不进渲染面——旧渲染基线在 sync 前保持逐字节,常量级 diff 才是本票差异真凭(晋升后 registry 与 Git 同 hash 由 T10 内容审计门闭环);
+  `REPAIR_INSTRUCTION` 同步 skills 段(字面大括号按 `.format` 规则双写)。min_degree/min_years/
+  weights **不进 prompt**——后端从归一化串推导(学历序枚举取首个命中、年限区间取下界、
+  「不限」→null),模型不碰,评测/兼容层也不向模型要。
+- **registry 与 A/B 通道**:sync 前 `--check` 报漂移 1 项即本改动;`sync_prompts.py --names
+  jd.parse_requirements` 出 **v2**(sha `1b61430dd2df`);sync 不自动晋升,A/B 定案通过后才
+  `--promote` 把 @production 移到 v2(治理闭环由 T10 活体审计门钉「无待晋升滞留」)。A/B = `PROMPT=jd.parse_requirements@1` vs `@2` 各跑 19 例活体
+  (repeats=1),格式线 `format.list_fields` 已按新契约改判(skills 对象形;旧名字数组在
+  v2 下计违规、在 v1 下属预期形态——两票各自的格式分只对自己的指令集负责,对比看
+  `case_pass`/judge 分与新增字段准确率)。
+- **A/B 结果(活体定案轮,2026-12-15,repeats=1,judge on)**:v1 = 19/19,rule 1.0, judge 0.9947,fmtviol 0,avg_raw_len 216.3(`jd_parse_ab39r3_v1_20261215_030558.json`); v2 = 19/19,rule 1.0, judge **1.0**, fmtviol 0, avg_raw_len 216.7 (`jd_parse_ab39r3_v2_20261215_030829.json`)。判定:**不比旧版差,判官分反超**; fmtviol 两轮皆 0 系 strict schema 已强制对象形(通道兜住指令,双保险成立)。 前两轮暴露的两例判负均为评测资产陈旧(rubric 仍按旧 10 键契约把后端注入 weights 判虚构、一条措辞歧义),已随票修注『后端注入/推导不判虚构』后定案轮全绿—— 属改写票三件套之预期差异面,非模型回退。
+- **取舍记录(改写票三件套之二,job_requirements 质询全档在 ADR-0007)**:
+  ①调查项裁定——remote `scoring_criteria` 槽位**真存真吐**(活体 POST→GET 逐字→DELETE
+  清探针),ADR-0007 理由②消除、裁定不变(见该 ADR 订正节);②兼容层一版定形:wire 仍保
+  `skills` 名字数组(旧消费方 + remote `JobDescriptionCreate.skills` 零改动),`skills_detail`
+  对象形并存;`RequirementDraft` 的 before-validator 把旧形字符串**一律升软**——不可考数据
+  永不冒充硬条件;③schema 面:skills 项 `additionalProperties=False` + prompt「不得输出权重」
+  + 评测闸 `_skill_item_ok`(恰 name/required 两键)三道锁,权重唯一来源是后端默认表
+  `DEFAULT_SCORING_WEIGHTS`(40/25/20/15)+ HR 确认表单可改;④strict 通道零动 client.py:
+  覆写面=`RequirementDraft.model_json_schema()`($defs 内联防 token-plan strict 对 $ref
+  支持存疑)+ before-validator 归一,model_validate 天然走新形。
+- **验证(改写票三件套之三,A/B 不比旧版差)**:静态 19 例基线全在 `jd_parse_cases.json`
+  (expected ⊆ 旧 10 键契约,skills 判据用规范化后名字数组,**用例集零改动**);
+  单测面:test_requirement_semantics(推导边界:空/「不限」/「3年以上」/区间/序外)、
+  test_job_requirement_service(append-only 约束/重放去重/deprecated 回退,aiosqlite 内存库)、
+  test_jd_nodes_requirement_persistence(draft/confirmed 写点+meta 副本+记账失败不中断)、
+  test_rest_parse_requirements(REST 扩展键透出+draft 资产化不 500)。活体 A/B 见上条
+  「A/B 结果(活体定案轮)」,无占位遗留。
+- **REST「同步」定形**:票载④的 REST 侧同步按 **draft 资产化同步**落地——`/parse-requirements`
+  有会话即记 draft 版本(记账失败不 500);`confirmed` 仅由链侧 jd_confirm 确认环节产出
+  (REST 端点无确认环节,不冒充 confirmed)。写纪律收敛在共享安全写口
+  `job_requirement_service.append_version_safe`(链侧 `_persist_job_requirement` 与 REST 侧
+  `_persist_parse_draft` 双委托,first-pass code-review Duplicated Code 项的落实)。
+- **rubric 修注逐条(评测资产随票更新,非模型面)**:①`jp_sparse_all_null` 与
+  ②`jp_golden_jd_002`——判官按旧 10 键契约把后端注入的 weights/min_degree/min_years/
+  skills_detail 判「虚构」,修注「此为后端注入或推导,非模型产出,不得据此判虚构」;
+  ③`jp_none_word_clean`——「不得填入 null 文本」歧义致误判(模型输出本正确、rule 全过),
+  改述为「应为 null,只要不是否定句原文或字符串 null 文本即合格」。
+- **第一遍 code-review 修复清单**:same_status 三分支化简为 value 单值比较;re.split 三处
+  (技能串/benefits/legacy 升软)收敛 `_split_names` 唯一实现;derive_min_years 上下界同现
+  定形为 None(不判序抢救,宁无门槛不误杀)并补边界钉测;前端删 `weightEditorItems` 纯转发
+  computed(`<script setup>` 顶层常量模板直引);「快照」措辞改「副本/同版本写入」
+  (ADR-0007 里「快照形态」是被否替代方案,避免撞名;review-2 又扫出测试 docstring 漏改
+  一处,连同 model 三处共四处已净,`test_requirement_parser.py`「行为快照」系通用义保留);
+  review-1 委托化一度使 hr_workflows
+  七条 dify 行号 −2(152 系),修 t9 暴露的 `current_user=None` 记账炸穿时补回早退,行号
+  复原 154 系——白名单终钉与票内首钉同值,t9 双红已消(该红是 Review-1 修复引入的真实
+  回归:委托版在 helper 入参处取 `current_user.id`,无会话请求也会被 None 炸穿;修复为
+  先早退 conversation_id + `getattr(current_user, "id", None)`)。跨语言重复说明:前端 `normalizeSkillItems` 与后端 `_skill_items`
+  形状同构属 TS/Vue 与 Py 必要重复,不收敛;`_inline_schema_refs` 返回值带版本号系 #40
+  留痕用途,保留。
+- **第二遍 code-review 复核(2026-12-15,双轴)**:Standards——轮 1 处置逐项确认等价
+  (`_to_enum` 对不可散列脏值走 ValueError 亦经活体核验),新增三点已落:测试 docstring
+  「快照」漏改一处已修;`derive_min_years` 区间先于上界的优先级补 docstring 定注并钉角测
+  (「3-5年以内」→3);`append_version_safe`/`_to_enum` 类型自 `Any` 收窄为
+  `Union[str, 枚举]`/`TypeVar(bound=Enum)`。Spec——票面五项交付逐轴确认未走样;「REST 同步
+  定形 draft-only」判忠实非收窄;补 `current_user=None` 与 `db=None` 两条 REST 钉测
+  (Spec(a②));deprecated 回退与下游版本号留 #40 接线与本票非目标自洽(票面只到
+  library+单测);范围蔓延项 `ipykernel`/`decision_model.ipynb` 系会话前既有工作区改动,
+  不入本票、交还用户处置。终验:全量 670 passed / 70 skipped / 0 failed,前端 build 绿。

@@ -30,10 +30,12 @@ from app.services.llm.client import (
     LLMUnavailable,
 )
 from app.services.requirement_parser import (
+    NORMALIZED_FIELDS,
     REQUIREMENT_FIELDS,
     RequirementDraft,
     RequirementParseResult,
     RequirementParser,
+    SkillRequirement,
     clean_optional_value,
     fallback_parse,
     get_default_parser,
@@ -58,7 +60,8 @@ def make_draft(**overrides: Any) -> RequirementDraft:
         experience="3-5年",
         education="本科",
         job_type="全职",
-        skills=["Java", "Spring"],
+        # #39 票①:skills 对象形(键数不变,值形状升硬/软标记)
+        skills=[{"name": "Java", "required": True}, {"name": "Spring", "required": False}],
         benefits=["五险一金"],
         additional_requirements="",
     )
@@ -128,8 +131,10 @@ class TestRequirementDraftSchema:
 
     def test_list_fields_typed(self) -> None:
         # #38 活体修正:nullable strict(token-plan 实测支持 anyOf null,P5 探针)——
-        # 值域含 null,键仍全 required(缺 key 即 shape error 走重试)
-        assert RequirementDraft.model_fields["skills"].annotation == Optional[List[str]]
+        # 值域含 null,键仍全 required(缺 key 即 shape error 走重试)。
+        # #39 票①预期差异:skills 值形状 List[str] → List[SkillRequirement]
+        # (模型只判硬/软;weights/min_degree/min_years 不在 schema,后端产)。
+        assert RequirementDraft.model_fields["skills"].annotation == Optional[List[SkillRequirement]]
         assert RequirementDraft.model_fields["benefits"].annotation == Optional[List[str]]
         for name in REQUIREMENT_FIELDS:
             assert name in RequirementDraft.model_fields
@@ -167,12 +172,12 @@ class TestStrictChannel:
         assert result.attempts == 1
         assert result.error is None
         # 归一化:schema 值域含 null(活体修正,见 prompt-inventory 第六节),native
-        # null 直落 None;""/[]→None 映射仅作兜底保留;键集恰好 10。
-        assert list(result.fields) == REQUIREMENT_FIELDS
+        # null 直落 None;""/[]→None 映射仅作兜底保留;#39 后键集=旧10+扩展4。
+        assert list(result.fields) == NORMALIZED_FIELDS
         assert result.fields["job_title"] == "JAVA开发工程师"
         assert result.fields["department"] is None
         assert result.fields["additional_requirements"] is None
-        assert result.fields["skills"] == ["Java", "Spring"]
+        assert result.fields["skills"] == ["Java", "Spring"]  # 旧键=名字数组(兼容一版)
         assert result.missing == []
 
     @pytest.mark.asyncio
@@ -404,7 +409,7 @@ class TestMigratedFunctions:
 
     def test_normalize_completes_ten_keys(self) -> None:
         out = normalize_requirements({"job_title": "A"}, TEXT)
-        assert list(out) == REQUIREMENT_FIELDS
+        assert list(out) == NORMALIZED_FIELDS
         assert out["skills"] == [] and out["benefits"] == []
 
     def test_normalize_null_values_pass_through(self) -> None:
@@ -445,7 +450,7 @@ class TestMigratedFunctions:
 
     def test_fallback_parse_structure(self) -> None:
         out = fallback_parse(TEXT)
-        assert list(out) == REQUIREMENT_FIELDS
+        assert list(out) == NORMALIZED_FIELDS
         assert out["job_title"] == "帮我们招一个JAVA开发工程师"  # 贪婪前缀,随迁前后行为一致
         assert out["experience"] == "3-5年"
         assert out["location"] == "北京"

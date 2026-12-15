@@ -15,6 +15,7 @@ from app.models.resume_evaluation import ResumeEvaluation
 from app.models.exam import Exam, Question
 from app.models.exam_result import ExamResult
 from app.models.interview import Interview
+from app.models.job_requirement import JobRequirement, JobRequirementSource, JobRequirementStatus
 
 # 导出所有模型：这个包对外推荐导出的名字列表
 __all__ = [
@@ -28,5 +29,8 @@ __all__ = [
     "Exam",
     "Question",
     "ExamResult",
-    "Interview"
+    "Interview",
+    "JobRequirement",
+    "JobRequirementSource",
+    "JobRequirementStatus"
 ]
