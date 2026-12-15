@@ -1078,6 +1078,146 @@
         "needs_judge:no_bonus",
         "fixed:assertion"
       ]
+    },
+    {
+      "id": "wf3_structured_backend_strong",
+      "name": "结构化维度评分:后端 JD×高配简历(必选技能/权重四键齐)",
+      "workflow_type": 3,
+      "query": "请根据以下评分维度对候选人的简历进行评价，并按照指定的JSON格式返回结果：\n\n评分维度（JSON 数组：name=维度名，max=该维度满分，desc=从简历核验的评分依据）：\n[\n  {\n    \"key\": \"skills\",\n    \"name\": \"技能匹配度\",\n    \"max\": 40,\n    \"desc\": \"必选：Python、MySQL；加分：Redis、Kubernetes\"\n  },\n  {\n    \"key\": \"experience\",\n    \"name\": \"工作经验匹配度\",\n    \"max\": 25,\n    \"desc\": \"3-5年（最低 3 年）\"\n  },\n  {\n    \"key\": \"education\",\n    \"name\": \"学历匹配度\",\n    \"max\": 20,\n    \"desc\": \"本科及以上（最低 本科）\"\n  },\n  {\n    \"key\": \"additional\",\n    \"name\": \"附加要求匹配度\",\n    \"max\": 15,\n    \"desc\": \"额外要求：有高并发系统经验优先；福利加分项：五险一金、弹性工作\"\n  }\n]\n\n评分要求：\n1. 逐个维度打分，每个维度的得分不得超过该维度满分 max；total_score 为各维度得分之和。\n2. desc 中标注“必选”的技能须以简历原文核验，简历未出现的按不满足评分。\n3. 只依据简历内容评价，不要虚构简历中不存在的经历。\n\n请提取简历中的以下信息：\n- 姓名\n- 候选人自述的当前职位或期望职位\n- 工作年限\n- 教育水平\n- 年龄\n- 性别\n- 毕业院校\n\n返回格式必须是有效的JSON：\n{\n  \"evaluation_metrics\": [\n    {\n      \"name\": \"学历\",\n      \"score\": 15,\n      \"max\": 20,\n      \"reason\": \"本科学历，符合岗位要求\"\n    }\n  ],\n  \"total_score\": 85,\n  \"name\": \"张三\",\n  \"position\": \"前端开发工程师\",\n  \"workYears\": \"3年\",\n  \"education\": \"本科\",\n  \"age\": 28,\n  \"sex\": \"男\",\n  \"school\": \"上海理工大学\"\n}\n",
+      "inputs": {
+        "jianli": "李雷,男,28 岁,华东大学本科毕业(计算机科学与技术),现居上海。\n5 年后端开发经验:2021年-2024年 任某电商平台后端工程师,负责订单与库存服务,使用 Python(FastAPI/Django)与 MySQL 分库分表,主导 Redis 缓存层改造,支撑日订单峰值 300 万单的高并发场景;2024年至今 任某 SaaS 公司高级后端,基于 Kubernetes 完成服务容器化迁移与 CI/CD 流水线建设。",
+        "jobName": "后端开发工程师"
+      },
+      "expected_keywords": [
+        "技能匹配度",
+        "evaluation_metrics",
+        "total_score"
+      ],
+      "required_sections": [
+        "evaluation_metrics",
+        "total_score"
+      ],
+      "forbidden_keywords": [
+        "人岗匹配"
+      ],
+      "min_length": 120,
+      "max_length": 4000,
+      "rubric": "评分须严格按 query 给出的四个维度输出:每维得分不超过该维满分 max,total_score 为各维得分之和;必选技能 Python/MySQL 在简历中出现应给足技能分;并按要求输出姓名/职位/工作年限/教育水平/年龄/性别/毕业院校等候选人字段。",
+      "tags": [
+        "source:issue40",
+        "branch:structured_dimensions",
+        "tier:L3",
+        "needs_live_dify"
+      ],
+      "requirement_fields": {
+        "job_title": "后端开发工程师",
+        "department": "平台研发部",
+        "location": "上海",
+        "salary": "25-40K",
+        "experience": "3-5年",
+        "education": "本科及以上",
+        "job_type": "全职",
+        "skills": [
+          "Python",
+          "MySQL",
+          "Redis",
+          "Kubernetes"
+        ],
+        "skills_detail": [
+          {
+            "name": "Python",
+            "required": true
+          },
+          {
+            "name": "MySQL",
+            "required": true
+          },
+          {
+            "name": "Redis",
+            "required": false
+          },
+          {
+            "name": "Kubernetes",
+            "required": false
+          }
+        ],
+        "benefits": [
+          "五险一金",
+          "弹性工作"
+        ],
+        "additional_requirements": "有高并发系统经验优先",
+        "min_degree": "本科",
+        "min_years": 3,
+        "weights": {
+          "skills": 40,
+          "experience": 25,
+          "education": 20,
+          "additional": 15
+        }
+      }
+    },
+    {
+      "id": "wf3_structured_flexible_soft_only",
+      "name": "结构化维度评分:全软技能 JD×短简历(无必选/无硬门槛形状)",
+      "workflow_type": 3,
+      "query": "请根据以下评分维度对候选人的简历进行评价，并按照指定的JSON格式返回结果：\n\n评分维度（JSON 数组：name=维度名，max=该维度满分，desc=从简历核验的评分依据）：\n[\n  {\n    \"key\": \"skills\",\n    \"name\": \"技能匹配度\",\n    \"max\": 55,\n    \"desc\": \"加分：文案、短视频剪辑\"\n  },\n  {\n    \"key\": \"experience\",\n    \"name\": \"工作经验匹配度\",\n    \"max\": 20,\n    \"desc\": \"经验不限\"\n  },\n  {\n    \"key\": \"education\",\n    \"name\": \"学历匹配度\",\n    \"max\": 10,\n    \"desc\": \"学历不限\"\n  },\n  {\n    \"key\": \"additional\",\n    \"name\": \"附加要求匹配度\",\n    \"max\": 15,\n    \"desc\": \"福利加分项：远程办公\"\n  }\n]\n\n评分要求：\n1. 逐个维度打分，每个维度的得分不得超过该维度满分 max；total_score 为各维度得分之和。\n2. desc 中标注“必选”的技能须以简历原文核验，简历未出现的按不满足评分。\n3. 只依据简历内容评价，不要虚构简历中不存在的经历。\n\n请提取简历中的以下信息：\n- 姓名\n- 候选人自述的当前职位或期望职位\n- 工作年限\n- 教育水平\n- 年龄\n- 性别\n- 毕业院校\n\n返回格式必须是有效的JSON：\n{\n  \"evaluation_metrics\": [\n    {\n      \"name\": \"学历\",\n      \"score\": 15,\n      \"max\": 20,\n      \"reason\": \"本科学历，符合岗位要求\"\n    }\n  ],\n  \"total_score\": 85,\n  \"name\": \"张三\",\n  \"position\": \"前端开发工程师\",\n  \"workYears\": \"3年\",\n  \"education\": \"本科\",\n  \"age\": 28,\n  \"sex\": \"男\",\n  \"school\": \"上海理工大学\"\n}\n",
+      "inputs": {
+        "jianli": "韩梅梅,应聘内容运营。熟悉公众号排版与短视频剪辑,运营过个人账号。",
+        "jobName": "内容运营专员"
+      },
+      "expected_keywords": [
+        "evaluation_metrics",
+        "total_score"
+      ],
+      "required_sections": [
+        "evaluation_metrics",
+        "total_score"
+      ],
+      "forbidden_keywords": [
+        "人岗匹配"
+      ],
+      "min_length": 120,
+      "max_length": 4000,
+      "rubric": "需求无必选技能、无最低门槛:技能维度按加分项语感评分,学历/经验维度不得因『不可考』给出否决性断言;维度名与满分仍须与 query 一致(55/20/10/15),total_score 为各维之和;信息不足处按简历原文谨慎评分,不得虚构经历。",
+      "tags": [
+        "source:issue40",
+        "branch:soft_only_dims",
+        "tier:L3",
+        "needs_live_dify"
+      ],
+      "requirement_fields": {
+        "job_title": "内容运营专员",
+        "location": "远程",
+        "experience": "经验不限",
+        "education": "学历不限",
+        "job_type": "全职",
+        "skills": [
+          "文案",
+          "短视频剪辑"
+        ],
+        "skills_detail": [
+          {
+            "name": "文案",
+            "required": false
+          },
+          {
+            "name": "短视频剪辑",
+            "required": false
+          }
+        ],
+        "benefits": [
+          "远程办公"
+        ],
+        "additional_requirements": "",
+        "min_degree": null,
+        "min_years": null,
+        "weights": {
+          "skills": 55,
+          "experience": 20,
+          "education": 10,
+          "additional": 15
+        }
+      }
     }
   ]
 }

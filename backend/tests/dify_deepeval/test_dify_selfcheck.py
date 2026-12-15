@@ -33,8 +33,8 @@ from dify_eval_judge import (
 )
 from dify_eval_rules import deterministic_metrics
 
-EXPECTED_CASE_COUNT = 30
-EXPECTED_TIER_COUNTS = {"tier_l1": 16, "tier_l2": 4, "tier_l3": 7, "tier_l4": 3}
+EXPECTED_CASE_COUNT = 32
+EXPECTED_TIER_COUNTS = {"tier_l1": 16, "tier_l2": 4, "tier_l3": 9, "tier_l4": 3}
 EXPECTED_PENDING_COUNT = 3
 
 
@@ -55,7 +55,7 @@ def test_generated_case_set_exists_and_is_fresh():
 def test_case_set_shape_and_distribution():
     cases = load_deepeval_cases()
     assert len(cases) == EXPECTED_CASE_COUNT
-    assert {c.workflow_type for c in cases} == {1, 2}
+    assert {c.workflow_type for c in cases} == {1, 2, 3}
     counts: Dict[str, int] = {}
     for case in cases:
         for marker in case.markers:
@@ -69,6 +69,30 @@ def test_case_set_shape_and_distribution():
     # 门禁集（L1+L2）不该出现 pending 用例，否则阻断门禁会被未实现指标拖住
     gate_cases = [c for c in cases if {"tier_l1", "tier_l2"} & set(c.markers)]
     assert not [c for c in gate_cases if c.is_pending_evaluator_ext]
+
+
+def test_wf3_query_matches_production_builder():
+    """票 #40 防漂移:wf3 用例的 query 必须与生产 builder 逐字节一致。
+
+    评估链真发往 Dify 的就是 `render_scoring_dimensions_query(build_scoring_dimensions(fields))`
+    ——宿主骨架或维度推导一改、用例不重生成,这里即红。`requirement_fields` 是
+    source-only 键(from_dict 不吃、不进生成物),只为本测试的复算而存在。
+    """
+    from app.services.resume_prescreen import (
+        build_scoring_dimensions,
+        render_scoring_dimensions_query,
+    )
+
+    source = json.loads(default_cases_path().read_text(encoding="utf-8"))
+    wf3_cases = [c for c in source["cases"] if c["workflow_type"] == 3]
+    assert wf3_cases, "镜像须覆盖 wf3 结构化链路(票 #40 验收:评估镜像)"
+    for case in wf3_cases:
+        fields = case["requirement_fields"]
+        rebuilt = render_scoring_dimensions_query(build_scoring_dimensions(fields))
+        assert rebuilt == case["query"], f"wf3 用例 query 与生产 builder 渲染漂移: {case['id']}"
+        # 与 _call_dify_evaluation 的 additional_inputs 形状同键
+        assert case["inputs"].get("jianli")
+        assert case["inputs"].get("jobName") == fields["job_title"]
 
 
 def test_generated_entries_round_trip():

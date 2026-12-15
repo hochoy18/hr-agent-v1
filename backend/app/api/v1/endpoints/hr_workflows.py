@@ -43,6 +43,7 @@ from app.prompts.dify_queries import build_jd_query, build_scoring_criteria_quer
 from app.prompts.exam import build_exam_intent_parse_prompt
 from app.prompts.interview import build_interview_plan_query_prompt
 from app.services.requirement_parser import get_default_parser
+from app.services.resume_prescreen import interview_jd_input
 from app.schemas.job_description import JDGenerateRequest
 from app.schemas.scoring_criteria import ScoringCriteriaGenerateRequest
 from app.schemas.exam import ExamGenerateRequest, ExamSubmitRequest
@@ -351,10 +352,14 @@ async def generate_interview_plan_by_resume(
         # 与 agent 链同户头;预期差异记录见 docs/prompt-inventory.md T9 节)
         query = build_interview_plan_query_prompt()
         
-        # 额外输入参数
+        # 额外输入参数(票 #40 交付③:wf4「jd」优先 confirmed 结构化载荷,
+        # 无 confirmed → JD 原文零回退;锚链与评估链同口 resume_prescreen)
+        jd_input = await interview_jd_input(
+            db, job_description, conversation_id, job_description.content
+        )
         additional_inputs = {
             "jianli": jianli_content,
-            "jd": job_description.content
+            "jd": jd_input,
         }
         
         if stream:

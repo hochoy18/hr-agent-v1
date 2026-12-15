@@ -123,6 +123,7 @@ JD 样例),对比 13 个渲染键:
 | `email.skill_draft` | `app/prompts/skill_email.py` `EMAIL_SKILL_DRAFT_USER` + loader 化 `build_skill_email_draft_prompt` | core.py 流式、`skills/hr-agent-email/scripts/email_workflow.py` | P0 → T8 已迁 registry(两调用点签名不变、零改动);SKILL.md 全文经 `{{skill_markdown}}` 数据块槽注入,不进 registry(ADR 0003,T8 测试含结构性断言) |
 | `resume.jd_auto_match` | `app/prompts/resume.py` `RESUME_JD_AUTO_MATCH_USER`(迁移前:`resume_evaluation_service.py` `_match_best_jd` 内联) | 邮件收件自动匹配 | T8 已迁 registry(`_match_best_jd` 接缝);主题/简历/JD JSON 走槽,8000/12000 截断与尾部 `"\n\n "` 遗留拼接留在调用点 |
 | `resume.evaluate_model` | `app/prompts/resume.py` `RESUME_EVALUATE_MODEL_USER`(迁移前:`resume_evaluation_service.py` `_get_default_evaluation_model` 返回内联文本) | wf3 query 载荷(`_call_dify_evaluation`) | T8 已迁 registry(零槽静态宿主);**远程 scoring-criteria 存在时 `_get_evaluation_model` 整体覆盖默认文案,该路径不经过 loader**(AC2 原样保留,registry 只管默认文案) |
+| `resume.evaluate_model_structured` | `app/prompts/resume.py` `RESUME_EVALUATE_MODEL_STRUCTURED_USER`(票 #40 新建) | wf3 query 载荷(有 confirmed 版本时,`render_scoring_dimensions_query` ← `resume_prescreen.py`) | 票 #40 已迁 registry;单槽宿主 `{{scoring_dimensions}}` 走数据块(维度 JSON,`build_scoring_dimensions` 从 confirmed 推导);骨架与 `resume.evaluate_model` 同形(提取字段清单/输出 JSON 契约逐字沿用),`_parse_ai_response` 零回退 |
 | `rag.query_enhance` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_enhance_query_for_kb` 内 ChatPromptTemplate) | KB_QUERY_ENHANCE_ENABLED 门控 | T4 已迁 registry;改前为全项目唯一 LangChain 模板载体,载体自此退役 |
 | `rag.answer` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_create_rag_chain_with_docs`) | RAG 有上下文回答 | T4 已迁 registry(`_kb_answer_messages` 接缝) |
 | `rag.kb_routing` | `app/prompts/catalog.py`(迁移前:`rag_service.py` `_should_use_knowledge_base` f-string 内联) | 知识库路由分类 | T4 已迁 registry(`_kb_routing_prompt` 接缝) |
@@ -177,6 +178,11 @@ docs、suggestions、context_wrap、noctx)与迁移前逐字节一致——白�
   git;证据记录在 Issue #11)。#19 换轨后等价验收面 = runbook §四 T10 节常驻门 +
   `scripts/test_langfuse_p2_prompts.py` 活体(幂等复跑/pin A/B/失联回退,全程不制造
   临时版本——平台无删版本 API,旧演练模式不再重跑)。
+- **票 #40(JD 解析统一 03,新立户头)**:catalog `PROMPTS` 现为 **36 个**,resume 分组
+  **×2→×3**——新立 `resume.evaluate_model_structured`(wf3 结构化维度 query 宿主,
+  维度 JSON 走 `{{scoring_dimensions}}` 数据块槽,ADR 0003)。T10 名册与分组账目
+  已随票改 36(`test_prompt_t10_full_acceptance.py`),registry 已 sync+@production
+  晋升,一致性体检 36 项 0 异常;上方 35 户口径为 T9/T10 收口时点的历史记录。
 - 与 spec 里"约 25 个"的估算,最终收口 **35 个**(差 +10):估算基于早期人工盘点,
   本次全量扫描把端点遗留、自动匹配、文档分割等小调用点显性化了。**后续票以本清单
   为准**;"~25" 视为同数量级估算,T10 验收(AC1)即按 35 户盘账通过,此尾差就此关闭。
@@ -371,3 +377,26 @@ docs、suggestions、context_wrap、noctx)与迁移前逐字节一致——白�
   (Spec(a②));deprecated 回退与下游版本号留 #40 接线与本票非目标自洽(票面只到
   library+单测);范围蔓延项 `ipykernel`/`decision_model.ipynb` 系会话前既有工作区改动,
   不入本票、交还用户处置。终验:全量 670 passed / 70 skipped / 0 failed,前端 build 绿。
+
+## 八、票 #40 记录(JD 解析统一 03——下游接线:闸门/软分/wf4 消费 confirmed)
+
+- **新立宿主 `resume.evaluate_model_structured`**(`app/prompts/resume.py`
+  `RESUME_EVALUATE_MODEL_STRUCTURED_USER` + builder
+  `build_evaluate_model_structured_query`):wf3 的 query 骨架——四评分维度
+  (name/max/desc)整段 JSON 走 `{{scoring_dimensions}}` 数据块槽(ADR 0003,
+  维度内容永不进 catalog);骨架静态部分的提取字段清单与输出 JSON 契约逐字
+  沿用 `resume.evaluate_model` 形状,保证 `_parse_ai_response`/`_normalize_total_score`
+  零回退(两条 query 同输出契约)。计数核对随之 35→36(resume 组 2→3),
+  T10 名册/账目同票更新,registry sync+晋升完成(见上节)。
+- **维度推导不在 prompt 面**:`build_scoring_dimensions`/`render_scoring_dimensions_query`/
+  `render_interview_requirement_payload` 等数据装配逻辑住
+  `app/services/resume_prescreen.py`(纯 Python,零 LLM/Dify 出口,匹配链调查结论与
+  闸门纪律记于该模块 docstring 与 ADR-0007「#40 接线纪要」)。wf4 的「jd」输入是
+  **confirmed JSON 载荷**(宿主 `interview.plan_query` 不动,改的是喂进
+  `additional_inputs["jd"]` 的数据块——下游不再重读 JD 文案;无 confirmed 回退原文)。
+- **wf3/wf4 宿主未被本票改写的说明**:`resume.evaluate_model` 保持默认兜底链
+  (无 confirmed → 远程 content → 该宿主,T8/AC2 覆盖逻辑一字未动);
+  `interview.plan_query` 零改动。LLM 出口白名单只同步了行号漂移
+  (`hr_workflows.py` 154 系→155 系、`resume_evaluation_service.py` 537→740,
+  因接线插行与 code review 修复补注),无新增 dify_call 出口——与 ADR-0006
+  收缩纪律一致。

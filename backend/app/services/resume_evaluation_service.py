@@ -8,6 +8,7 @@ import json
 import re
 import os
 import datetime
+from dataclasses import replace
 from pathlib import Path
 from typing import Dict, Any, Optional, List, Tuple
 from uuid import UUID
@@ -32,9 +33,22 @@ from app.schemas.resume_evaluation import (
     ResumeEvaluationListResponse
 )
 from app.schemas.job_description import JobDescriptionResponse
+from app.schemas.scoring_criteria import ScoringCriteriaUpdate
 from app.services.dify_service import DifyService
 from app.services.job_description_service import JobDescriptionService
+from app.services.job_requirement_service import RequirementRecord
 from app.services.resume_parser_service import ResumeParserService
+from app.services.resume_prescreen import (
+    CandidateFacts,
+    PrescreenOutcome,
+    build_scoring_dimensions,
+    extract_candidate_facts,
+    match_required_skills,
+    prescreen,
+    render_scoring_dimensions_query,
+    resolve_confirmed_for_jd,
+)
+from app.services.scoring_criteria_service import ScoringCriteriaService
 from app.services.llm_service import LLMService
 from app.services.remote_service_client import remote_service_client
 # 通过大模型进行JD匹配，而非embedding
@@ -45,11 +59,17 @@ logger = logging.getLogger(__name__)
 class ResumeEvaluationService:
     """简历评价服务"""
 
+    # 否决指标的可读维度名(票 #40:veto 可解释,与 prescreen 的 field 对齐)
+    _VETO_METRIC_LABELS = {"min_degree": "最低学历", "min_years": "最低工作年限", "skills": "必选技能"}
+
     def __init__(self, db: AsyncSession):
         self.db = db
         self.dify_service = DifyService()
         self.llm_service = LLMService()
         self.resume_parser = ResumeParserService()
+        # (jd_id, confirmed_version) 已回填过 scoring_dimensions 槽——批筛同 JD
+        # 多份简历只回填一次;实例级缓存,与服务的生命周期同宽。
+        self._backfilled_scoring_keys: set = set()
 
     async def evaluate_resume(
         self,
@@ -87,8 +107,62 @@ class ResumeEvaluationService:
             if not jd:
                 raise ValueError("职位描述不存在")
 
-            # 5. 获取评价模型
-            evaluation_model = await self._get_evaluation_model(job_description_id)
+            # 5. 预筛闸门 + 评分输入组装(票 #40,ADR-0007:只读 confirmed)。
+            #    有 confirmed:先过硬条件闸门(否决→不调 wf3),幸存者用结构化
+            #    维度渲染 wf3 query;无 confirmed:闸门关闭,走现状链(远程
+            #    criteria→默认宿主),邮件流/存量 JD 零回退。
+            requirement = await resolve_confirmed_for_jd(self.db, jd, conversation_id)
+            scoring_dimensions = None
+            criteria_record = None
+            if requirement is not None:
+                facts = extract_candidate_facts(resume_text)
+                facts = replace(facts, skill_hits=match_required_skills(resume_text, requirement.fields))
+                outcome = prescreen(requirement.fields, facts)
+                for warning in outcome.warnings:
+                    logger.warning(
+                        "预筛提示(conv=%s v%s): %s",
+                        requirement.conversation_id, requirement.version, warning,
+                    )
+                if not outcome.passed:
+                    saved_file_path = await self._save_uploaded_file_content(filename, file_content, user_id)
+                    file_info['file_path'] = saved_file_path
+                    veto_ai = self._build_veto_result(outcome, facts)
+                    veto_record = await self._save_evaluation_result(
+                        user_id=user_id,
+                        created_by=user_id,
+                        file_info=file_info,
+                        resume_text=resume_text,
+                        ai_result=veto_ai,
+                        job_description_id=job_description_id,
+                        conversation_id=conversation_id,
+                        email_id=email_id,
+                        raw_response=self._veto_raw_response(outcome, facts, requirement),
+                        status=ResumeStatus.REJECTED,
+                    )
+                    logger.info(
+                        "预筛闸门否决 %s(confirmed v%s): %s",
+                        file_info['filename'], requirement.version,
+                        "；".join(veto["reason"] for veto in outcome.vetoes),
+                    )
+                    return self._evaluation_payload(
+                        veto_record, veto_ai, jd, resume_text, file_info,
+                        extra={
+                            "vetoed": True,
+                            "veto_reasons": [veto["reason"] for veto in outcome.vetoes],
+                            "requirement_version": requirement.version,
+                        },
+                    )
+
+                scoring_dimensions = build_scoring_dimensions(requirement.fields)
+                evaluation_model = render_scoring_dimensions_query(scoring_dimensions)
+                criteria_record = await self._fetch_scoring_criteria_record(job_description_id)
+                logger.info(
+                    "使用 confirmed v%s 结构化维度评分(conv=%s,%d 个维度)",
+                    requirement.version, requirement.conversation_id, len(scoring_dimensions),
+                )
+            else:
+                # 5'. 现状链:远程评分标准 content → 默认宿主(T8/AC2 覆盖逻辑不变)
+                evaluation_model = await self._get_evaluation_model(job_description_id)
 
             # 6. 调用Dify API进行评价
             ai_result, raw_response = await self._call_dify_evaluation(
@@ -119,24 +193,15 @@ class ResumeEvaluationService:
 
             logger.info(f"评价记录已保存，ID: {evaluation_record.id}, 文件路径: {evaluation_record.file_path}")
 
-            # 8. 返回完整结果
-            return {
-                "id": evaluation_record.id,
-                "evaluation_metrics": [metric.model_dump() for metric in ai_result.evaluation_metrics],
-                "total_score": ai_result.total_score,
-                "name": ai_result.name,
-                "position": ai_result.position,
-                "job_title": (jd.title or None) if jd else None,
-                "workYears": (self._parse_work_years_to_float(ai_result.workYears) or 0.0),
-                "education": ai_result.教育水平,
-                "age": ai_result.年龄,
-                "sex": ai_result.sex,
-                "school": ai_result.school,
-                "resume_content": resume_text,
-                "original_filename": file_info['filename'],
-                "created_at": evaluation_record.created_at.isoformat(),
-                "updated_at": evaluation_record.updated_at.isoformat()
-            }
+            # 8.5 回填 scoring_criteria 的结构化维度空槽(票 #40 交付②;
+            #     只回填既有记录,失败仅告警,不影响本次评估返回)
+            if scoring_dimensions is not None:
+                await self._backfill_scoring_dimensions(
+                    job_description_id, criteria_record, scoring_dimensions, requirement, user_id,
+                )
+
+            # 9. 返回完整结果
+            return self._evaluation_payload(evaluation_record, ai_result, jd, resume_text, file_info)
 
         except Exception as e:
             logger.error(f"简历评价失败: {e}")
@@ -491,19 +556,8 @@ class ResumeEvaluationService:
     async def _get_evaluation_model(self, jd_id: UUID) -> str:
         """获取评价模型"""
         try:
-            # 从远程服务获取与JD关联的评分标准
-            # 注意：该接口不需要current_user_id参数，直接使用httpx调用
-            url = f"{remote_service_client.base_url}/scoring-criteria/by-jd/{jd_id}"
-            headers = remote_service_client._get_headers()
-            
-            async with httpx.AsyncClient() as client:
-                response = await client.get(
-                    url,
-                    headers=headers,
-                    timeout=remote_service_client.timeout
-                )
-            
-            result_data = remote_service_client._handle_response(response)
+            # 从远程服务获取与JD关联的评分标准(票 #40:GET 抽公共口,回填同数据源)
+            result_data = await self._fetch_scoring_criteria_record(jd_id)
 
             # 检查返回数据中是否有content字段
             if result_data and result_data.get('content'):
@@ -515,6 +569,155 @@ class ResumeEvaluationService:
         except Exception as e:
             logger.error(f"获取评价模型失败: {e}")
             return self._get_default_evaluation_model()
+
+    async def _fetch_scoring_criteria_record(self, jd_id: UUID) -> Optional[Dict[str, Any]]:
+        """GET 远程 scoring-criteria/by-jd 的整条记录;失败/无记录返回 None。
+
+        注意：该接口不需要current_user_id参数，直接使用httpx调用。
+        票 #40 起有两个消费方:`_get_evaluation_model`(content 覆盖链)与
+        `_backfill_scoring_dimensions`(取记录 id 做 PUT 回填)。
+        """
+        try:
+            url = f"{remote_service_client.base_url}/scoring-criteria/by-jd/{jd_id}"
+            headers = remote_service_client._get_headers()
+
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    url,
+                    headers=headers,
+                    timeout=remote_service_client.timeout
+                )
+
+            return remote_service_client._handle_response(response)
+        except Exception as e:
+            logger.error(f"获取评分标准记录失败: {e}")
+            return None
+
+    async def _backfill_scoring_dimensions(
+        self,
+        jd_id: UUID,
+        criteria_record: Optional[Dict[str, Any]],
+        scoring_dimensions: List[Dict[str, Any]],
+        requirement: RequirementRecord,
+        user_id: UUID,
+    ) -> None:
+        """把结构化维度回填进 remote scoring_criteria 的空壳槽(票 #40 交付②)。
+
+        - 只更新既有记录(取 by-jd GET 的 id 再 PUT);无记录→跳过——
+          新建 criteria 是 wf2 的职责,本票不越界造行;
+        - (jd_id, version) 实例级去重:批筛同 JD 多份简历只回填一次;
+        - 复用 ScoringCriteriaService 既有 REST 通道,**零新增 LLM/Dify 出口**;
+        - 失败仅 WARNING,不影响本次评估(记账层故障不得阻断评估链)。
+        """
+        key = (str(jd_id), requirement.version)
+        if key in self._backfilled_scoring_keys:
+            return
+        # 先行占键是有意裁决(非疏漏):PUT 失败后同实例不再重试——批筛同 JD
+        # 不得对故障远程逐份简历重复打点;新进程/新实例自然获得重试机会。
+        self._backfilled_scoring_keys.add(key)
+
+        record_id = (criteria_record or {}).get("id")
+        if not record_id:
+            logger.info("JD %s 无既有评分标准记录，跳过 scoring_dimensions 回填(新建属 wf2 职责)", jd_id)
+            return
+
+        try:
+            await ScoringCriteriaService(self.db).update_scoring_criteria(
+                str(record_id),
+                ScoringCriteriaUpdate(
+                    scoring_dimensions=[dict(d) for d in scoring_dimensions],
+                    criteria_data={
+                        "source": "job_requirements_confirmed",
+                        "conversation_id": requirement.conversation_id,
+                        "version": requirement.version,
+                        "weights": requirement.fields.get("weights"),
+                        "hard_conditions": {
+                            "min_degree": requirement.fields.get("min_degree"),
+                            "min_years": requirement.fields.get("min_years"),
+                        },
+                    },
+                ),
+                user_id=user_id,
+            )
+            logger.info("结构化评分维度已回填 scoring_criteria %s(confirmed v%s)", record_id, requirement.version)
+        except Exception as e:
+            logger.warning("scoring_dimensions 回填失败(不影响本次评估): %s", e)
+
+    def _build_veto_result(self, outcome: PrescreenOutcome, facts: CandidateFacts) -> AIEvaluationResult:
+        """否决行的可解释形态:score=0 落进批筛低分桶,reason 逐条对应 veto。
+
+        总分 0 与 metrics 满分 0 自洽(_normalize_total_score 不在否决路径上,
+        不触发折算;60 分线 summary 函数不动,0 分自然归低分桶)。
+        """
+        metrics = [
+            EvaluationMetric(
+                name=f"预筛闸门·{self._VETO_METRIC_LABELS.get(veto.get('field'), '硬条件')}",
+                score=0.0,
+                max=0.0,
+                reason=veto["reason"],
+            )
+            for veto in outcome.vetoes
+        ]
+        return AIEvaluationResult(
+            evaluation_metrics=metrics,
+            total_score=0.0,
+            name="未知",
+            position="未知",
+            workYears=facts.years_max if facts.years_max is not None else 0.0,
+            教育水平=facts.degree_text or "未知",
+            年龄=None,
+            sex="未知",
+            school="未知",
+        )
+
+    def _veto_raw_response(self, outcome: PrescreenOutcome, facts: CandidateFacts, requirement: RequirementRecord) -> str:
+        """否决留痕:ai_response 记 veto 明细与候选事实,可复盘"为什么被闸门拦下"。"""
+        return json.dumps(
+            {
+                "prescreen_veto": {
+                    "conversation_id": requirement.conversation_id,
+                    "version": requirement.version,
+                    "vetoes": list(outcome.vetoes),
+                    "candidate_facts": {
+                        "degree": facts.degree_text,
+                        "years_max": facts.years_max,
+                        "skill_hits": facts.skill_hits,
+                    },
+                }
+            },
+            ensure_ascii=False,
+        )
+
+    def _evaluation_payload(
+        self,
+        record: ResumeEvaluation,
+        ai_result: AIEvaluationResult,
+        jd: Optional[JobDescriptionResponse],
+        resume_text: str,
+        file_info: Dict[str, Any],
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """评估结果的返回载荷(幸存者与被否决者同形,extra 加否决三键)。"""
+        payload = {
+            "id": record.id,
+            "evaluation_metrics": [metric.model_dump() for metric in ai_result.evaluation_metrics],
+            "total_score": ai_result.total_score,
+            "name": ai_result.name,
+            "position": ai_result.position,
+            "job_title": (jd.title or None) if jd else None,
+            "workYears": (self._parse_work_years_to_float(ai_result.workYears) or 0.0),
+            "education": ai_result.教育水平,
+            "age": ai_result.年龄,
+            "sex": ai_result.sex,
+            "school": ai_result.school,
+            "resume_content": resume_text,
+            "original_filename": file_info['filename'],
+            "created_at": record.created_at.isoformat(),
+            "updated_at": record.updated_at.isoformat(),
+        }
+        if extra:
+            payload.update(extra)
+        return payload
 
     def _get_default_evaluation_model(self) -> str:
         """获取默认评价模型(T8:静态文案即 resume.evaluate_model 宿主,零槽位)。
@@ -746,9 +949,14 @@ class ResumeEvaluationService:
         job_description_id: UUID,
         raw_response: str = "",
         email_id: Optional[str] = None,
-        conversation_id: Optional[UUID] = None
+        conversation_id: Optional[UUID] = None,
+        status: Optional[ResumeStatus] = None
     ) -> ResumeEvaluation:
-        """保存评价结果 - 从参数获取已保存的文件路径"""
+        """保存评价结果 - 从参数获取已保存的文件路径。
+
+        status 显式传入(票 #40 否决行=REJECTED);不传沿用列默认 PENDING
+        (列 nullable=False,构造里用 `or` 兜底而非透传 None)。
+        """
         try:
             # 直接创建ResumeEvaluation对象（文件已经保存）
             evaluation = ResumeEvaluation(
@@ -756,6 +964,7 @@ class ResumeEvaluationService:
                 created_by = created_by,
                 updated_by= created_by,
                 email_id =  email_id,
+                status=status or ResumeStatus.PENDING,
                 original_filename=file_info['filename'],
                 file_path=file_info.get('file_path'),  # 使用传入的文件路径
                 file_type=file_info['file_type'],
