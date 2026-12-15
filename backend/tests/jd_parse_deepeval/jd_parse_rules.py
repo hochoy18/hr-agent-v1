@@ -106,6 +106,19 @@ def _check(op: str, value: Any, want: Any) -> bool:
     raise AssertionError(f"未知 op(加载器应已拦截): {op}")
 
 
+def _skill_item_ok(item: Any) -> bool:
+    """#39 改写票:prompt 钉死 skills 为对象数组——恰 {name, required} 两键,
+    name 非空字符串、required 布尔;字符串项/缺键/夹带权重键均算违规(旧形状归兼容层,
+    不属新指令的合格输出)。"""
+    return (
+        isinstance(item, dict)
+        and set(item) == {"name", "required"}
+        and isinstance(item.get("name"), str)
+        and bool(item["name"].strip())
+        and isinstance(item.get("required"), bool)
+    )
+
+
 def run_format_rules(raw: Optional[str]) -> Tuple[Dict[str, float], List[str]]:
     """对清洗前的原始 LLM 响应跑格式纪律断言(零 token、零网络)。
 
@@ -114,7 +127,7 @@ def run_format_rules(raw: Optional[str]) -> Tuple[Dict[str, float], List[str]]:
     - format.bare_object  ← "JSON 前后不得有任何其他文字"
     - format.json_loads   ← "只输出一个 JSON 对象"(裸 loads,不抠不移)
     - format.exact_keys   ← "必须恰好包含以下 10 个键"(不多不少不重复)
-    - format.list_fields  ← "skills/benefits 必须是 JSON 字符串数组"
+    - format.list_fields  ← #39 改写后:"skills 为 {name,required} 对象数组、benefits 为字符串数组"
     - format.scalar_types ← 值域只允许 字符串/数组/null(不冒数字/嵌套对象)
 
     解析失败时 exact_keys/list_fields/scalar_types 三项记 0(六项指标恒在,
@@ -163,11 +176,16 @@ def run_format_rules(raw: Optional[str]) -> Tuple[Dict[str, float], List[str]]:
         "恰好 10 键且不重复",
         f"重复键={dup}" if dup else f"多出/缺失={sorted(set(keys) ^ set(REQUIREMENT_FIELDS))}",
     )
-    bad_list = [
-        f for f in ("skills", "benefits")
-        if f in obj and not (isinstance(obj[f], list) and all(isinstance(e, str) for e in obj[f]))
-    ]
-    _add("format.list_fields", not bad_list, "skills/benefits 为字符串数组", bad_list or "ok")
+    bad_list = []
+    if "skills" in obj:
+        v = obj["skills"]
+        if not (isinstance(v, list) and all(_skill_item_ok(e) for e in v)):
+            bad_list.append("skills")
+    if "benefits" in obj:
+        v = obj["benefits"]
+        if not (isinstance(v, list) and all(isinstance(e, str) for e in v)):
+            bad_list.append("benefits")
+    _add("format.list_fields", not bad_list, "skills 对象数组(name/required)、benefits 字符串数组", bad_list or "ok")
     bad_val = [
         f for f, v in obj.items()
         if not (v is None or isinstance(v, (str, list)))

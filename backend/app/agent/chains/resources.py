@@ -793,6 +793,9 @@ class _AgentServiceResourcesMixin:
                 "salary": parsed.get("salary"),
                 "location": parsed.get("location"),
                 "benefits": parsed.get("benefits") or [],
+                # #39 票③:需求字段副本(ADR-0007 双写形态——远端 JD 是文案事实源,
+                # 本 meta 仅作存量回退副本;本地无版本行的历史会话下游读它打 deprecated)
+                "job_requirement": parsed,
             },
             conversation_id=conversation_id,
             workflow_type="agent_jd_generation",
@@ -821,6 +824,41 @@ class _AgentServiceResourcesMixin:
         )
         service = ScoringCriteriaService(self.db)
         return await service.save_scoring_criteria(criteria_data, user_id)
+
+    async def _persist_job_requirement(
+        self,
+        conversation_id: Optional[str],
+        fields: Dict[str, Any],
+        *,
+        status: str,
+        missing_fields: Optional[List[str]] = None,
+        channel: Optional[str] = None,
+        degraded: bool = False,
+        user_id: Optional[Any] = None,
+        source: str = "agent_chain",
+    ) -> Optional[int]:
+        """#39 票③④:job_requirements 追加版本行——链侧薄委托。
+
+        安全写纪律(跳过/映射/WARNING 不抛)收敛在
+        job_requirement_service.append_version_safe,REST 侧 `_persist_parse_draft`
+        与链侧同源共用(review-1 Duplicated Code 消除)。无 db(评测与纯 LLM 路径)
+        在此拦下。返回版本号供留痕。
+        """
+        if getattr(self, "db", None) is None:
+            return None
+        from app.services.job_requirement_service import append_version_safe
+
+        return await append_version_safe(
+            self.db,
+            conversation_id,
+            fields,
+            status=status,
+            source=source,
+            missing_fields=missing_fields,
+            channel=channel,
+            degraded=degraded,
+            user_id=user_id,
+        )
 
     def _extract_answer(self, response: Any) -> str:
         if isinstance(response, dict):

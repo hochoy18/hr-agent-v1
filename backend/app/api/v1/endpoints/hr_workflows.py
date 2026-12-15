@@ -81,6 +81,8 @@ async def parse_requirements(
                 "parse-requirements 降级返回: channel=%s fallback_hit=%s error=%s",
                 result.channel, result.fallback_hit, result.error,
             )
+        # #39 票④:REST 侧同步资产化——有会话即记 draft 版本(记账层失败绝不影响响应)
+        await _persist_parse_draft(db, request, result, current_user)
         return RequirementParseResponse(**response_kwargs).model_dump()
     except Exception as e:
         logger.error(f"Error parsing requirements: {str(e)}")
@@ -88,6 +90,31 @@ async def parse_requirements(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"解析需求失败: {str(e)}"
         )
+
+
+async def _persist_parse_draft(db: AsyncSession, request, result, current_user) -> None:
+    """job_requirements 追加 draft (source=rest)——REST 侧薄委托。
+
+    安全写纪律与链侧 `_persist_job_requirement` 同源,收敛在
+    job_requirement_service.append_version_safe(review-1 Duplicated Code 消除):
+    无 conversation_id 跳过、失败只 WARNING——需求资产是记账层(ADR-0007
+    Consequences),解析结果照常返回,不 500。
+    """
+    from app.services.job_requirement_service import append_version_safe
+
+    if not request.conversation_id:
+        return
+    await append_version_safe(
+        db,
+        request.conversation_id,
+        result.fields,
+        status="draft",
+        source="rest",
+        missing_fields=result.missing,
+        channel=result.channel,
+        degraded=result.degraded,
+        user_id=getattr(current_user, "id", None),
+    )
 
 @router.post("/generate-jd")
 async def generate_job_description(

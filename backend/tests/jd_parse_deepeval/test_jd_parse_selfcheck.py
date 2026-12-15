@@ -170,8 +170,11 @@ def test_missing_and_absent_text_rules() -> None:
 
 
 def _clean_raw() -> str:
-    """10 键、无围栏、裸对象、skills/benefits 为字符串数组、值域 str/list/null。"""
-    return json.dumps(_full_parsed(), ensure_ascii=False)
+    """#39 改写票合格面:10 键、无围栏、裸对象、skills 为 {name,required} 对象数组、
+    benefits 字符串数组、值域 str/list/null。"""
+    raw = _full_parsed()
+    raw["skills"] = [{"name": "Java", "required": True}, {"name": "Spring", "required": False}]
+    return json.dumps(raw, ensure_ascii=False)
 
 
 def test_format_rules_clean_raw_all_pass() -> None:
@@ -222,6 +225,25 @@ def test_format_rules_field_types() -> None:
     assert run_format_rules(json.dumps(num_val, ensure_ascii=False))[0]["format.scalar_types"] == 0.0
     obj_val = _full_parsed(); obj_val["additional_requirements"] = {"n": 1}  # 嵌套对象值
     assert run_format_rules(json.dumps(obj_val, ensure_ascii=False))[0]["format.scalar_types"] == 0.0
+
+
+def test_format_rules_skills_object_shape() -> None:
+    # #39 改写票:新 prompt 下纯名字数组属旧形,格式线判违规(兼容层归 normalize,不豁免模型)
+    legacy = _clean_raw_dict(); legacy["skills"] = ["Java", "Spring"]
+    assert run_format_rules(json.dumps(legacy, ensure_ascii=False))[0]["format.list_fields"] == 0.0
+    no_required = _clean_raw_dict(); no_required["skills"] = [{"name": "Java"}]
+    assert run_format_rules(json.dumps(no_required, ensure_ascii=False))[0]["format.list_fields"] == 0.0
+    smuggled_weight = _clean_raw_dict()
+    smuggled_weight["skills"] = [{"name": "Java", "required": True, "weight": 40}]  # 模型不得输出权重
+    assert run_format_rules(json.dumps(smuggled_weight, ensure_ascii=False))[0]["format.list_fields"] == 0.0
+    blank_name = _clean_raw_dict(); blank_name["skills"] = [{"name": "  ", "required": False}]
+    assert run_format_rules(json.dumps(blank_name, ensure_ascii=False))[0]["format.list_fields"] == 0.0
+    good = _clean_raw_dict(); good["skills"] = [{"name": "Java", "required": False}]
+    assert run_format_rules(json.dumps(good, ensure_ascii=False))[0]["format.list_fields"] == 1.0
+
+
+def _clean_raw_dict() -> Dict[str, Any]:
+    return json.loads(_clean_raw())
 
 
 def test_format_rules_unparseable_never_crashes() -> None:

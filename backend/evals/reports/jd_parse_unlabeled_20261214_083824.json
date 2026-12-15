@@ -1,0 +1,78 @@
+{
+  "_meta": {
+    "suite": "jd_parse_deepeval",
+    "label": "unlabeled",
+    "timestamp_utc": "2026-12-14T08:38:20+00:00",
+    "repeats": 1,
+    "prompt_pins_env": "",
+    "resolved_pins": null,
+    "judge_enabled": true,
+    "cases_file": "evals/jd_parse_cases/jd_parse_cases.json",
+    "cases_sha256": "407891ee7d92fd1c",
+    "git_sha": "2b4b53f",
+    "mirror_error": null,
+    "langfuse_mirror": {
+      "environment": "evaluation",
+      "dataset": "jd-parse",
+      "dataset_id": "cmxivlzm104grad0l59pfi3p2",
+      "run_name": "jd-parse-unlabeled-20261214_083811",
+      "experiment_id": "1b54a96deeef7916",
+      "items": 19,
+      "mirrored_cases": 1
+    }
+  },
+  "summary": {
+    "executed": 1,
+    "passed": 0,
+    "pass_rate": 0.0,
+    "avg_rule_score": 0.8889,
+    "avg_judge_score": 0.5,
+    "fallback_case_count": 0,
+    "fallback_total_hits": 0,
+    "format_violation_case_count": 0,
+    "avg_raw_len": 201.0,
+    "avg_llm_ms": 1429.0
+  },
+  "cases": [
+    {
+      "case_id": "jp_exp_buke",
+      "name": "经验不限→枚举'不限'",
+      "tags": [
+        "new",
+        "normalize",
+        "experience"
+      ],
+      "source": "new",
+      "repeats": 1,
+      "rule_score": 0.8889,
+      "rule_all_pass": false,
+      "judge_scores": [
+        0.5
+      ],
+      "judge_min": 0.5,
+      "judge_reason": "实际输出将 experience 设为 \"不限\"，符合经验不限应输出枚举值不限的要求；但输入未提及用工类型，输出却将 job_type 设为 \"全职\"，违反了用工类型未提及必须为 null 的规则。",
+      "fallback_hits": 0,
+      "format_violations": 0,
+      "channel_last": "strict",
+      "degraded_last": false,
+      "raw_len_avg": 201.0,
+      "llm_ms_avg": 1429,
+      "raw_last": "{\"job_title\": \"后端岗位\", \"department\": \"后端\", \"location\": \"长沙\", \"salary\": \"15-25K\", \"experience\": \"不限\", \"education\": \"本科\", \"job_type\": \"全职\", \"skills\": [], \"benefits\": [], \"additional_requirements\": \"经验不限\"}",
+      "infra_error": null,
+      "skipped_infra": false,
+      "parsed_last": {
+        "job_title": "后端岗位",
+        "department": "后端",
+        "location": "长沙",
+        "salary": "15-25K",
+        "experience": "不限",
+        "education": "本科",
+        "job_type": "全职",
+        "skills": [],
+        "benefits": [],
+        "additional_requirements": "经验不限"
+      },
+      "case_pass": false
+    }
+  ]
+}

@@ -54,7 +54,7 @@
         "additional_requirements": {"is_null": true}
       },
       "missing": {"exact": ["location", "salary", "experience", "education"]},
-      "rubric": "仅给出岗位名称,其余字段全部 null/空数组,必填缺失集合精确为地点、薪资、经验、学历。",
+      "rubric": "仅给出岗位名称,其余模型字段全部 null/空数组,必填缺失集合精确为地点、薪资、经验、学历。注意:weights/min_degree/min_years/skills_detail 为后端注入或推导(非模型产出),不得据此判虚构。",
       "tags": ["migrated", "no_default"]
     },
     {
@@ -229,7 +229,7 @@
         "additional_requirements": {"is_null": true}
       },
       "missing": {"exact": ["location", "salary", "experience", "education"]},
-      "rubric": "仅给出岗位名,其余九个字段必须全部为 null 或空数组,不得虚构任何值。",
+      "rubric": "仅给出岗位名,其余九个模型字段必须全部为 null 或空数组,不得虚构任何值。注意:输出中的 weights/min_degree/min_years/skills_detail 是后端注入或推导(非模型产出),不得据此判虚构。",
       "tags": ["new", "no_default"]
     },
     {
@@ -288,7 +288,7 @@
         "additional_requirements": {"is_null": true},
         "experience": {"equals": "不限"}
       },
-      "rubric": "暂无额外福利属于否定表述,benefits 应为空数组,additional_requirements 不得填入该句或 null 文本。",
+      "rubric": "暂无额外福利属于否定表述,benefits 应为空数组;additional_requirements 应为 null,只要不是该否定句原文或字符串 null 文本即合格(取 null 不算违规)。",
       "tags": ["new", "clean", "benefits"]
     }
   ]

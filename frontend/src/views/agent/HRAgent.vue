@@ -207,7 +207,34 @@
                     </el-col>
                     <el-col :span="24">
                       <el-form-item label="核心技能">
-                        <el-input v-model="confirmForm.skillsText" placeholder="选填，用逗号分隔，如 大模型、需求分析、数据分析" />
+                        <!-- #39:结构化技能条目,HR 可改硬性/软性(必填判据在确认环节定版) -->
+                        <div class="skill-list">
+                          <div v-for="(skill, index) in confirmForm.skills" :key="index" class="skill-row">
+                            <el-input v-model="skill.name" placeholder="技能名" class="skill-name-input" />
+                            <el-checkbox v-model="skill.required">硬性要求</el-checkbox>
+                            <el-button link type="danger" @click="confirmForm.skills.splice(index, 1)">删除</el-button>
+                          </div>
+                          <el-button size="small" plain @click="confirmForm.skills.push({ name: '', required: false })">＋ 添加技能</el-button>
+                        </div>
+                      </el-form-item>
+                    </el-col>
+                    <el-col :span="24">
+                      <el-form-item label="评分权重">
+                        <!-- #39:后端默认表(40/25/20/15),HR 可在此确认微调 -->
+                        <div class="weight-list">
+                          <div v-for="item in WEIGHT_EDITOR_ITEMS" :key="item.key" class="weight-row">
+                            <span class="weight-label">{{ item.label }}</span>
+                            <el-input-number
+                              v-model="confirmForm.weights[item.key]"
+                              :min="0"
+                              :max="100"
+                              :step="5"
+                              controls-position="right"
+                              size="small"
+                            />
+                          </div>
+                          <span class="weight-hint">当前合计 {{ weightTotal }} 分，建议凑 100（不强制）</span>
+                        </div>
                       </el-form-item>
                     </el-col>
                     <el-col :span="24">
@@ -558,6 +585,14 @@ const examForm = ref({
   interview_plan_context: null,
   knowledge_files: []
 })
+// #39 票②:评分权重后端默认表(与 requirement_parser.DEFAULT_SCORING_WEIGHTS 同值),HR 确认表单可改
+const DEFAULT_SCORING_WEIGHTS = { skills: 40, experience: 25, education: 20, additional: 15 }
+const WEIGHT_EDITOR_ITEMS = [
+  { key: 'skills', label: '技能匹配' },
+  { key: 'experience', label: '经验匹配' },
+  { key: 'education', label: '学历匹配' },
+  { key: 'additional', label: '附加要求' }
+]
 const confirmForm = ref({
   job_title: '',
   department: '',
@@ -566,7 +601,8 @@ const confirmForm = ref({
   experience: '',
   education: '',
   job_type: '全职',
-  skillsText: '',
+  skills: [],
+  weights: { ...DEFAULT_SCORING_WEIGHTS },
   benefitsText: '',
   additional_requirements: ''
 })
@@ -605,7 +641,8 @@ const createDefaultConfirmForm = () => ({
   experience: '',
   education: '',
   job_type: '全职',
-  skillsText: '',
+  skills: [],
+  weights: { ...DEFAULT_SCORING_WEIGHTS },
   benefitsText: '',
   additional_requirements: ''
 })
@@ -620,6 +657,9 @@ const responses = ref([])
 const emailMissingFields = ref([])
 
 const lastResponse = computed(() => responses.value[responses.value.length - 1])
+const weightTotal = computed(() =>
+  Object.values(confirmForm.value.weights || {}).reduce((sum, num) => sum + (Number(num) || 0), 0)
+)
 const missingFieldLabels = computed(() => missingFields.value.map(fieldLabel))
 const emailMissingFieldLabels = computed(() => emailMissingFields.value.map(fieldLabel))
 const canSendMessage = computed(() => Boolean(input.value.trim() || composerFileList.value.length))
@@ -1278,7 +1318,9 @@ const hydrateJDConfirmForm = (response) => {
     experience: requirements.experience || '',
     education: requirements.education || '',
     job_type: requirements.job_type || '全职',
-    skillsText: formatListForInput(requirements.skills),
+    // #39:优先对象形 skills_detail;旧 payload 只有名字数组时全部升软(不可考不当硬要求)
+    skills: normalizeSkillItems(requirements.skills_detail || requirements.skills),
+    weights: mergeWeights(requirements.weights),
     benefitsText: formatListForInput(requirements.benefits),
     additional_requirements: requirements.additional_requirements || ''
   }
@@ -2592,18 +2634,45 @@ const validateConfirmForm = () => {
   })
 }
 
-const buildConfirmedRequirements = () => ({
-  job_title: confirmForm.value.job_title.trim(),
-  department: confirmForm.value.department.trim(),
-  location: confirmForm.value.location.trim(),
-  salary: confirmForm.value.salary.trim(),
-  experience: confirmForm.value.experience.trim(),
-  education: confirmForm.value.education.trim(),
-  job_type: confirmForm.value.job_type.trim(),
-  skills: splitTextList(confirmForm.value.skillsText),
-  benefits: splitTextList(confirmForm.value.benefitsText),
-  additional_requirements: confirmForm.value.additional_requirements.trim()
-})
+const buildConfirmedRequirements = () => {
+  // #39 票④回传兼容层:skills 仍是名字数组(旧消费方/远端契约),skills_detail 对象形并存一版
+  const skills = normalizeSkillItems(confirmForm.value.skills)
+  return {
+    job_title: confirmForm.value.job_title.trim(),
+    department: confirmForm.value.department.trim(),
+    location: confirmForm.value.location.trim(),
+    salary: confirmForm.value.salary.trim(),
+    experience: confirmForm.value.experience.trim(),
+    education: confirmForm.value.education.trim(),
+    job_type: confirmForm.value.job_type.trim(),
+    skills: skills.map(item => item.name),
+    skills_detail: skills,
+    weights: { ...confirmForm.value.weights },
+    benefits: splitTextList(confirmForm.value.benefitsText),
+    additional_requirements: confirmForm.value.additional_requirements.trim()
+  }
+}
+
+const normalizeSkillItems = (value) => {
+  const seen = new Set()
+  const items = []
+  for (const raw of Array.isArray(value) ? value : []) {
+    const name = (typeof raw === 'string' ? raw : raw?.name || '').trim()
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    items.push({ name, required: typeof raw === 'object' && raw ? raw.required === true : false })
+  }
+  return items
+}
+
+const mergeWeights = (value) => {
+  const weights = { ...DEFAULT_SCORING_WEIGHTS }
+  for (const key of Object.keys(weights)) {
+    const num = Number(value?.[key])
+    if (Number.isFinite(num) && num >= 0) weights[key] = num
+  }
+  return weights
+}
 
 const splitTextList = (value) => {
   return String(value || '')
@@ -3549,6 +3618,47 @@ const toolLabel = (tool) => {
 
 .confirm-form {
   padding-top: 4px;
+}
+
+.skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.skill-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skill-name-input {
+  max-width: 260px;
+}
+
+.weight-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  width: 100%;
+}
+
+.weight-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.weight-label {
+  color: var(--el-text-color-regular);
+}
+
+.weight-hint {
+  width: 100%;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 @media (max-width: 1100px) {

@@ -229,43 +229,43 @@
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 127,
+        "line": 154,
         "kind": "dify_call",
         "code": "async for chunk in dify_service.call_workflow_stream("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 143,
+        "line": 170,
         "kind": "dify_call",
         "code": "result = await dify_service.call_workflow_sync("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 198,
+        "line": 225,
         "kind": "dify_call",
         "code": "async for chunk in dify_service.call_workflow_stream("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 214,
+        "line": 241,
         "kind": "dify_call",
         "code": "result = await dify_service.call_workflow_sync("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 336,
+        "line": 363,
         "kind": "dify_call",
         "code": "async for chunk in dify_service.call_workflow_stream("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 352,
+        "line": 379,
         "kind": "dify_call",
         "code": "result = await dify_service.call_workflow_sync("
       },
       {
         "file": "app/api/v1/endpoints/hr_workflows.py",
-        "line": 387,
+        "line": 414,
         "kind": "dify_call",
         "code": "ai_response = await dify_service.call_workflow_sync("
       },

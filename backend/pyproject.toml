@@ -164,6 +164,7 @@ dependencies = [
     "xxhash==3.6.0",
     "yarl==1.22.0",
     "zstandard==0.25.0",
+    "ipykernel>=7.4.0",
 ]
 
 [tool.uv]
@@ -189,4 +190,9 @@ markers = [
     "needs_judge_weight_sum: 权重结构类，需 evaluator_ext（见 pending_evaluator_ext）",
     "pending_evaluator_ext: 依赖尚未实现的权重求和指标，v1 直接 skip",
     "flaky_section_alias: 章节别名易抖动（Dify 输出用同义词），可选排除",
+]
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.22.1",
 ]

@@ -17,7 +17,21 @@ from langgraph.types import interrupt
 
 from app.agent.nodes.legacy import _respond
 from app.schemas.agent import AgentArtifact, AgentStep
-from app.services.requirement_parser import normalize_requirements
+from app.services.requirement_parser import missing_required_fields, normalize_requirements
+
+
+async def _persist_confirmed(service, state, config, confirmed: dict) -> None:
+    """#39 票④:确认回传后写 confirmed 版本(归一化后入库,确认环节为准)。"""
+    if not confirmed:
+        return
+    fields = normalize_requirements(confirmed, state.get("user_message", ""))
+    await service._persist_job_requirement(
+        state.get("conversation_id"),
+        fields,
+        status="confirmed",
+        missing_fields=missing_required_fields(fields),
+        user_id=(config.get("configurable") or {}).get("user_id"),
+    )
 
 
 async def jd_prepare(state: Dict[str, Any], config: RunnableConfig) -> Dict[str, Any]:
@@ -55,6 +69,17 @@ async def jd_prepare(state: Dict[str, Any], config: RunnableConfig) -> Dict[str,
             AgentStep(id="jd", title="生成岗位 JD", status="pending", tool="generate_jd"),
         ]
 
+    # #39 票④:解析即存 draft 版本(账本先记,确认后再追加 confirmed——版本链 append-only)
+    await service._persist_job_requirement(
+        state.get("conversation_id"),
+        parsed,
+        status="draft",
+        missing_fields=missing,
+        channel=result.channel,
+        degraded=result.degraded,
+        user_id=(config.get("configurable") or {}).get("user_id"),
+    )
+
     payload = {
         "message": message,
         "intent": "jd",
@@ -72,8 +97,15 @@ async def jd_prepare(state: Dict[str, Any], config: RunnableConfig) -> Dict[str,
 
 
 async def jd_confirm(state: Dict[str, Any], config: RunnableConfig) -> Dict[str, Any]:
-    """等待用户确认：有 checkpointer 时 interrupt 暂停；否则直接返回确认请求响应（旧语义）。"""
+    """等待用户确认：有 checkpointer 时 interrupt 暂停；否则直接返回确认请求响应（旧语义）。
+
+    #39 票④:两条确认路径都在回传后追加 confirmed 版本——
+    - 兼容门面:确认信息随新一轮消息进来(早退分支);
+    - interrupt:resume 值回来即「回传后」(节点重跑时 interrupt 直接返回 resume 值,不双写)。
+    """
+    service = config["configurable"]["agent_service"]
     if state.get("confirmed_requirements"):
+        await _persist_confirmed(service, state, config, state["confirmed_requirements"])
         return {}
 
     payload = state.get("jd_interrupt_payload") or {}
@@ -88,7 +120,9 @@ async def jd_confirm(state: Dict[str, Any], config: RunnableConfig) -> Dict[str,
 
     # LangGraph 人机确认：暂停图执行，resume 值即旧 confirmed_requirements 结构
     resume_value = interrupt(payload)
-    return {"confirmed_requirements": resume_value if isinstance(resume_value, dict) else {}}
+    confirmed = resume_value if isinstance(resume_value, dict) else {}
+    await _persist_confirmed(service, state, config, confirmed)
+    return {"confirmed_requirements": confirmed}
 
 
 async def jd_execute(state: Dict[str, Any], config: RunnableConfig) -> Dict[str, Any]:
