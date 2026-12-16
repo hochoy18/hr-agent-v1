@@ -1,0 +1,23 @@
+# 构建金标准语料文件的**专用**依赖(build-only),非后端运行时依赖。
+# 用途:从干净解释器复跑 tools/build_cases.py 生成 cases/ 与 manifest。
+#   python -m venv /tmp/build312 && /tmp/build312/bin/pip install -r \
+#       backend/evals/extraction_cases/tools/requirements-build.txt
+# 读回证据(旧路径 text_utils)复用后端 .venv 已装的 PyPDF2 / docx2txt,不在此列。
+
+# g1 WPS 碎空格 PDF:reportlab 嵌入 CJK TrueType 逐字插空格,复现 PyPDF2 碎空格形态
+reportlab>=4.0
+# g2 扫描件:纯位图 PDF(无文字层),需 Pillow
+Pillow>=10.0
+# g4 docx 家族(分节/表格/空正文/文本框)构造
+python-docx>=1.1
+
+# --- 非 pip 依赖 / 环境提示 ---
+# 1) CJK 字体:g1 PDF 需要一个 CJK TrueType。build_cases.py 依次探测
+#    /System/Library/Fonts/Supplemental/Arial Unicode.ttf、/Library/Fonts/Arial Unicode.ttf、
+#    NotoSansCJK;或显式指定环境变量:
+#        CJK_TTF=/path/to/NotoSansCJK-Regular.ttc
+# 2) 真 OLE .doc(g5_real_doc):macOS 自带 `textutil -convert doc` 生成原生 .doc;
+#    非 macOS 或无 textutil 时自动退化为仅含 OLE 魔数 d0cf11e0a1b11ae1 的构造桩,
+#    足以驱动 sniff→UnsupportedFormat 判定(文件已随仓落盘,复跑非必需)。
+# 3) --source <ResumeCollection clone>:可选,把 2 份真实模板 .docx + 1 份真 .doc
+#    拷入增强代表性;缺省用自包含构造件(功能等价)。见 NOTICE.md 的 MIT 许可。
