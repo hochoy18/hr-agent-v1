@@ -3,7 +3,7 @@ v1端点的主API路由
 """
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, users, conversations, documents, knowledge_base, chat, knowledge_assistant, stats, hr_workflows, scoring_criteria, job_description, resume_evaluation, interview_plan, email_configs, exam_management, intent_router, agent, agent_graph, meeting, interview
+from app.api.v1.endpoints import auth, users, conversations, documents, knowledge_base, chat, knowledge_assistant, stats, hr_workflows, scoring_criteria, job_description, resume_evaluation, interview_plan, email_configs, exam_management, intent_router, agent, agent_graph, meeting, interview, extraction
 
 api_router = APIRouter()
 
@@ -28,6 +28,8 @@ api_router.include_router(agent.router, prefix="/agent", tags=["agent"])
 api_router.include_router(agent_graph.router, prefix="/agent/graph", tags=["agent-graph"])
 api_router.include_router(meeting.router, prefix="/meetings", tags=["meeting"])
 api_router.include_router(interview.router, prefix="/interviews", tags=["interview"])
+# 提取能力清单(设计 v2.2 §6;前端不接,N2 裁决 a——接线归收口票 R-3)
+api_router.include_router(extraction.router, prefix="/extraction", tags=["extraction"])
 
 
 @api_router.get("/health")
