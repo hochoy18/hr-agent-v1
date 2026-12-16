@@ -75,7 +75,10 @@ class PageResult:
     """引擎报告的页字符数(§4 三态判定的数值依据,规整前的原始计数)。"""
 
     images: int
-    """页内嵌图数量(§4 no_text 判定条件之一:chars≈0 且(嵌图>0 ∨ Type3))。"""
+    """no_text 判定的视觉证据数(§4:chars≈0 且(嵌图>0 ∨ Type3))。文本引擎恒
+    嵌图本义;PDF 通道 M-1b(#54)口径:无嵌图但近乎无字且有 Type3 曲线/转曲
+    证据(或页面读取失败)时合成计 1 经此字段同源传入——非零不必然字面嵌图,
+    规则单一实现点 ``engines/pdf._visual_evidence``。"""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "quality", PageQuality(self.quality))

@@ -6,9 +6,11 @@
 ``DEFAULT_MAX_BYTES`` 与 backend settings 的 ``MAX_FILE_SIZE``(10MB,简历线现状)
 数值对齐仅是巧合式一致,真正的按线注入发生在接线票 M-2b。
 
-首期链(M-1a):text/text_utf16 → plain_text;zip(docx) → docx;
-**pdf 留空链**——双通道引擎属 M-1b(#54),注册前 PDF 走 UnsupportedFormat;
-OCR 槽属 P2-a。空链 = 能力边界,统一抛 UnsupportedFormat(文案见本表)。
+链现状(M-1a #53 + M-1b #54):text/text_utf16 → plain_text;zip(docx) → docx;
+**pdf → ("pypdfium", "pdfplumber", "ocr")**——链序即角色:主通道逐页、
+备通道只在 degraded 页重跑取优、OCR 槽在链尾**在册不接手**
+(``can_handle`` 恒 False,resolve_chain 静默跳过;开闸归 P2-a)。
+空链 = 能力边界,统一抛 UnsupportedFormat(文案见本表)。
 """
 from __future__ import annotations
 
@@ -28,7 +30,9 @@ ENGINE_CHAINS: Mapping[str, Tuple[str, ...]] = MappingProxyType({
     "text": ("plain_text",),
     "text_utf16": ("plain_text",),
     "zip": ("docx",),
-    "pdf": (),          # M-1b(#54):("pypdfium", "pdfplumber") 双通道在此回填
+    # 链序即角色(M-1b #54 / ADR-0010):主通道 → degraded 页重跑备通道 → OCR 槽
+    # (在册不接手,P2-a 开闸即由 resolve_chain 放行)。
+    "pdf": ("pypdfium", "pdfplumber", "ocr"),
     "ole_doc": (),      # 首期不做转换(C29 挂账;§3 简历线文案)
     "image_png": (),    # 首期无 OCR(P2-a 开闸)
     "image_jpg": (),
@@ -44,7 +48,9 @@ UNSUPPORTED_MESSAGES: Mapping[str, str] = MappingProxyType({
     "ole_doc": "老版 .doc 暂不支持,请另存为 .docx",
     "image_png": "暂不支持图片型文件(首期无 OCR)",
     "image_jpg": "暂不支持图片型文件(首期无 OCR)",
-    "pdf": "PDF 引擎尚未接线(M-1b #54)",
+    # pdf 链 M-1b 已接线:此文案只在**引擎缺位**(定制注册表没挂 pdf 引擎)或
+    # 链耗尽无产出时兜底;库 import 失败路径由引擎自抛「依赖缺失」文案(engines/pdf.py)。
+    "pdf": "PDF 提取引擎不可用(引擎缺位)",
     "binary": "不支持的文件类型",
     # empty 无条目:空源走 CorruptedSource 分界(EMPTY_SOURCE_MESSAGE),
     # 不属「能力边界」文案表——两个错误语义勿混(#50 errors 分界)。

@@ -191,19 +191,56 @@ class TestRegistryRouting:
 
     def test_engine_versions_reported(self) -> None:
         reg = build_default_registry()
-        assert "plain_text" in reg.names
-        assert "docx" in reg.names
-        vs = reg.engine_versions(["plain_text", "docx"])
+        assert reg.names == ["plain_text", "docx", "pypdfium", "pdfplumber", "ocr"]
+        vs = reg.engine_versions(["plain_text", "docx", "pypdfium", "pdfplumber"])
         assert "charset-normalizer" in vs["plain_text"]
         assert "docx2txt" in vs["docx"] and "python-docx" in vs["docx"]
+        assert vs["pypdfium"].startswith("pypdfium2==")
+        # pdfminer.six 并列上报(#47 CVE 升钉审计链,ADR-0010)
+        assert vs["pdfplumber"].startswith("pdfplumber==")
+        assert "pdfminer.six==" in vs["pdfplumber"]
 
     def test_resolve_chain_skips_unregistered(self) -> None:
         reg = Registry([])
         probe = SniffResult(real_type="text", declared_ext=".txt", magic_hex="")
         assert reg.resolve_chain(probe, ("plain_text",)) == []
 
-    def test_pdf_chain_empty_until_m1b(self) -> None:
+    def test_pdf_header_only_shell_corrupted(self) -> None:
+        """M-1b 接线后:有 %PDF 头但无页面对象 = 真损坏 → CorruptedSource
+        (errors.py 分界——类型在能力清单内却无法还原结构,非能力边界)。"""
         data = b"%PDF-1.4\n%%EOF\n" * 8
-        with pytest.raises(UnsupportedFormat) as ei:
+        with pytest.raises(CorruptedSource) as ei:
             run(data, "cv.pdf")
-        assert "M-1b" in str(ei.value)
+        assert str(ei.value) == "文件损坏,无法解析"
+
+    def test_pdf_registry_absent_falls_to_capability_boundary(self) -> None:
+        """链已声明但注册表没挂 pdf 引擎(定制注册表)= 能力边界兜底文案。"""
+
+        reg = Registry([])  # 空注册表,config 的 pdf 链声明原样落空
+        with pytest.raises(UnsupportedFormat) as ei:
+            asyncio.run(extract_bytes(b"%PDF-1.7\n", filename="cv.pdf", registry=reg))
+        assert str(ei.value) == "PDF 提取引擎不可用(引擎缺位)"
+
+    def test_ocr_slot_registered_but_never_handles(self) -> None:
+        """OCR 槽在册不接手(#54 票面):can_handle 恒 False、extract 明确炸。
+        注意**不能**用 isinstance(Engine) 断言——Engine 是 @runtime_checkable
+        Protocol,只查有无成员,不查语义(会恒 True)。"""
+        from app.extraction.engines.ocr import OcrSlotEngine
+        from app.extraction.engines.pdf import PdfplumberEngine, PypdfiumEngine
+        from app.extraction.quality import DEFAULT_THRESHOLDS
+        from app.extraction.registry import EngineInput
+        from app.extraction.sniff import SniffResult
+
+        slot = OcrSlotEngine()
+        probe = SniffResult(real_type="pdf", declared_ext=".pdf", magic_hex="25504446")
+        assert slot.can_handle(probe) is False
+        assert "unavailable" in slot.version()
+        with pytest.raises(RuntimeError, match="P2-a"):
+            slot.extract(
+                EngineInput(data=b"", sniff=probe, thresholds=DEFAULT_THRESHOLDS)
+            )
+        # 双引擎都在册且认领 pdf;链解析不含 ocr(槽静默跳过)
+        reg = build_default_registry()
+        resolved = reg.resolve_chain(probe, ("pypdfium", "pdfplumber", "ocr"))
+        assert [e.name for e in resolved] == ["pypdfium", "pdfplumber"]
+        assert PypdfiumEngine().can_handle(probe) and PdfplumberEngine().can_handle(probe)
