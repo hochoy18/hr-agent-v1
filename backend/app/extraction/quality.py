@@ -8,13 +8,18 @@
 下列初值是 M-1a 的工程起点,P2-a(θ 标定收口)用 `evals/extraction_cases`
 全量标定后一次性钉死并回写本文件,任何调参都要过金标准断言。
 聚合取最差的规则不在这里——那是 #50 冻结的 ``contracts.aggregate_quality``。
+
+M-1b(#54)追加双通道基元:``edit_distance_ratio``(θ₃ 消费点)与
+``pick_better_page``(两通道取优的纯比较规则);通道编排(谁重跑、页结果升格)
+在 ``__init__._extract_sync``,本模块保持无 IO、无引擎依赖的纯函数层。
 """
 from __future__ import annotations
 
+import difflib
 from dataclasses import dataclass
 
 from .contracts import PageQuality
-from .normalize import KEEP_CONTROLS
+from .normalize import KEEP_CONTROLS, normalize_newlines
 
 # ---------------------------------------------------------------- θ 常量(初值)
 
@@ -27,8 +32,8 @@ THETA_FRAGMENT_RATIO = 0.30
 # 控制符/替换符密度远超正常文本(初值,待金标准标定)。
 THETA_REPLACEMENT_RATIO = 0.010
 
-# θ₃ 双通道输出编辑距离比上限:PDF 主备通道取优用(设计 §4),
-# M-1a 无 PDF 引擎,常量先行声明,M-1b(#54)接线消费(初值,待金标准标定)。
+# θ₃ 双通道输出编辑距离比上限:PDF 主备通道取优用(设计 §4)。
+# M-1b(#54)接线消费:edit_distance_ratio 的阈值(初值,待金标准标定)。
 THETA_CHANNEL_DISTANCE = 0.20
 
 # 页内字符数下限:低于此值且 >0 视为「每页均字符异常低但>0」的 degraded 信号;
@@ -116,3 +121,92 @@ def classify_page_quality(
     if garbage_ratio(raw_text) > thresholds.replacement_ratio:
         return PageQuality.DEGRADED
     return PageQuality.OK
+
+
+# ---------------------------------------------------------------- 双通道基元(M-1b #54)
+
+
+# 页态好坏序(数值越小越好),与 #50 冻结的 contracts._WORST_RANK 同一口径;
+# 聚合「取最差」的唯一实现点仍是 contracts.aggregate_quality,此处只做
+# 引擎通道间的两两比较(设计 §4「两通道取优」)。
+_BEST_RANK = {
+    PageQuality.OK: 0,
+    PageQuality.DEGRADED: 1,
+    PageQuality.NO_TEXT: 2,
+}
+
+
+def edit_distance_ratio(text_a: str, text_b: str) -> float:
+    """归一化编辑距离比(θ₃ 消费点):``1 - SequenceMatcher.ratio()``。
+
+    两点刻意的预处理:
+    - 行尾先归一(主通道 pdfium 交 ``\\r\\n``、pdfplumber 交 ``\\n``——
+      这是换行约定差,不是正文分歧,不该吃 θ₃ 预算);归一唯一实现点在
+      normalize 层,此处复用同一函数(§5,口径不另起);
+    - ``autojunk=False``:SequenceMatcher 对长序列默认把高频元素当 junk,
+      CJK 正文的高频字/空格会被无端判废、距离虚高。
+    任一侧为空 → 最大分歧 1.0(另一侧的全部正文都是差异)。
+    """
+    a = normalize_newlines(text_a)
+    b = normalize_newlines(text_b)
+    if a == b:
+        return 0.0
+    if not a or not b:
+        return 1.0
+    return 1.0 - difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+@dataclass(frozen=True)
+class PageEvidence:
+    """双通道页比较的证据三元组(设计 §4 取优输入;Data Clump 收拢)。
+
+    ``PageDraft`` 的子集视图——quality 是纯函数层,不 import registry
+    (registry→quality 单向依赖),管道负责 ``PageEvidence(d.text, d.chars,
+    d.images)`` 投影。
+    """
+
+    text: str
+    chars: int
+    images: int = 0
+
+
+def pick_better_page(
+    primary: PageEvidence,
+    fallback: PageEvidence,
+    thresholds: QualityThresholds = DEFAULT_THRESHOLDS,
+) -> str:
+    """两通道取优(设计 §4;degraded 页重跑后主/备比较)。
+
+    返回 ``"primary"`` 或 ``"fallback"``。优劣序逐级比较,写死在此
+    (P2-a θ 标定时复核的对象):
+
+    1. 三态档位:页态更优者胜(重跑的备通道若仍 degraded/no_text,
+       不可能反超;真能治好 → ok,换);
+    2. 同档:乱码证据(θ₂ 源)少者胜;
+    3. 同乱码:碎空格证据(θ₁ 源)少者胜——**两侧字符都达到页量级才比**;
+       近空页(chars < page_min_chars)的「不碎」是没内容的假象,
+       直接落到第 4 档,不得反超完整正文的碎空格页;
+    4. 同碎空:字符多者胜(可恢复正文更多);
+    5. 全平:**保留主通道**(输出稳定,两通道本就同文)。
+
+    θ₃(通道分歧)不在取优判据里,而是升格页结果时的**打标**证据
+    (分歧大 → 正文不可全信 → 不得 ok)——见 ``__init__._extract_sync``。
+    """
+    rank_p = _BEST_RANK[classify_page_quality(primary.text, primary.chars, primary.images, thresholds)]
+    rank_f = _BEST_RANK[classify_page_quality(fallback.text, fallback.chars, fallback.images, thresholds)]
+    if rank_f != rank_p:
+        return "fallback" if rank_f < rank_p else "primary"
+
+    garbage_p, garbage_f = garbage_ratio(primary.text), garbage_ratio(fallback.text)
+    if garbage_f != garbage_p:
+        return "fallback" if garbage_f < garbage_p else "primary"
+
+    if primary.chars >= thresholds.page_min_chars and fallback.chars >= thresholds.page_min_chars:
+        frag_p, frag_f = cjk_fragment_ratio(primary.text), cjk_fragment_ratio(fallback.text)
+        if frag_f != frag_p:
+            return "fallback" if frag_f < frag_p else "primary"
+
+    if fallback.chars != primary.chars:
+        return "fallback" if fallback.chars > primary.chars else "primary"
+
+    return "primary"
