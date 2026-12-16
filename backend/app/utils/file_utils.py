@@ -2,6 +2,7 @@
 import hashlib
 import mimetypes
 import os
+import re
 import shutil
 from pathlib import Path
 from typing import Optional, BinaryIO
@@ -172,6 +173,70 @@ def sanitize_filename(filename: str) -> str:
         filename = name[:255-len(ext)] + ext
 
     return filename
+
+
+# 落盘文件名消毒(Issue #48 止血 T-b / 审计 T1-1):共享强版本。
+# 与本文件及 validation_utils.py 里的两个历史 sanitize_filename 并存但语义更强
+# ——本函数以「消毒后可安全 os.path.join / pathlib 拼接、绝不逃逸出目标目录」为
+# 唯一契约。收口期若随 capabilities 迁移位置,由收口票处置;本函数不得 import
+# app.extraction(与模块票正交)。
+_PATH_SEP_RE = re.compile(r"[\\/]+")
+
+
+def _truncate_to_bytes(text: str, budget: int) -> str:
+    """按 UTF-8 字节预算截断,落在字符边界上(半截多字节字符直接丢)。"""
+    encoded = text.encode("utf-8")
+    if len(encoded) <= budget:
+        return text
+    return encoded[:budget].decode("utf-8", errors="ignore")
+
+
+def sanitize_upload_filename(filename: Optional[str], fallback: str = "unnamed_file", max_length: int = 255) -> str:
+    """
+        落盘文件名消毒:把外部可控的文件名(邮件头、上传表单)变成可安全拼接进
+        保存路径的单段名,堵路径穿越(T1-1)。
+
+        处理顺序(空字节/控制字符先行,防止分隔符被拆散后重新拼出逃逸):
+            1. 剥离空字节、控制字符(ord < 32)与 DEL(0x7f);
+            2. 按 POSIX `/` 与 Windows `\\` 分隔符切段取最后一段——同时消掉
+               `../` 相对穿越、绝对路径前缀与盘符;
+            3. 剥离首尾空格与点号(整名为 `.`/`..`/纯点号时自然清空);
+            4. 消毒后为空 → 返回兜底名;
+            5. 超长截断到 max_length **字节**(UTF-8,对齐文件系统 255 字节名上限),
+               保留扩展名。
+
+        本函数只做「名字消毒」;同名去重的唯一性后缀逻辑(`_1`/`_2` 循环)
+        留在各落盘调用点,查重/哈希语义不变。
+    """
+    name = filename or ""
+
+    # 1. 空字节 + 控制字符 + DEL
+    name = "".join(ch for ch in name if ord(ch) >= 32 and ord(ch) != 127)
+
+    # 2. 取路径最后一段:../../x.pdf → x.pdf;/etc/passwd → passwd;C:\x\y.exe → y.exe
+    name = _PATH_SEP_RE.split(name)[-1]
+
+    # 3. 首尾空格与点号
+    name = name.strip(" .")
+
+    # 4. 空 → 兜底名
+    if not name:
+        return fallback
+
+    # 5. 超长截断(UTF-8 字节预算,保留扩展名);扩展名吃光预算时退化为整体截断
+    if len(name.encode("utf-8")) > max_length:
+        stem, ext = os.path.splitext(name)
+        stem_budget = max_length - len(ext.encode("utf-8")) - 1
+        if stem_budget >= 1:
+            name = _truncate_to_bytes(stem, stem_budget) + ext
+        else:
+            name = _truncate_to_bytes(name, max_length)
+        # 截断交界可能重新露出首尾点/空格:剥掉,剥空则兜底
+        name = name.strip(" .")
+        if not name:
+            return fallback
+
+    return name
 
 
 def get_unique_filename(directory: Path, filename: str) -> str:
