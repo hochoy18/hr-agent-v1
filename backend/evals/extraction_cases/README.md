@@ -17,7 +17,6 @@ extraction_cases/
   tools/
     build_cases.py          # 生成器:文件与 manifest 同批产出,杜绝二者漂移
     repro_flip.py           # 独立核验 §2.1 碎空格技能命中翻转(现跑旧提取器+真实闸门)
-    requirements-build.txt  # 复跑生成器的 build-only 依赖
   NOTICE.md                 # ResumeCollection MIT 署名 + PII 零真件政策
   README.md                 # 本文件
 ```
@@ -40,14 +39,22 @@ vs `CorruptedSource`(声明的类型对但字节坏了,如空/截断/坏头 PDF)
 
 ## 重新生成
 
+> build-only 依赖统一在 **`backend/pyproject.toml` 的 `[dependency-groups].build`**
+> (`reportlab==5.0.0`)——不再有独立的 `requirements-build.txt`。`Pillow` / `python-docx`
+> 本就是 `[project.dependencies]` 运行时依赖,`uv sync` 时已就位。
+> (钉 5.0.0:reportlab≥5.1 会把 pillow 抬到 ≥13,与运行时 `pillow==12.0.0` 冲突。)
+
 ```bash
 cd backend
-# 方式 A:复用后端解释器(g1 PDF 需 reportlab;缺则复用仓内已落盘件)
-.venv/bin/python evals/extraction_cases/tools/build_cases.py [--source <ResumeCollection 目录>]
+# 方式 A(推荐):后端 venv + build 组
+uv sync --group build          # 在运行时依赖之上补装 reportlab
+CJK_TTF=/System/Library/Fonts/Supplemental/Arial\ Unicode.ttf \
+PYTHONPATH="$(pwd)" .venv/bin/python \
+    evals/extraction_cases/tools/build_cases.py [--source <ResumeCollection 目录>]
 
-# 方式 B:干净构建 venv(推荐用于从零复现)
-python -m venv /tmp/build312 && /tmp/build312/bin/pip install -r \
-    evals/extraction_cases/tools/requirements-build.txt
+# 方式 B:不用 uv 的干净 venv(手动装与 build 组等价的三件)
+python -m venv /tmp/build312 && /tmp/build312/bin/pip install \
+    reportlab==5.0.0 pillow python-docx
 CJK_TTF=/System/Library/Fonts/Supplemental/Arial\ Unicode.ttf \
 PYTHONPATH="$(pwd)" /tmp/build312/bin/python \
     evals/extraction_cases/tools/build_cases.py

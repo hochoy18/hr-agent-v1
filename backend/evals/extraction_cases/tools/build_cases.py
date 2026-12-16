@@ -16,13 +16,13 @@
 「真实 OLE .doc」一件依赖 macOS `textutil`(或 `--source` 指向已 clone 的模板仓)——
 无依赖时会退化为「OLE 魔数桩」,仍可驱动 sniff→UnsupportedFormat 判定,文件已随仓落盘。
 
-运行:
-  # 首选:与后端同 3.12 的构建 venv(见 tools/requirements-build.txt)
+运行(build-only 依赖统一在 backend/pyproject.toml 的 [dependency-groups].build,无独立 requirements 文件):
+  # 首选:后端 venv + build 组(补 reportlab;Pillow/python-docx 已是运行时依赖)
+  uv sync --group build
   PYTHONPATH="$(git rev-parse --show-toplevel)/backend" \\
-    /tmp/build312/bin/python evals/extraction_cases/tools/build_cases.py
+    .venv/bin/python evals/extraction_cases/tools/build_cases.py [--source <ResumeCollection 目录>]
 
-  # 或直接后端解释器(需其中已装 reportlab,否则 g1 PDF 复用仓内已落盘件)
-  .venv/bin/python evals/extraction_cases/tools/build_cases.py [--source <ResumeCollection 目录>]
+  # 未装 reportlab 时,g1 碎空格 PDF 自动复用仓内已落盘件(其余组照常构造)
 
 参数:
   --source DIR   可选。指向 clone 好的 ResumeCollection;提供时把 2 份真实模板 .docx
