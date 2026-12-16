@@ -1,0 +1,1345 @@
+{
+  "version": 1,
+  "name": "extraction_cases",
+  "description": "文件内容提取金标准集(Issue #49,设计 v2.2 §8 块1)。并存期双实现共用的裁判数据资产:M-1 引擎单测、M-2a 双跑与漂移闸全部吃它。逐件标真实类型/期望页态(三态)/关键节文本/应命中技能/标注依据;WPS 碎空格件附旧输出 vs 折叠输出技能翻转对照(复现 audit §2.1)。expected.outcome=quality(可提取,给三态)|error(不可提取,给 UnsupportedFormat/CorruptedSource)。expected_skill_hits 为『规整后』闸门语义,True=命中/False=确未出现/缺席或 null=不可考。op 语义沿用 jd_parse_cases:命中判定大小写不敏感子串。",
+  "spec_ref": {
+    "issue": "#49",
+    "parent": "#45",
+    "design": "docs/design-file-extraction-v2.md §8/§4/§5",
+    "audit": "docs/audit-file-extraction.md §2.1/§2.2",
+    "gate": "app/services/resume_prescreen.py match_required_skills"
+  },
+  "provenance": {
+    "resume_source": "github.com/mmmlllnnn/ResumeCollection (MIT, Copyright (c) 2024 mln)",
+    "pii_policy": "不使用 backend/uploads 任何真件;人物/学校/公司全虚构;详见 NOTICE.md"
+  },
+  "groups": {
+    "wps_fragment": {
+      "desc": "WPS 碎空格真件;验折叠后技能命中翻转",
+      "spotlight": true,
+      "floor": 1
+    },
+    "scan": {
+      "desc": "扫描件(无文字层);验 no_text 不谎称 ok",
+      "spotlight": true,
+      "floor": 5
+    },
+    "encoding": {
+      "desc": "GBK/GB18030/UTF-8-BOM/UTF-16/Big5;验编码嗅探+BOM剥离",
+      "spotlight": false,
+      "floor": 4
+    },
+    "docx": {
+      "desc": "docx 家族;验 docx2txt/表格/文本框盲区",
+      "spotlight": false,
+      "floor": 5
+    },
+    "corrupt": {
+      "desc": "损坏/假扩展名/.doc;验 UnsupportedFormat vs CorruptedSource",
+      "spotlight": false,
+      "floor": 5
+    }
+  },
+  "counts": {
+    "total": 30,
+    "by_group": {
+      "wps_fragment": 5,
+      "scan": 6,
+      "encoding": 6,
+      "docx": 5,
+      "corrupt": 8
+    }
+  },
+  "cases": [
+    {
+      "id": "ex_g1_backend_java_frag_002",
+      "group": "wps_fragment",
+      "spotlight": true,
+      "name": "WPS碎空格·Java后端(真缺失技能须判 False 不得 None)",
+      "file": "cases/g1_wps_backend_java_frag.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "degraded",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "degraded"
+          }
+        ]
+      },
+      "key_sections": [
+        "Java",
+        "Spring",
+        "MySQL",
+        "南京理工大学"
+      ],
+      "absent_sections": [
+        "Golang"
+      ],
+      "expected_skill_hits": {
+        "Java": true,
+        "Spring": true,
+        "Golang": false
+      },
+      "hard_conditions": {
+        "min_degree": "本科",
+        "min_years": 4,
+        "required_skills": [
+          "Java",
+          "Spring",
+          "Golang"
+        ]
+      },
+      "normalize_notes": [
+        "折叠后 Java/Spring 命中;Golang 真未出现→False(可考未出现,非不可考)"
+      ],
+      "flip_evidence": {
+        "old_extract_len": 303,
+        "old_extract_head": "基 本 信 息\n姓 名:周 牧\n联 系 电 话:138-0000-0000    电 子 邮 箱:周 牧@example.com\n现 居:杭 州    籍 贯:杭 州\n求 职 意 向\n求 职 意 向:Java开 发\n教 育 背 景\n南 京 ",
+        "normalized_head": "基本信息\n姓名:周牧\n联系电话:138-0000-0000    电子邮箱:周牧@example.com\n现居:杭州    籍贯:杭州\n求职意向\n求职意向:Java开发\n教育背景\n南京理工大学    软件工程    本科\n2014.09-2",
+        "per_skill": {
+          "Java": {
+            "old": true,
+            "normalized": true
+          },
+          "Spring": {
+            "old": true,
+            "normalized": true
+          },
+          "Golang": {
+            "old": false,
+            "normalized": false
+          }
+        }
+      },
+      "basis": "backend 模板虚构化;复现真缺失技能不被折叠误伤",
+      "repro": "tools/build_cases.py --group g1",
+      "tags": [
+        "wps",
+        "cjk",
+        "no-false-kill",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e33",
+      "size_bytes": 53775,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g1_bigdata_frag_001",
+      "group": "wps_fragment",
+      "spotlight": true,
+      "name": "WPS碎空格·大数据开发真件(§2.1 技能命中翻转)",
+      "file": "cases/g1_wps_bigdata_frag.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "degraded",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "degraded"
+          }
+        ]
+      },
+      "key_sections": [
+        "大数据开发",
+        "Hadoop",
+        "Spark",
+        "Flink",
+        "华东理工大学",
+        "教育背景"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "大数据开发": true,
+        "Spark": true,
+        "Golang": false
+      },
+      "hard_conditions": {
+        "min_degree": "本科",
+        "min_years": 5,
+        "required_skills": [
+          "大数据开发",
+          "Spark"
+        ]
+      },
+      "normalize_notes": [
+        "CJK 碎空格折叠(§5)后必选技能命中恢复"
+      ],
+      "flip_evidence": {
+        "old_extract_len": 339,
+        "old_extract_head": "基 本 信 息\n姓 名:林 可\n联 系 电 话:138-0000-0000    电 子 邮 箱:林 可@example.com\n现 居:南 京    籍 贯:南 京\n求 职 意 向\n求 职 意 向:大 数 据 开 发\n教 育 背 景\n华 ",
+        "normalized_head": "基本信息\n姓名:林可\n联系电话:138-0000-0000    电子邮箱:林可@example.com\n现居:南京    籍贯:南京\n求职意向\n求职意向:大数据开发\n教育背景\n华东理工大学    计算机科学与技术    本科\n2014.0",
+        "per_skill": {
+          "大数据开发": {
+            "old": false,
+            "normalized": true
+          },
+          "Spark": {
+            "old": true,
+            "normalized": true
+          }
+        }
+      },
+      "basis": "内容派生 ResumeCollection 数据分析/开发模板,虚构化;reportlab 嵌入 Arial Unicode 逐字插空格复现 §2.1",
+      "repro": "tools/build_cases.py --group g1;核验 tools/repro_flip.py ex_g1_bigdata_frag_001",
+      "tags": [
+        "wps",
+        "cjk",
+        "flip",
+        "T0-1",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e33",
+      "size_bytes": 54479,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g1_clean_control_004",
+      "group": "wps_fragment",
+      "spotlight": true,
+      "name": "无碎空格对照(同内容,技能直接命中,期望 ok)",
+      "file": "cases/g1_wps_clean_control.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "大数据开发",
+        "Spark"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "大数据开发": true
+      },
+      "hard_conditions": {
+        "required_skills": [
+          "大数据开发"
+        ]
+      },
+      "normalize_notes": [
+        "对照件:折叠不改变输出(ok 基线)"
+      ],
+      "flip_evidence": null,
+      "basis": "构造对照,隔离『碎空格』单因子",
+      "repro": "tools/build_cases.py --group g1",
+      "tags": [
+        "wps",
+        "control"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e33",
+      "size_bytes": 54460,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g1_frontend_frag_003",
+      "group": "wps_fragment",
+      "spotlight": true,
+      "name": "WPS碎空格·前端(顺序劣化:简介先于联系块)",
+      "file": "cases/g1_wps_frontend_frag.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "degraded",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "degraded"
+          }
+        ]
+      },
+      "key_sections": [
+        "React",
+        "TypeScript",
+        "个人简介"
+      ],
+      "absent_sections": [
+        "大数据开发"
+      ],
+      "expected_skill_hits": {
+        "React": true,
+        "大数据开发": false
+      },
+      "hard_conditions": {
+        "min_degree": "本科",
+        "required_skills": [
+          "React",
+          "大数据开发"
+        ]
+      },
+      "normalize_notes": [
+        "碎空格折叠后 React 命中;主路径文本从个人简介起(顺序劣化,不谎称 ok)"
+      ],
+      "flip_evidence": {
+        "old_extract_len": 216,
+        "old_extract_head": "个 人 简 介\n拥 有 三 年 前 端 开 发 经 验,熟 悉 React 生 态 与 现 代 Web 技 术 栈。\n工 作 经 历\n前 端 工 程 师  2021.07-至 今  某 互 联 网 公 司\n个 人 技 能\nReact、Typ",
+        "normalized_head": "个人简介\n拥有三年前端开发经验,熟悉 React 生态与现代 Web 技术栈。\n工作经历\n前端工程师  2021.07-至今  某互联网公司\n个人技能\nReact、TypeScript、Webpack、Node.js\n教育背景\n苏州大学  ",
+        "per_skill": {
+          "React": {
+            "old": true,
+            "normalized": true
+          }
+        }
+      },
+      "basis": "frontend 模板虚构化,复现 audit §2.1 第二样本的顺序劣化",
+      "repro": "tools/build_cases.py --group g1",
+      "tags": [
+        "wps",
+        "cjk",
+        "reorder",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e33",
+      "size_bytes": 51696,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g1_mojibake_degraded_005",
+      "group": "wps_fragment",
+      "spotlight": true,
+      "name": "乱码替换符混入(验证 degraded 不只靠碎空格)",
+      "file": "cases/g1_wps_mojibake.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "degraded",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "degraded"
+          }
+        ]
+      },
+      "key_sections": [
+        "大数据开发"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "大数据开发": true
+      },
+      "normalize_notes": [
+        "U+FFFD 占比触发 degraded;技能在可辨区仍应折叠后命中"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:在碎空格基础上掺入替换符,复现 §4 三态 degraded θ₂",
+      "repro": "tools/build_cases.py --group g1",
+      "tags": [
+        "wps",
+        "degraded",
+        "mojibake",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e33",
+      "size_bytes": 55072,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g2_g2_scan_cn_resume_scan",
+      "group": "scan",
+      "spotlight": true,
+      "name": "中文简历扫描件(单页)",
+      "file": "cases/g2_scan_cn_resume.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "no_text",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "no_text"
+          }
+        ]
+      },
+      "key_sections": [],
+      "absent_sections": [
+        "简历",
+        "RESUME"
+      ],
+      "expected_skill_hits": {},
+      "hard_conditions": {},
+      "normalize_notes": [
+        "no_text:页 chars≈0 且嵌图>0(§4);旧路径返回空,新包须标 no_text 不得谎称 ok"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:纯位图 PDF(无文字层),复现 audit §2.2 扫描件逻辑必然空",
+      "repro": "tools/build_cases.py --group g2",
+      "tags": [
+        "scan",
+        "no_text",
+        "T2-1",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e34",
+      "size_bytes": 65869,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g2_g2_scan_cover_scan",
+      "group": "scan",
+      "spotlight": true,
+      "name": "简历封面扫描件(大字)",
+      "file": "cases/g2_scan_cover.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "no_text",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "no_text"
+          }
+        ]
+      },
+      "key_sections": [],
+      "absent_sections": [
+        "简历",
+        "RESUME"
+      ],
+      "expected_skill_hits": {},
+      "hard_conditions": {},
+      "normalize_notes": [
+        "no_text:页 chars≈0 且嵌图>0(§4);旧路径返回空,新包须标 no_text 不得谎称 ok"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:纯位图 PDF(无文字层),复现 audit §2.2 扫描件逻辑必然空",
+      "repro": "tools/build_cases.py --group g2",
+      "tags": [
+        "scan",
+        "no_text",
+        "T2-1",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e34",
+      "size_bytes": 58954,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g2_g2_scan_en_resume_scan",
+      "group": "scan",
+      "spotlight": true,
+      "name": "英文简历扫描件(单页)",
+      "file": "cases/g2_scan_en_resume.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "no_text",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "no_text"
+          }
+        ]
+      },
+      "key_sections": [],
+      "absent_sections": [
+        "简历",
+        "RESUME"
+      ],
+      "expected_skill_hits": {},
+      "hard_conditions": {},
+      "normalize_notes": [
+        "no_text:页 chars≈0 且嵌图>0(§4);旧路径返回空,新包须标 no_text 不得谎称 ok"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:纯位图 PDF(无文字层),复现 audit §2.2 扫描件逻辑必然空",
+      "repro": "tools/build_cases.py --group g2",
+      "tags": [
+        "scan",
+        "no_text",
+        "T2-1",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e34",
+      "size_bytes": 56755,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g2_g2_scan_lowdpi_scan",
+      "group": "scan",
+      "spotlight": true,
+      "name": "低分辨率扫描件(模糊)",
+      "file": "cases/g2_scan_lowdpi.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "no_text",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "no_text"
+          }
+        ]
+      },
+      "key_sections": [],
+      "absent_sections": [
+        "简历",
+        "RESUME"
+      ],
+      "expected_skill_hits": {},
+      "hard_conditions": {},
+      "normalize_notes": [
+        "no_text:页 chars≈0 且嵌图>0(§4);旧路径返回空,新包须标 no_text 不得谎称 ok"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:纯位图 PDF(无文字层),复现 audit §2.2 扫描件逻辑必然空",
+      "repro": "tools/build_cases.py --group g2",
+      "tags": [
+        "scan",
+        "no_text",
+        "T2-1",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e34",
+      "size_bytes": 17914,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g2_g2_scan_multipage_scan",
+      "group": "scan",
+      "spotlight": true,
+      "name": "多页扫描件(3页)",
+      "file": "cases/g2_scan_multipage.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "no_text",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "no_text"
+          },
+          {
+            "index": 1,
+            "quality": "no_text"
+          },
+          {
+            "index": 2,
+            "quality": "no_text"
+          }
+        ]
+      },
+      "key_sections": [],
+      "absent_sections": [
+        "简历",
+        "RESUME"
+      ],
+      "expected_skill_hits": {},
+      "hard_conditions": {},
+      "normalize_notes": [
+        "no_text:页 chars≈0 且嵌图>0(§4);旧路径返回空,新包须标 no_text 不得谎称 ok"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:纯位图 PDF(无文字层),复现 audit §2.2 扫描件逻辑必然空",
+      "repro": "tools/build_cases.py --group g2",
+      "tags": [
+        "scan",
+        "no_text",
+        "T2-1",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e34",
+      "size_bytes": 196772,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g2_g2_scan_rotated_scan",
+      "group": "scan",
+      "spotlight": true,
+      "name": "旋转90°扫描件",
+      "file": "cases/g2_scan_rotated.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "quality",
+        "quality": "no_text",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "no_text"
+          }
+        ]
+      },
+      "key_sections": [],
+      "absent_sections": [
+        "简历",
+        "RESUME"
+      ],
+      "expected_skill_hits": {},
+      "hard_conditions": {},
+      "normalize_notes": [
+        "no_text:页 chars≈0 且嵌图>0(§4);旧路径返回空,新包须标 no_text 不得谎称 ok"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:纯位图 PDF(无文字层),复现 audit §2.2 扫描件逻辑必然空",
+      "repro": "tools/build_cases.py --group g2",
+      "tags": [
+        "scan",
+        "no_text",
+        "T2-1",
+        "spotlight"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e34",
+      "size_bytes": 65740,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g3_big5_006",
+      "group": "encoding",
+      "spotlight": false,
+      "name": "Big5 繁体 txt",
+      "file": "cases/g3_big5.txt",
+      "declared_ext": ".txt",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "大數據開發",
+        "華東理工大學"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "normalize_notes": [
+        "繁体 Big5 经 charset-normalizer 识别;技能名以繁体出现,若 JD 用简体需别名(记录为不可考边界)"
+      ],
+      "flip_evidence": null,
+      "encoding": "big5",
+      "basis": "构造:繁体简历,复现编码嗅探与简繁命中边界",
+      "repro": "tools/build_cases.py --group g3",
+      "tags": [
+        "encoding",
+        "big5",
+        "traditional"
+      ],
+      "real_type": "text",
+      "real_magic": "a844c2beb74ea656",
+      "size_bytes": 52,
+      "declared_mime": "text/plain"
+    },
+    {
+      "id": "ex_g3_gb18030_002",
+      "group": "encoding",
+      "spotlight": false,
+      "name": "GB18030 含 GBK 外生僻字",
+      "file": "cases/g3_gb18030.txt",
+      "declared_ext": ".txt",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "大数据开发"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "大数据开发": true
+      },
+      "hard_conditions": {},
+      "normalize_notes": [
+        "gb18030 四字字节序列;短样本 charset 误判已知,gb18030 收口"
+      ],
+      "flip_evidence": null,
+      "encoding": "gb18030",
+      "basis": "构造:同一虚构简历按不同编码落盘;覆盖 §4 txt 编码链",
+      "repro": "tools/build_cases.py --group g3",
+      "tags": [
+        "encoding",
+        "bom",
+        "gb18030"
+      ],
+      "real_type": "text",
+      "real_magic": "bbf9b1bed0c5cfa2",
+      "size_bytes": 417,
+      "declared_mime": "text/plain"
+    },
+    {
+      "id": "ex_g3_gbk_001",
+      "group": "encoding",
+      "spotlight": false,
+      "name": "GBK 编码 txt(旧路径 utf-8 硬读失败)",
+      "file": "cases/g3_gbk.txt",
+      "declared_ext": ".txt",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "大数据开发"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "大数据开发": true
+      },
+      "hard_conditions": {},
+      "normalize_notes": [
+        "旧路径 utf-8 硬读抛错→空(audit §2.2);新包 charset-normalizer/gb18030 兜底→ok"
+      ],
+      "flip_evidence": null,
+      "encoding": "gbk",
+      "basis": "构造:同一虚构简历按不同编码落盘;覆盖 §4 txt 编码链",
+      "repro": "tools/build_cases.py --group g3",
+      "tags": [
+        "encoding",
+        "bom",
+        "gbk"
+      ],
+      "real_type": "text",
+      "real_magic": "bbf9b1bed0c5cfa2",
+      "size_bytes": 369,
+      "declared_mime": "text/plain"
+    },
+    {
+      "id": "ex_g3_utf16le_005",
+      "group": "encoding",
+      "spotlight": false,
+      "name": "UTF-16LE + BOM",
+      "file": "cases/g3_utf16le_bom.txt",
+      "declared_ext": ".txt",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "大数据开发"
+      ],
+      "absent_sections": [
+        "﻿"
+      ],
+      "expected_skill_hits": {
+        "大数据开发": true
+      },
+      "hard_conditions": {},
+      "normalize_notes": [
+        "UTF-16 BOM 嗅探,非当 latin1 倾倒"
+      ],
+      "flip_evidence": null,
+      "encoding": "utf-16-le+BOM",
+      "basis": "构造:同一虚构简历按不同编码落盘;覆盖 §4 txt 编码链",
+      "repro": "tools/build_cases.py --group g3",
+      "tags": [
+        "encoding",
+        "bom",
+        "utf8"
+      ],
+      "real_type": "text_utf16",
+      "real_magic": "fffefa572c67e14f",
+      "size_bytes": 482,
+      "declared_mime": "text/plain"
+    },
+    {
+      "id": "ex_g3_utf8_004",
+      "group": "encoding",
+      "spotlight": false,
+      "name": "UTF-8 无 BOM(基线)",
+      "file": "cases/g3_utf8.txt",
+      "declared_ext": ".txt",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "大数据开发"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "大数据开发": true
+      },
+      "hard_conditions": {},
+      "normalize_notes": [
+        "无 BOM 基线:解码即 ok"
+      ],
+      "flip_evidence": null,
+      "encoding": "utf-8",
+      "basis": "构造:同一虚构简历按不同编码落盘;覆盖 §4 txt 编码链",
+      "repro": "tools/build_cases.py --group g3",
+      "tags": [
+        "encoding",
+        "bom",
+        "utf8"
+      ],
+      "real_type": "text",
+      "real_magic": "e59fbae69cace4bf",
+      "size_bytes": 498,
+      "declared_mime": "text/plain"
+    },
+    {
+      "id": "ex_g3_utf8bom_003",
+      "group": "encoding",
+      "spotlight": false,
+      "name": "UTF-8 + BOM(旧残留 BOM)",
+      "file": "cases/g3_utf8_bom.txt",
+      "declared_ext": ".txt",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "大数据开发"
+      ],
+      "absent_sections": [
+        "﻿"
+      ],
+      "expected_skill_hits": {
+        "大数据开发": true
+      },
+      "hard_conditions": {},
+      "normalize_notes": [
+        "BOM 剥离:规整输出首字符不得为 U+FEFF"
+      ],
+      "flip_evidence": null,
+      "encoding": "utf-8+BOM",
+      "basis": "构造:同一虚构简历按不同编码落盘;覆盖 §4 txt 编码链",
+      "repro": "tools/build_cases.py --group g3",
+      "tags": [
+        "encoding",
+        "bom",
+        "utf8bom"
+      ],
+      "real_type": "text",
+      "real_magic": "e59fbae69cace4bf",
+      "size_bytes": 498,
+      "declared_mime": "text/plain"
+    },
+    {
+      "id": "ex_g4_empty_004",
+      "group": "docx",
+      "spotlight": false,
+      "name": "空正文 docx(非扫描件,不得判 no_text 也不得谎称有内容)",
+      "file": "cases/g4_empty.docx",
+      "declared_ext": ".docx",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "normalize_notes": [
+        "空正文:chars=0 但无嵌图 → 非 no_text;应 ok/空文本,不得伪造章节"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:无内容 docx",
+      "repro": "tools/build_cases.py --group g4",
+      "tags": [
+        "docx",
+        "empty",
+        "anti-hallucinate"
+      ],
+      "real_type": "zip",
+      "real_magic": "504b030414000000",
+      "size_bytes": 36567,
+      "declared_mime": "application/zip"
+    },
+    {
+      "id": "ex_g4_sections_authored_002",
+      "group": "docx",
+      "spotlight": false,
+      "name": "分节 docx(验证节标题→markdown ##)",
+      "file": "cases/g4_sections_authored.docx",
+      "declared_ext": ".docx",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "个人简介",
+        "教育背景",
+        "工作经历",
+        "个人技能",
+        "Hadoop",
+        "Spark"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "Spark": true
+      },
+      "normalize_notes": [
+        "中文节标题模式应转 markdown '## '(§5)"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:python-docx 分节",
+      "repro": "tools/build_cases.py --group g4",
+      "tags": [
+        "docx",
+        "sections",
+        "markdown"
+      ],
+      "real_type": "zip",
+      "real_magic": "504b030414000000",
+      "size_bytes": 36807,
+      "declared_mime": "application/zip"
+    },
+    {
+      "id": "ex_g4_table_003",
+      "group": "docx",
+      "spotlight": false,
+      "name": "表格排版 docx(内容在表格单元)",
+      "file": "cases/g4_table.docx",
+      "declared_ext": ".docx",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "许桐",
+        "苏州大学",
+        "本科"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "normalize_notes": [
+        "docx2txt 读段落+表格单元;表格字段须出现(python-docx tables 分支)"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:python-docx 含表",
+      "repro": "tools/build_cases.py --group g4",
+      "tags": [
+        "docx",
+        "table"
+      ],
+      "real_type": "zip",
+      "real_magic": "504b030414000000",
+      "size_bytes": 36839,
+      "declared_mime": "application/zip"
+    },
+    {
+      "id": "ex_g4_template_backend_001",
+      "group": "docx",
+      "spotlight": false,
+      "name": "开发岗模板 docx(真实/docx2txt 路径)",
+      "file": "cases/g4_template_backend.docx",
+      "declared_ext": ".docx",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "Java",
+        "应聘岗位",
+        "教育背景"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "Java": true
+      },
+      "normalize_notes": [
+        "docx2txt→python-docx 主路径(audit §1);行去重"
+      ],
+      "flip_evidence": null,
+      "basis": "ResumeCollection 开发工程师模板(原样拷贝)",
+      "repro": "tools/build_cases.py --group g4 --source <repo>",
+      "tags": [
+        "docx",
+        "template"
+      ],
+      "real_type": "zip",
+      "real_magic": "504b03040a000000",
+      "size_bytes": 102899,
+      "declared_mime": "application/zip"
+    },
+    {
+      "id": "ex_g4_textbox_005",
+      "group": "docx",
+      "spotlight": false,
+      "name": "文本框排版 docx(w:txbxContent,实测驱动期望)",
+      "file": "cases/g4_textbox_only.docx",
+      "declared_ext": ".docx",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "机密内容在文本框:大数据开发"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "大数据开发": true
+      },
+      "normalize_notes": [
+        "实测 docx2txt 命中=True / python-docx.paragraphs 命中=False",
+        "docx2txt 正则抓全局 <w:t>,故文本框可读→新包 ok;python-docx 回退分支才读不到 T2-5"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:向 docx 注入 w:txbxContent 文本框并按实测标注",
+      "repro": "tools/build_cases.py --group g4",
+      "tags": [
+        "docx",
+        "textbox",
+        "T2-5"
+      ],
+      "real_type": "zip",
+      "real_magic": "504b030414000000",
+      "size_bytes": 36762,
+      "declared_mime": "application/zip"
+    },
+    {
+      "id": "ex_g5_empty_pdf_007",
+      "group": "corrupt",
+      "spotlight": false,
+      "name": "0 字节 .pdf(空文件)",
+      "file": "cases/g5_empty_pdf.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "error",
+        "error": "CorruptedSource",
+        "message": "文件为空或损坏"
+      },
+      "quality": null,
+      "key_sections": [],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "normalize_notes": [
+        "空文件:声明 pdf 但无字节;非 UnsupportedFormat(类型声明是 pdf),判 CorruptedSource"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:空文件",
+      "repro": "tools/build_cases.py --group g5",
+      "tags": [
+        "corrupt",
+        "empty",
+        "CorruptedSource"
+      ],
+      "real_type": "empty",
+      "real_magic": "",
+      "size_bytes": 0,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g5_fake_doc_is_docx_002",
+      "group": "corrupt",
+      "spotlight": false,
+      "name": "假扩展名:.doc 实为 docx(zip 容器)",
+      "file": "cases/g5_fake_doc_is_docx.doc",
+      "declared_ext": ".doc",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "个人简介",
+        "Spark"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {
+        "Spark": true
+      },
+      "normalize_notes": [
+        "声明 .doc 但魔数=zip → sniff 判真实类型走 docx 引擎,不落入 .doc UnsupportedFormat(T2-6)"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:把合法 docx 改名 .doc,复现假扩展名(仓库内本身亦有同款)",
+      "repro": "tools/build_cases.py --group g5",
+      "tags": [
+        "corrupt",
+        "fake-ext",
+        "T2-6",
+        "sniff"
+      ],
+      "real_type": "zip",
+      "real_magic": "504b030414000000",
+      "size_bytes": 36807,
+      "declared_mime": "application/msword"
+    },
+    {
+      "id": "ex_g5_fake_header_pdf_008",
+      "group": "corrupt",
+      "spotlight": false,
+      "name": "伪 PDF 头无对象表(敌意构造,呼应 CVE T1-4 输入面)",
+      "file": "cases/g5_fake_header_pdf.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "error",
+        "error": "CorruptedSource",
+        "message": "文件损坏,无法解析"
+      },
+      "quality": null,
+      "key_sections": [],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "normalize_notes": [
+        "%PDF 头骗过扩展名级判定,但无 xref/对象 → 解析失败 CorruptedSource;安全:不得因头合法即视为可信"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:仅合法魔数 + 垃圾体,代表敌意上传面",
+      "repro": "tools/build_cases.py --group g5",
+      "tags": [
+        "corrupt",
+        "security",
+        "T1-4",
+        "CorruptedSource"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e37",
+      "size_bytes": 1225,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g5_fake_pdf_is_png_003",
+      "group": "corrupt",
+      "spotlight": false,
+      "name": "假扩展名:.pdf 实为 PNG(图片当 PDF 上传)",
+      "file": "cases/g5_fake_pdf_is_png.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "error",
+        "error": "UnsupportedFormat",
+        "message": "暂不支持图片型文件(首期无 OCR)"
+      },
+      "quality": null,
+      "key_sections": [],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "normalize_notes": [
+        "魔数=%89PNG → 非 PDF;首期无图片引擎→UnsupportedFormat(非 CorruptedSource,文件本身完好)"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:PIL 出 PNG 改名 .pdf",
+      "repro": "tools/build_cases.py --group g5",
+      "tags": [
+        "corrupt",
+        "fake-ext",
+        "image",
+        "T2-6"
+      ],
+      "real_type": "image_png",
+      "real_magic": "89504e470d0a1a0a",
+      "size_bytes": 1133,
+      "declared_mime": "application/pdf"
+    },
+    {
+      "id": "ex_g5_fake_txt_is_pdf_004",
+      "group": "corrupt",
+      "spotlight": false,
+      "name": "假扩展名:.txt 实为 PDF",
+      "file": "cases/g5_fake_txt_is_pdf.txt",
+      "declared_ext": ".txt",
+      "expected": {
+        "outcome": "quality",
+        "quality": "ok",
+        "pages": [
+          {
+            "index": 0,
+            "quality": "ok"
+          }
+        ]
+      },
+      "key_sections": [
+        "姓名",
+        "求职意向",
+        "教育背景",
+        "工作经历",
+        "个人技能",
+        "基本信息"
+      ],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "normalize_notes": [
+        "声明 .txt 但首 5 字节=%PDF → sniff 走 PDF 引擎,正文(姓名/求职意向/…)可读→ok(魔数见 real_magic)",
+        "旧 file_utils 按扩展名判 txt,utf-8 硬读 PDF 字节→乱码/失败(T2-6)"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:PDF 字节改名 .txt",
+      "repro": "tools/build_cases.py --group g5",
+      "tags": [
+        "corrupt",
+        "fake-ext",
+        "T2-6",
+        "sniff"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e33",
+      "size_bytes": 54460,
+      "declared_mime": "text/plain"
+    },
+    {
+      "id": "ex_g5_garbage_as_docx_006",
+      "group": "corrupt",
+      "spotlight": false,
+      "name": "随机字节冒充 .docx(既非 zip 也非 OLE)",
+      "file": "cases/g5_garbage_as_docx.docx",
+      "declared_ext": ".docx",
+      "expected": {
+        "outcome": "error",
+        "error": "UnsupportedFormat",
+        "message": "不支持的文件类型"
+      },
+      "quality": null,
+      "key_sections": [],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "normalize_notes": [
+        "无已知魔数 → UnsupportedFormat;不得静默当空 ok"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:固定种子随机字节(可复现)",
+      "repro": "tools/build_cases.py --group g5",
+      "tags": [
+        "corrupt",
+        "garbage",
+        "fake-ext",
+        "sniff"
+      ],
+      "real_type": "text",
+      "real_magic": "21f90dfdfb7a9d31",
+      "size_bytes": 4096,
+      "declared_mime": "application/zip"
+    },
+    {
+      "id": "ex_g5_real_doc_unsupported_001",
+      "group": "corrupt",
+      "spotlight": false,
+      "name": "真实老版 .doc(OLE)→ UnsupportedFormat + 首期文案",
+      "file": "cases/g5_real_doc.doc",
+      "declared_ext": ".doc",
+      "expected": {
+        "outcome": "error",
+        "error": "UnsupportedFormat",
+        "message": "老版 .doc 暂不支持,请另存为 .docx"
+      },
+      "quality": null,
+      "key_sections": [],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "hard_conditions": {},
+      "normalize_notes": [
+        ".doc=OLE(D0CF11E0);简历线白名单先拦→仍 400,新文案(§3);首期不做转换(C29)"
+      ],
+      "flip_evidence": null,
+      "basis": "ResumeCollection 真 OLE .doc 拷贝",
+      "repro": "tools/build_cases.py --group g5(真件需 --source 或 textutil)",
+      "tags": [
+        "corrupt",
+        "doc",
+        "unsupported",
+        "T2-2"
+      ],
+      "real_type": "ole_doc",
+      "real_magic": "d0cf11e0a1b11ae1",
+      "size_bytes": 27648,
+      "declared_mime": "application/msword"
+    },
+    {
+      "id": "ex_g5_truncated_pdf_005",
+      "group": "corrupt",
+      "spotlight": false,
+      "name": "截断损坏 PDF(EOF marker not found)",
+      "file": "cases/g5_truncated_pdf.pdf",
+      "declared_ext": ".pdf",
+      "expected": {
+        "outcome": "error",
+        "error": "CorruptedSource",
+        "message": "文件损坏,无法解析"
+      },
+      "quality": null,
+      "key_sections": [],
+      "absent_sections": [],
+      "expected_skill_hits": {},
+      "normalize_notes": [
+        "魔数=%PDF 但 xref/EOF 丢失 → 解析异常;新包应抛 CorruptedSource(区别于 UnsupportedFormat:类型对但内容坏)"
+      ],
+      "flip_evidence": null,
+      "basis": "构造:截断合法 PDF 前 1/3",
+      "repro": "tools/build_cases.py --group g5",
+      "tags": [
+        "corrupt",
+        "truncated",
+        "CorruptedSource",
+        "T3"
+      ],
+      "real_type": "pdf",
+      "real_magic": "255044462d312e33",
+      "size_bytes": 18153,
+      "declared_mime": "application/pdf"
+    }
+  ]
+}

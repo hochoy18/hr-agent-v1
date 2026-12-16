@@ -196,3 +196,13 @@ markers = [
 dev = [
     "aiosqlite>=0.22.1",
 ]
+# 复跑提取金标准集生成器(evals/extraction_cases/tools/build_cases.py)的 build-only 依赖:
+# 非运行时,不进生产安装。设计 v2.2 钉"首期新增依赖=0",故 reportlab 只进此可选组。
+# Pillow / python-docx 已是 [project.dependencies] 运行时依赖,此处无需重复声明,仅补 reportlab
+# (g1 碎空格 PDF 的 CJK 字体嵌入)。装法:`uv sync --group build`。依赖统一在本文件管理,
+# 不再有独立的 requirements-build.txt。
+# 版本钉 5.0.0 而非 5.1.x:reportlab>=5.1 把 pillow 抬到 >=13,与运行时 pillow==12.0.0 冲突;
+# 5.0.0 的 pillow 下限是 >=9.0.0,与 12.0.0 共存。要升 reportlab 须先解 pillow 运行时约束。
+build = [
+    "reportlab==5.0.0",
+]
