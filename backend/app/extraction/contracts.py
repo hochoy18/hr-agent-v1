@@ -153,9 +153,16 @@ class ExtractionResult:
                 "要偏离必须回炉 #50 冻结评审)"
             )
         object.__setattr__(self, "quality", quality)
-        if self.meta.schema_version == SCHEMA_VERSION and self.blocks:
+        # 冻结守卫无条件成立(#50 双轴评审):自报未来版本号不构成旁路——
+        # "升 SCHEMA_VERSION 启用结构输出"是模块侧回炉 #50 后的事,常量随之抬升。
+        if self.meta.schema_version > SCHEMA_VERSION:
             raise ValueError(
-                f"schema_version={SCHEMA_VERSION} 时 blocks 为结构输出预留、恒空"
+                f"schema_version={self.meta.schema_version} 超过当前冻结版本"
+                f" {SCHEMA_VERSION}(ADR-0008 契约版本纪律;升版本须回炉 #50)"
+            )
+        if self.blocks:
+            raise ValueError(
+                f"v1(schema_version≤{SCHEMA_VERSION})blocks 为结构输出预留、恒空"
                 "(设计 §2;启用结构输出必须升版本并回炉 #50 冻结评审)"
             )
 

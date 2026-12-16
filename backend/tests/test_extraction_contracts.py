@@ -118,6 +118,26 @@ def test_blocks_default_empty_and_reserved() -> None:
         )
 
 
+def test_blocks_guard_unconditional_no_version_bypass() -> None:
+    # #50 双轴评审:守卫不依赖自报版本号——旁路(原洞)= blocks 非空+未来版本
+    with pytest.raises(ValueError, match="schema_version"):
+        ExtractionResult(
+            text="全文",
+            pages=[_page(0, PageQuality.OK)],
+            quality=PageQuality.OK,
+            blocks=[{"type": "paragraph"}],
+            meta=ExtractionMeta(schema_version=SCHEMA_VERSION + 99),
+        )
+    # 即便未来 blocks 允许,自报超过冻结版本的 meta 本身在 v1 界内即非法
+    with pytest.raises(ValueError, match="回炉"):
+        ExtractionResult(
+            text="全文",
+            pages=[_page(0, PageQuality.OK)],
+            quality=PageQuality.OK,
+            meta=ExtractionMeta(schema_version=SCHEMA_VERSION + 1),
+        )
+
+
 # ---------------------------------------------------------------- 聚合取最差(§2/§4)
 
 
