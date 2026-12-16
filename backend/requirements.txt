@@ -92,10 +92,10 @@ packaging==25.0
 pandas==2.3.3
 passlib==1.7.4
 pathspec==0.12.1
-pdfminer-six==20251107
-pdfplumber==0.11.8
+pdfminer-six==20260107
+pdfplumber==0.11.11
 pgvector==0.3.6
-pillow==12.0.0
+pillow==13.0.0
 platformdirs==4.5.0
 pluggy==1.6.0
 pre-commit==4.4.0
@@ -117,7 +117,7 @@ pygments==2.19.2
 pyjwt==2.8.0
 pymysql==1.1.2
 pypdf2==3.0.1
-pypdfium2==5.0.0
+pypdfium2==5.15.2
 pytest==8.4.2
 pytest-asyncio==1.2.0
 pytest-cov==7.0.0

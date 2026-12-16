@@ -98,10 +98,14 @@ dependencies = [
     "pandas==2.3.3",
     "passlib==1.7.4",
     "pathspec==0.12.1",
-    "pdfminer.six==20251107",
-    "pdfplumber==0.11.8",
+    # CVE-2025-64512 止血(Issue #47 / ADR-0010):pdfminer.six ≤20251107 的 CMap pickle
+    # 反序列化可被恶意 PDF 触发 RCE(上传/邮件附件即敌意入口)。pdfplumber 对 pdfminer.six
+    # 是 `==` 硬钉,只能成组升:0.11.11 钉 20260107,其 Pillow/pypdfium2 下限联动见下。
+    "pdfminer.six==20260107",
+    "pdfplumber==0.11.11",
     "pgvector==0.3.6",
-    "pillow==12.0.0",
+    # pdfplumber 0.11.11 要求 Pillow>=13(Issue #47 成组升版)
+    "pillow==13.0.0",
     "platformdirs==4.5.0",
     "pluggy==1.6.0",
     "pre_commit==4.4.0",
@@ -121,7 +125,8 @@ dependencies = [
     "PyJWT==2.8.0",
     "PyMySQL==1.1.2",
     "PyPDF2==3.0.1",
-    "pypdfium2==5.0.0",
+    # pdfplumber 0.11.11 要求 pypdfium2>=5.15.2(Issue #47 成组升版)
+    "pypdfium2==5.15.2",
     "pytest-asyncio==1.2.0",
     "pytest-cov==7.0.0",
     "pytest==8.4.2",
@@ -201,8 +206,9 @@ dev = [
 # Pillow / python-docx 已是 [project.dependencies] 运行时依赖,此处无需重复声明,仅补 reportlab
 # (g1 碎空格 PDF 的 CJK 字体嵌入)。装法:`uv sync --group build`。依赖统一在本文件管理,
 # 不再有独立的 requirements-build.txt。
-# 版本钉 5.0.0 而非 5.1.x:reportlab>=5.1 把 pillow 抬到 >=13,与运行时 pillow==12.0.0 冲突;
-# 5.0.0 的 pillow 下限是 >=9.0.0,与 12.0.0 共存。要升 reportlab 须先解 pillow 运行时约束。
+# 版本钉 5.0.0 而非 5.1.x:原冲突是 reportlab>=5.1 要求 pillow>=13 而运行时 pillow==12.0.0;
+# Issue #47 成组升版后运行时已 pillow==13.0.0,该冲突已消解。5.0.0 的 pillow 下限 >=9.0.0 兼容,
+# 本票不动 reportlab——升组版本属收口线(R-2 类),按钉版纪律届时单独评审。
 build = [
     "reportlab==5.0.0",
 ]
