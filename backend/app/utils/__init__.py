@@ -29,6 +29,7 @@ __all__ = [
     "validate_file_type",
     "validate_file_size",
     "sanitize_filename",
+    "sanitize_upload_filename",
     
     # 日期工具
     "utc_now",

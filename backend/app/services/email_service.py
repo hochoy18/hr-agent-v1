@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, UUID
 
 from app.utils.email_utils import EmailConfig as ReaderConfig, EmailReader
+from app.utils.file_utils import sanitize_upload_filename
 from pathlib import Path
 import os
 
@@ -268,6 +269,10 @@ class EmailFetchService:
                     content = att.get("content")
                     if not content:
                         continue
+                    # Issue #48 止血 T-b(审计 T1-1):附件名取自邮件头,外部可控——
+                    # 落盘路径只认消毒后的单段名,杜绝 ../、绝对前缀穿越出用户目录;
+                    # 业务记录/评价调用仍用原名,查重与计数语义不变。
+                    safe_fname = sanitize_upload_filename(fname)
                     logger.debug("处理附件: %s", fname)
                     try:
                         ResumeEvaluation = _resume_evaluation_model()
@@ -279,7 +284,7 @@ class EmailFetchService:
                     except Exception as e:
                         logger.warning("检查邮件 ID %s 是否已存在评价记录时出错: %s", msg_id, e)
                         pass
-                    target_path = base_dir / fname
+                    target_path = base_dir / safe_fname
                     idx = 1
                     while target_path.exists():
                         stem = target_path.stem

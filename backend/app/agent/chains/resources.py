@@ -28,6 +28,7 @@ from app.schemas.interview_plan import InterviewPlanCreate
 from app.schemas.job_description import JobDescriptionCreate, JobDescriptionUpdate
 from app.schemas.scoring_criteria import ScoringCriteriaCreate, ScoringCriteriaUpdate
 from app.services.email_service import EmailSendService
+from app.utils.file_utils import sanitize_upload_filename
 from app.services.dify_service import DifyService
 from app.services.agent_skills import AgentSkillBundle, AgentSkillDispatcher, build_default_skill_dispatcher
 from app.services.exam_service import ExamService
@@ -673,10 +674,14 @@ class _AgentServiceResourcesMixin:
         if existing_document:
             return existing_document
 
+        # Issue #48 止血 T-b(审计 T1-1):参考文档名取自上传表单,外部可控——
+        # 落盘路径只认消毒后的单段名,杜绝 ../、绝对前缀穿越出用户目录;
+        # original_filename 与 sha256 去重、_N 唯一后缀语义不变。
+        safe_filename = sanitize_upload_filename(filename)
         upload_dir = os.path.join(settings.UPLOAD_DIR, str(user_id))
         os.makedirs(upload_dir, exist_ok=True)
-        file_path = os.path.join(upload_dir, filename)
-        base_name, extension = os.path.splitext(filename)
+        file_path = os.path.join(upload_dir, safe_filename)
+        base_name, extension = os.path.splitext(safe_filename)
         counter = 1
         while os.path.exists(file_path):
             file_path = os.path.join(upload_dir, f"{base_name}_{counter}{extension}")

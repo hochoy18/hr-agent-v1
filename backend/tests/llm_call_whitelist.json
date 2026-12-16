@@ -193,37 +193,37 @@
     "dify": [
       {
         "file": "app/agent/chains/resources.py",
-        "line": 530,
+        "line": 531,
         "kind": "dify_call",
         "code": "response = await self.dify_service.call_workflow_sync("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 552,
+        "line": 553,
         "kind": "dify_call",
         "code": "async for chunk in self.dify_service.call_workflow_stream("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 597,
+        "line": 598,
         "kind": "dify_call",
         "code": "response = await self.dify_service.call_workflow_sync("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 621,
+        "line": 622,
         "kind": "dify_call",
         "code": "async for chunk in self.dify_service.call_workflow_stream("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 725,
+        "line": 730,
         "kind": "dify_call",
         "code": "response = await self.dify_service.call_workflow_sync("
       },
       {
         "file": "app/agent/chains/resources.py",
-        "line": 745,
+        "line": 750,
         "kind": "dify_call",
         "code": "async for chunk in self.dify_service.call_workflow_stream("
       },
