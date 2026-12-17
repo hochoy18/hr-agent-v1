@@ -2,18 +2,41 @@
 简历文件解析服务：用于从各种文件格式中提取文本的简历解析服务
     校验文件格式和大小，支持 txt、pdf、doc、docx 等格式提取文本，并返回文件基本信息，如文件名、大小、hash、MIME 类型。
     是简历评价的前置能力
+
+提取实现(Issue #56 M-2b / ADR-0009):简历线单点切到 ``app.extraction.extract_bytes``。
+    - ``extract_text_from_file`` 签名与「对上游返回 str」不变(其内部由旧的
+      text_utils 换成本包的 ``extract_resume``);并存期 ``text_utils.extract_text_content``
+      本体一字未动,旧 PyPDF2 链照旧服务其余四线(负回归断言钉住)。
+    - 对上层暴露的 ``extraction_columns`` 与 ``has_extracted_content`` 只吃/回传纯
+      Python 类型,服务层无需 import 本包即可落库 §7 三列并保持「空件判空→400」
+      旧语义(判空须剥规整页码哨兵,见该函数)(简历线的服务/路由之外不得出现该包)。
+    - **惰性 import**:#56 负回归同时要求 ①本文件 import ``app.extraction``、
+      ②``agent_service`` 的 import 链(经 resume_evaluation_service → 本文件)不含
+      该包。二者只有在「import 发生在调用时、而非模块加载时」才并存——故本包
+      的运行时 import 下沉进 ``extract_resume`` 方法体(类型注解走 TYPE_CHECKING,
+      不在运行时求值)。``grep 'from app.extraction'`` 仍命中本文件,符合票面口径。
 """
+from __future__ import annotations
+
 import logging
 import os
 import hashlib
+import re
 import tempfile
-from typing import BinaryIO, Tuple, Optional
+import dataclasses
+from typing import TYPE_CHECKING, Any, BinaryIO, Dict, Tuple, Optional
 from uuid import UUID
 import mimetypes
-from app.utils.text_utils import extract_text_content
-from app.utils.file_utils import get_file_mime_type
+
+if TYPE_CHECKING:  # 仅类型:运行时不触发 app.extraction 加载(见模块 docstring 惰性 import)
+    from app.extraction import ExtractionResult
 
 logger = logging.getLogger(__name__)
+
+# 新链规整后的页码哨兵(design v2.2 §5;app/extraction/normalize.py 的输出契约):
+# 每页正文前注入 ``<<<page:n>>>`` 标记。判断「有无正文」前必须剥掉,否则纯哨兵串
+# 永远非空,会把空简历放进评分链(切换前旧链无哨兵,判空即 400)。
+_PAGE_SENTINEL_RE = re.compile(r"<<<page:\d+>>>")
 
 
 class ResumeParserService:
@@ -44,28 +67,81 @@ class ResumeParserService:
         
         return True, "文件验证通过"
 
-    async def extract_text_from_file(self, file_content: bytes, filename: str) -> str:
-        """从文件中提取文本内容（使用公共提取方法）"""
+    async def extract_resume(self, file_content: bytes, filename: str) -> ExtractionResult:
+        """简历线提取主入口:调 ``app.extraction.extract_bytes`` 拿完整结果。
+
+        设计 §2 异步纪律:T4-4 在简历线根治——不再写临时文件(旧同步 IO),
+        直接把内存 bytes 交给 ``extract_bytes``,其内部同步 IO 一律经
+        ``asyncio.to_thread`` 下推,事件循环不阻塞(批筛混坏件不炸的前提)。
+
+        错误分文案(#50 errors 分界,不被单一异常吞掉区分度):
+        - ``UnsupportedFormat`` → 能力边界(如 OLE .doc/图片件):抛 ``ValueError``,
+          沿用包内文案(§3 首期唯一用户可见变化:.doc「老版 .doc 暂不支持,请另存为
+          .docx」);端点既有 ``ValueError→400`` 通道原样承接,状态不变。
+        - ``CorruptedSource`` → 本体损坏(空/坏头/截断):回放旧文案
+          「无法从文件中提取到有效内容」——旧链对坏件返回空串、由服务判空抛此句,
+          #56 AC「其余扩展名行为与切换前一致」要求用户可见文案不变(仍 400;
+          首期唯一用户可见变化 = .doc)。
+
+        其余未预期异常原样上抛(真实 bug 归 500,不伪装成用户输入错误)。
+        """
+        # 惰性 import(见模块 docstring):把 app.extraction 的加载压到真正调用提取时,
+        # 使 agent_service(→ resume_evaluation_service → 本模块)的 import 链不含该包。
+        from app.extraction import (
+            CorruptedSource,
+            UnsupportedFormat,
+            extract_bytes,
+        )
         try:
-            # 统一通过公共方法提取，保持与知识库上传一致
-            mime_type = get_file_mime_type(filename)
+            return await extract_bytes(file_content, filename=filename)
+        except UnsupportedFormat as e:
+            logger.warning("简历格式不支持(%s): %s", filename, e)
+            raise ValueError(str(e) or "不支持的文件格式")
+        except CorruptedSource as e:
+            # 文案回放旧链(见 docstring):坏件用户可见行为切换前后逐字一致。
+            logger.warning("简历源损坏(%s): %s", filename, e)
+            raise ValueError("无法从文件中提取到有效内容")
 
-            # 写入临时文件以复用基于路径的解析逻辑
-            with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(filename)[1]) as temp_file:
-                temp_file.write(file_content)
-                temp_path = temp_file.name
+    def extraction_columns(self, result: ExtractionResult) -> Dict[str, Any]:
+        """把 ``ExtractionResult`` 折叠成 §7 三列的**纯 Python 值**(供服务落库)。
 
-            try:
-                extracted = await extract_text_content(temp_path, mime_type)
-                return extracted
-            finally:
-                try:
-                    os.unlink(temp_path)
-                except Exception:
-                    pass
-        except Exception as e:
-            logger.error(f"提取文本内容失败: {e}")
-            raise Exception(f"文件解析失败: {str(e)}")
+        本方法是简历线解释提取契约的唯一落点:返回的 dict 只含 str/None/dict,
+        服务层无需 import ``app.extraction`` 即可写 ORM 列(grep 负回归的成立前提)。
+
+        - ``extraction_quality``:整体三态(= ``aggregate_quality`` 取最差)。
+        - ``extraction_engine``:产正文的引擎名按页首次出现序去重、逗号连接
+          (如 PDF 主通道 + degraded 页换备通道 → ``pypdfium,pdfplumber``)。
+        - ``extraction_meta``:``ExtractionMeta`` 五字段的 JSON 形态(schema_version/
+          extraction_version/engine_versions/sniffed_type/warnings)。
+        """
+        engines: list = []
+        for page in result.pages:
+            if page.engine and page.engine not in engines:
+                engines.append(page.engine)
+        return {
+            "extraction_quality": result.quality.value,
+            "extraction_engine": ",".join(engines) or None,
+            "extraction_meta": dataclasses.asdict(result.meta),
+        }
+
+    @staticmethod
+    def has_extracted_content(text: str) -> bool:
+        """剥掉页码哨兵后正文是否仍有实质内容(空→调用方按旧链语义 400)。
+
+        纯函数、只吃 str:服务层据此判空即保住「坏件/空件行为与切换前一致」,
+        而无需 import ``app.extraction``(负回归 grep 纪律)。
+        """
+        return bool(_PAGE_SENTINEL_RE.sub(" ", text).strip())
+
+    async def extract_text_from_file(self, file_content: bytes, filename: str) -> str:
+        """从文件中提取文本内容(简历线;对上游返回 str 不变,#56 AC)。
+
+        内部改调本包 ``extract_resume``(→ ``app.extraction.extract_bytes``),不再
+        经旧的 ``text_utils.extract_text_content``。评价链需 quality/meta 时直接调
+        ``extract_resume``;仅需正文的调用点走本方法。
+        """
+        result = await self.extract_resume(file_content, filename)
+        return result.text
 
     async def _extract_from_txt(self, file_content: bytes) -> str:
         """从TXT文件提取文本"""

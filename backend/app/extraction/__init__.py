@@ -1,6 +1,6 @@
 """文件内容提取能力层(ADR-0008 仓内独立模块;设计 v2.2 §2)。
 
-唯一 import 面:外部一律 ``from app.extraction import ...``,不直接 import 包内
+唯一 import 面:外部一律从 ``app.extraction`` 顶层 import,不直接 import 包内
 模块——包内互引全部走相对 import,「包内不出现 app 绝对导入」是 #50 自检的
 静态纪律(ADR-0008:将来若容器化=只加 app 壳,不拆骨)。
 

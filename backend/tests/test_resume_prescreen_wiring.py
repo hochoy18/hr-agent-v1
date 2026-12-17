@@ -91,9 +91,20 @@ def _make_service(monkeypatch, *, requirement, resume_text, criteria_record=None
     async def _fake_extract(content, name):
         return resume_text
 
+    async def _fake_extract_resume(content, name):
+        # 简历线已切 extract_resume(返回带 .text 的结果对象);此处回放固定文本。
+        return SimpleNamespace(text=resume_text)
+
     svc.resume_parser = SimpleNamespace(
         validate_file=lambda name, size: (True, ""),
         extract_text_from_file=_fake_extract,
+        extract_resume=_fake_extract_resume,
+        has_extracted_content=lambda text: bool(text and text.strip()),
+        extraction_columns=lambda result: {
+            "extraction_quality": "ok",
+            "extraction_engine": "plain_text",
+            "extraction_meta": {"sniffed_type": "text", "warnings": []},
+        },
         get_file_info=lambda name, content: {
             "filename": name, "file_type": name.rsplit(".", 1)[-1], "file_size": len(content),
         },

@@ -93,9 +93,14 @@ class ResumeEvaluationService:
             if not is_valid:
                 raise ValueError(message)
 
-            # 2. 提取文本内容
-            resume_text = await self.resume_parser.extract_text_from_file(file_content, filename)
-            if not resume_text.strip():
+            # 2. 提取文本内容(简历线单点切 app.extraction,#56;degraded 照评不拦)
+            extraction = await self.resume_parser.extract_resume(file_content, filename)
+            resume_text = extraction.text
+            # §7 三列纯值(引擎折叠/meta 均在 resume_parser 侧,服务不 import 本包)
+            extraction_cols = self.resume_parser.extraction_columns(extraction)
+            # 判空必须剥页码哨兵:新链规整后每页带 <<<page:n>>>,纯哨兵≠有正文,
+            # 否则空简历会被静默送评(旧链无哨兵,此门对空串生效;#56 行为一致 AC)。
+            if not self.resume_parser.has_extracted_content(resume_text):
                 raise ValueError("无法从文件中提取到有效内容")
 
             # 3. 获取文件信息
@@ -138,6 +143,7 @@ class ResumeEvaluationService:
                         email_id=email_id,
                         raw_response=self._veto_raw_response(outcome, facts, requirement),
                         status=ResumeStatus.REJECTED,
+                        **extraction_cols,
                     )
                     logger.info(
                         "预筛闸门否决 %s(confirmed v%s): %s",
@@ -188,7 +194,8 @@ class ResumeEvaluationService:
                 job_description_id=job_description_id,
                 conversation_id=conversation_id,
                 email_id=email_id,
-                raw_response=raw_response
+                raw_response=raw_response,
+                **extraction_cols,
             )
 
             logger.info(f"评价记录已保存，ID: {evaluation_record.id}, 文件路径: {evaluation_record.file_path}")
@@ -253,7 +260,10 @@ class ResumeEvaluationService:
             if not is_valid:
                 raise ValueError(message)
             resume_text = await self.resume_parser.extract_text_from_file(file_content, filename)
-            if not resume_text or not resume_text.strip():
+            # 判空剥页码哨兵(同 evaluate_resume 侧);坏件文案由提取层直抛:.doc 的
+            # 「请另存为 .docx」正是邮件线候选人要看的指引,不回放覆盖(本线失败仅
+            # 记日志跳过,无用户可见通道差异)。空串仍走本入口原文案。
+            if not resume_text or not self.resume_parser.has_extracted_content(resume_text):
                 raise ValueError("无法从简历中提取有效文本")
             # 自动匹配 JD
             #拼接主题与邮件正文
@@ -950,12 +960,19 @@ class ResumeEvaluationService:
         raw_response: str = "",
         email_id: Optional[str] = None,
         conversation_id: Optional[UUID] = None,
-        status: Optional[ResumeStatus] = None
+        status: Optional[ResumeStatus] = None,
+        extraction_quality: str = "legacy",
+        extraction_engine: Optional[str] = None,
+        extraction_meta: Optional[Dict[str, Any]] = None,
     ) -> ResumeEvaluation:
         """保存评价结果 - 从参数获取已保存的文件路径。
 
         status 显式传入(票 #40 否决行=REJECTED);不传沿用列默认 PENDING
         (列 nullable=False,构造里用 `or` 兜底而非透传 None)。
+
+        extraction_quality/engine/meta 是 §7 三列(#56):由 resume_parser
+        ``extraction_columns`` 折叠的纯值随本行落库;缺省 'legacy' 与存量行同档,
+        确保不经新提取路径写入的行也读出 'legacy' 无异常。
         """
         try:
             # 直接创建ResumeEvaluation对象（文件已经保存）
@@ -965,6 +982,9 @@ class ResumeEvaluationService:
                 updated_by= created_by,
                 email_id =  email_id,
                 status=status or ResumeStatus.PENDING,
+                extraction_quality=extraction_quality,
+                extraction_engine=extraction_engine,
+                extraction_meta=extraction_meta,
                 original_filename=file_info['filename'],
                 file_path=file_info.get('file_path'),  # 使用传入的文件路径
                 file_type=file_info['file_type'],
