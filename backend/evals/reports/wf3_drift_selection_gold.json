@@ -1,0 +1,154 @@
+{
+  "kind": "wf3_drift_selection",
+  "issue": "#55",
+  "source": "gold",
+  "generated_at": "2026-12-17T00:06:14+08:00",
+  "cases_dir": "/Users/cai.he/Desktop/AI/202607_智泊/直播/HR-Agent/codes/hr-agent-v2/hr-agent-v1/backend/evals/extraction_cases",
+  "disclaimer": "构造样本(金标准 #49),非真实已评分简历;本轮为 Issue #55 交付, M-2b 切换前必须以 from-db 模式在真实库重跑本闸。",
+  "items": [
+    {
+      "case_id": "ex_g1_backend_java_frag_002",
+      "case_file": "cases/g1_wps_backend_java_frag.pdf",
+      "declared_mime": "application/pdf",
+      "job_name": "Java后端开发工程师",
+      "reason": "WPS 碎空格翻转件:技能/学历行旧线被空白切碎,评分漂移风险最高",
+      "group": "wps_fragment"
+    },
+    {
+      "case_id": "ex_g1_bigdata_frag_001",
+      "case_file": "cases/g1_wps_bigdata_frag.pdf",
+      "declared_mime": "application/pdf",
+      "job_name": "大数据开发工程师",
+      "reason": "WPS 碎空格翻转件:技能/学历行旧线被空白切碎,评分漂移风险最高",
+      "group": "wps_fragment"
+    },
+    {
+      "case_id": "ex_g1_clean_control_004",
+      "case_file": "cases/g1_wps_clean_control.pdf",
+      "declared_mime": "application/pdf",
+      "job_name": "大数据开发工程师",
+      "reason": "WPS 碎空格翻转件:技能/学历行旧线被空白切碎,评分漂移风险最高",
+      "group": "wps_fragment"
+    },
+    {
+      "case_id": "ex_g1_frontend_frag_003",
+      "case_file": "cases/g1_wps_frontend_frag.pdf",
+      "declared_mime": "application/pdf",
+      "job_name": "前端开发工程师",
+      "reason": "WPS 碎空格翻转件:技能/学历行旧线被空白切碎,评分漂移风险最高",
+      "group": "wps_fragment"
+    },
+    {
+      "case_id": "ex_g1_mojibake_degraded_005",
+      "case_file": "cases/g1_wps_mojibake.pdf",
+      "declared_mime": "application/pdf",
+      "job_name": "大数据开发工程师",
+      "reason": "WPS 碎空格翻转件:技能/学历行旧线被空白切碎,评分漂移风险最高",
+      "group": "wps_fragment"
+    },
+    {
+      "case_id": "ex_g3_big5_006",
+      "case_file": "cases/g3_big5.txt",
+      "declared_mime": "text/plain",
+      "job_name": "软件工程师",
+      "reason": "编码件:旧线空文本(硬杀区),救援侧新文本单独记账",
+      "group": "encoding"
+    },
+    {
+      "case_id": "ex_g3_gb18030_002",
+      "case_file": "cases/g3_gb18030.txt",
+      "declared_mime": "text/plain",
+      "job_name": "大数据开发工程师",
+      "reason": "编码件:旧线空文本(硬杀区),救援侧新文本单独记账",
+      "group": "encoding"
+    },
+    {
+      "case_id": "ex_g3_gbk_001",
+      "case_file": "cases/g3_gbk.txt",
+      "declared_mime": "text/plain",
+      "job_name": "大数据开发工程师",
+      "reason": "编码件:旧线空文本(硬杀区),救援侧新文本单独记账",
+      "group": "encoding"
+    },
+    {
+      "case_id": "ex_g3_utf16le_005",
+      "case_file": "cases/g3_utf16le_bom.txt",
+      "declared_mime": "text/plain",
+      "job_name": "大数据开发工程师",
+      "reason": "编码件:旧线空文本(硬杀区),救援侧新文本单独记账",
+      "group": "encoding"
+    },
+    {
+      "case_id": "ex_g3_utf8_004",
+      "case_file": "cases/g3_utf8.txt",
+      "declared_mime": "text/plain",
+      "job_name": "大数据开发工程师",
+      "reason": "编码件:旧线空文本(硬杀区),救援侧新文本单独记账",
+      "group": "encoding"
+    },
+    {
+      "case_id": "ex_g3_utf8bom_003",
+      "case_file": "cases/g3_utf8_bom.txt",
+      "declared_mime": "text/plain",
+      "job_name": "大数据开发工程师",
+      "reason": "编码件:旧线空文本(硬杀区),救援侧新文本单独记账",
+      "group": "encoding"
+    },
+    {
+      "case_id": "ex_g4_empty_004",
+      "case_file": "cases/g4_empty.docx",
+      "declared_mime": "application/zip",
+      "job_name": "软件工程师",
+      "reason": "docx 基准件:两侧应近乎零漂移,作对照锚",
+      "group": "docx"
+    },
+    {
+      "case_id": "ex_g4_sections_authored_002",
+      "case_file": "cases/g4_sections_authored.docx",
+      "declared_mime": "application/zip",
+      "job_name": "大数据开发工程师",
+      "reason": "docx 基准件:两侧应近乎零漂移,作对照锚",
+      "group": "docx"
+    },
+    {
+      "case_id": "ex_g4_table_003",
+      "case_file": "cases/g4_table.docx",
+      "declared_mime": "application/zip",
+      "job_name": "软件工程师",
+      "reason": "docx 基准件:两侧应近乎零漂移,作对照锚",
+      "group": "docx"
+    },
+    {
+      "case_id": "ex_g4_template_backend_001",
+      "case_file": "cases/g4_template_backend.docx",
+      "declared_mime": "application/zip",
+      "job_name": "Java后端开发工程师",
+      "reason": "docx 基准件:两侧应近乎零漂移,作对照锚",
+      "group": "docx"
+    },
+    {
+      "case_id": "ex_g4_textbox_005",
+      "case_file": "cases/g4_textbox_only.docx",
+      "declared_mime": "application/zip",
+      "job_name": "大数据开发工程师",
+      "reason": "docx 基准件:两侧应近乎零漂移,作对照锚",
+      "group": "docx"
+    },
+    {
+      "case_id": "ex_g5_fake_doc_is_docx_002",
+      "case_file": "cases/g5_fake_doc_is_docx.doc",
+      "declared_mime": "application/msword",
+      "job_name": "大数据开发工程师",
+      "reason": "假扩展名真档案:嗅探接管件,验证接管后评分不劣化",
+      "group": "corrupt"
+    },
+    {
+      "case_id": "ex_g5_fake_txt_is_pdf_004",
+      "case_file": "cases/g5_fake_txt_is_pdf.txt",
+      "declared_mime": "text/plain",
+      "job_name": "软件工程师",
+      "reason": "假扩展名真档案:嗅探接管件,验证接管后评分不劣化",
+      "group": "corrupt"
+    }
+  ]
+}
