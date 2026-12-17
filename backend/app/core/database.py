@@ -97,6 +97,33 @@ async def init_db() -> None:
             await conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS processed_at TIMESTAMP"))
             await conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS chunk_count INTEGER NOT NULL DEFAULT 0"))
 
+            # ── Issue #56 M-2b:resume_evaluations 提取质量三列入库(设计 v2.2 §7)。
+            # 本仓 schema 演进走 create_all + 幂等 ADD COLUMN IF NOT EXISTS(与上面
+            # documents 列同机制;alembic 从未接入——无 alembic/env.py、无 versions,
+            # 根目录 alembic.ini 系初始提交遗留、script_location 指向空,不可用)。
+            # 故票面 AC「Alembic up/down 干净」以等价机制承接 up 侧;down 侧本仓无
+            # 任何迁移工具,回滚需手工 DROP COLUMN(已作为偏离项报用户裁决)。
+            # 存量行经 NOT NULL DEFAULT 'legacy' 自动回填,不重提取(回填=后续票 C27);
+            # fresh 库由 create_all 依 ORM 列(server_default='legacy')直接带出。
+            await conn.execute(text(
+                "ALTER TABLE resume_evaluations ADD COLUMN IF NOT EXISTS "
+                "extraction_quality VARCHAR(16) NOT NULL DEFAULT 'legacy'"
+            ))
+            await conn.execute(text(
+                "ALTER TABLE resume_evaluations ADD COLUMN IF NOT EXISTS "
+                "extraction_engine VARCHAR(64)"
+            ))
+            await conn.execute(text(
+                "ALTER TABLE resume_evaluations ADD COLUMN IF NOT EXISTS "
+                "extraction_meta JSONB"
+            ))
+            # 幂等回填兜底:若列曾以 nullable 形态存在(NOT NULL DEFAULT 未生效),
+            # 把 NULL 统一落成 'legacy';有 DEFAULT 时此句命中 0 行。
+            await conn.execute(text(
+                "UPDATE resume_evaluations SET extraction_quality='legacy' "
+                "WHERE extraction_quality IS NULL"
+            ))
+
         logger.info("数据库初始化成功")
 
     except Exception as e:

@@ -3,7 +3,7 @@
         用于存储简历信息和评价结果的简历评价模型
 """
 from sqlalchemy import Column, String, Text, JSON, ForeignKey, Integer, Float, Enum
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 import enum
 
@@ -31,6 +31,25 @@ class ResumeEvaluation(BaseModel):
 
     # 简历文本内容
     resume_content = Column(Text, nullable=False, comment="解析后的简历文本内容")
+
+    # ── 提取质量打标(Issue #56 M-2b / 设计 v2.2 §7;ADR-0009 首期唯一入库变更)──
+    # 三态取自 app.extraction.PageQuality 的字符串值(ok/degraded/no_text);
+    # server_default='legacy' 让存量行(切换前已入库、不经新提取器者)读出 'legacy',
+    # 不重提取(回填=后续票 C27)。degraded 照评不拦,列只为「劣化可查询」。
+    extraction_quality = Column(
+        String(16), nullable=False, server_default="legacy",
+        comment="提取质量三态(ok/degraded/no_text);存量行回填 legacy",
+    )
+    extraction_engine = Column(
+        String(64), nullable=True,
+        comment="产出正文的引擎名(多引擎以逗号连接,如 pypdfium,pdfplumber);存量行为空",
+    )
+    extraction_meta = Column(
+        # JSONB 在 SQLite 无渲染器(存量测试 fixture 会在内存 SQLite 建表);
+        # 变体=PG 用 JSONB,其余方言回落 JSON。init_db 的 PG 原生 ALTER 仍写 JSONB。
+        JSON().with_variant(JSONB, "postgresql"), nullable=True,
+        comment="提取元信息(schema_version/extraction_version/engine_versions/sniffed_type/warnings)",
+    )
 
     # 候选人基本信息（从简历中提取）
     candidate_name = Column(String(100), nullable=True, comment="候选人姓名")
